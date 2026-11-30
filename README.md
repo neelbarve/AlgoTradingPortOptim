@@ -39,15 +39,19 @@ python -m PyInstaller --noconfirm FXPortfolio.spec
 This makes `dist/FXPortfolio/FXPortfolio.exe`. Keep the folder together, since the exe
 needs the `_internal` folder beside it. The candle files are bundled; a
 `currencydata_raw` folder placed next to the exe is used instead. The exe takes
-the same `--no-window --port` options.
+the same `--no-window --port` options. Its icon is the app's logo,
+`fxapp/assets/favicon.ico`; `python make_logo.py` redraws that and
+`fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
 The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
 trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
 It runs SMA, MACD and Carry; Nelstein1 is not part of the app. Settings apply
 when you press "Run with these settings". A run takes about half a minute and
 is kept, so switching pages is instant. The study write-ups are the markdown
-files in `fxapp/studies/`. The Light | Dark switch in the header sets the theme;
-the choice is kept in `%APPDATA%\FXPortfolio\prefs.json`.
+files in `fxapp/studies/`. The Light | Dark switch in the header sets the theme
+(dark until you pick one); the choice is kept in `%APPDATA%\FXPortfolio\prefs.json`.
+Settings' number boxes take any typed value; their − and + move by each field's
+step.
 
 ## Data
 
@@ -138,6 +142,7 @@ result = run_pipeline(market, frames, cfg)
 | `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
 | `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
 | `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |
+| `make_logo.py` | Draws the app's logo: `fxapp/assets/logo.svg` and `fxapp/assets/favicon.ico` (tab, window and exe icon) |
 | `What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser |
 
 The page's Methodology tab has a block diagram and every rule.

@@ -710,3 +710,95 @@ these numbers as they are.
       wasn't opened.
     - Austin's real `%APPDATA%` has no `FXPortfolio` folder, so the tests never touched his
       profile.
+
+### 11. Settings take any typed value, Run and Tuning picks apply, dark by default, and a logo
+
+- **Why.** Austin: "fix p10, allow any typed value, default it to dark mode, change/make logos".
+  Testing the P10 fix in the browser turned up a bigger, older bug, fixed here as well.
+- **P10: any typed value.**
+  - The bug: each Settings number box accepted only values on its step grid. Off the grid, the
+    browser marked the box invalid, Dash 4 sent it as empty, and Run quietly kept the old value.
+  - Every number box now takes any typed value (`step="any"`): the fifteen setting boxes and the
+    six interest rates. The default USD rate, 4.33, no longer shows red.
+  - The − and + beside each box still move it by that field's own step (10,000 for starting
+    capital, 0.005 for transaction cost, and so on), and so do the up and down arrow keys in the
+    box. They come from the new `fxapp/assets/number-box.js`, which reads the step from the box
+    and commits the new value the way Enter does. Dash's built-in buttons are hidden: on
+    `step="any"` they would move every box by 1.
+  - Stepping down stops at 0. A negative typed by hand is left alone.
+  - Each step keeps as many decimals as the typed value has, so 0.0123 + 0.005 gives 0.0173.
+  - The mouse wheel over a focused box no longer changes it: the box lets go and the page scrolls,
+    since one notch would now move a box by 1.
+  - Whole-number settings round instead of truncating (`fxapp/settings.py`): 12.6 months means 13.
+- **Run and Tuning picks never applied in the window (fixed).**
+  - Since the app was built (entry 9), "Run with these settings" and a pick on the Tuning page
+    both sent the app to a page by setting its URL. Dash's URL component (`dcc.Location`) reloads
+    the page when a callback changes the URL. The reload rebuilt the layout, which put the active
+    settings back to the defaults.
+  - So in the window, the run that started on the server for the new settings was never shown.
+    Home and Tuning showed the default run again.
+  - The URL component now uses `refresh="callback-nav"`, which changes page without reloading.
+  - The HTTP checks in entries 9 and 10 called the callbacks directly, so they couldn't see the
+    reload. Only the browser test did.
+- **Dark by default.** Until a theme is picked with the switch, the app starts dark
+  (`fxapp/prefs.py`). A saved choice still wins.
+- **The logo.**
+  - The mark is two price lines crossing on a rounded blue tile, with an orange dot where they
+    cross. They are a crossover strategy's fast and slow lines, and together they make the X of
+    FX. Blue and orange are the app's first two palette colors.
+  - The new `make_logo.py` draws it from one set of numbers and writes two files into
+    `fxapp/assets`:
+    - `logo.svg`, for the header;
+    - `favicon.ico`, at 16, 24, 32, 48, 64, 128 and 256 px.
+  - Where it appears:
+    - **Header:** at 36 px, left of the app's name.
+    - **Browser tab:** as the favicon, which Dash picks up from `assets/` in place of its own.
+    - **The exe's icon:** set in `FXPortfolio.spec`, so Explorer shows it, and the window and
+      taskbar take it from the exe.
+    - **Window from source:** `run_fxapp.py` passes it to PyWebView so the title bar and taskbar
+      show it when running from source too.
+  - Pillow, which draws it, joins `requirements-build.txt`.
+- **Files.**
+  - New: `fxapp/assets/number-box.js`, `make_logo.py`, `fxapp/assets/logo.svg` and
+    `fxapp/assets/favicon.ico`.
+  - `fxapp/pages/settings_page.py`: the number boxes.
+  - `fxapp/settings.py`: rounding for whole-number settings.
+  - `fxapp/app.py`: `refresh="callback-nav"`.
+  - `fxapp/prefs.py`: dark default.
+  - `fxapp/components.py`: the logo in the header.
+  - `fxapp/assets/style.css`: the number boxes and the header logo.
+  - `FXPortfolio.spec`: the exe's icon.
+  - `run_fxapp.py`: the window's icon.
+  - `requirements-build.txt`, README, `APP_MAP.md` and `OPEN_ITEMS.md` (P10 resolved).
+- **Not changed.** The engine, and the default run's numbers.
+- **Checked.**
+  - **In-process:** all 12 pages in both themes, 60 charts, as in entry 10.
+  - **Over HTTP:**
+    - a fresh profile's page is stamped dark, and its theme store starts dark;
+    - the favicon link points at the logo, and `favicon.ico` (37 KB, seven sizes) and `logo.svg`
+      are served;
+    - the header carries the logo;
+    - entry 10's switch and recolor checks still pass.
+  - **In a real browser** (headless Edge, real clicks), with a fresh profile:
+    - The app starts dark with dark charts.
+    - The header logo loads at 36 px, and the tab icon is the logo.
+    - Entry 10's theme checks all pass again.
+  - **Settings in the browser:**
+    - USD 4.33 is valid, and Dash's own buttons are hidden.
+    - + takes transaction cost from 0.01 to 0.015, and four − presses stop at 0.
+    - Typed 0.0123, then +, gives 0.0173, and the down arrow brings it back to 0.0123.
+    - + takes starting capital from 100,000 to 110,000, and a typed 25,000 is valid.
+    - A real wheel event over a focused box leaves its value alone.
+    - Run sent 25,000, 0.0123 and 4.38. The page didn't reload, Home said "starting with 25,000
+      USD", Strategy trades said "0.0123% transaction cost", and Settings then showed 25,000 and
+      4.38.
+  - **Tuning in the browser:** picking SMA "fast=10, slow=80" (was "fast=40, slow=200") re-ran the
+    portfolio with it, without a reload. The pick was still there after leaving the page and
+    coming back.
+  - No JavaScript errors.
+  - **The rebuilt exe.**
+    - The build took 1 min 49 s and is 330 MB. PyInstaller copied the icon in, and the icon
+      Windows reads back from the exe is the logo.
+    - Run with `--no-window`, a scratch profile and an empty run cache, it passed the HTTP checks
+      and all 58 browser checks.
+    - The window itself wasn't opened.

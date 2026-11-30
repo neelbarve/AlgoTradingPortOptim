@@ -24,5 +24,6 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FXPortfolio", console=False, upx=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FXPortfolio", console=False, upx=False,
+          icon="fxapp/assets/favicon.ico")  # the logo (make_logo.py); the window takes the exe's icon
 coll = COLLECT(exe, a.binaries, a.datas, name="FXPortfolio", upx=False)

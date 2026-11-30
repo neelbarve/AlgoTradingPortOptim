@@ -40,7 +40,7 @@ def normalize(s: dict | None, available_pairs) -> dict:
               "risk_cap_pct", "floor_pct", "expo_cap", "min_trade_pct"):
         out[k] = float(out[k])
     for k in ("train_months", "test_months", "folds", "embargo", "rebalance_hours"):
-        out[k] = int(float(out[k]))
+        out[k] = int(round(float(out[k])))  # the boxes take any typed value; 12.6 months means 13
     out["enter_between"] = bool(out["enter_between"])
     return out
 

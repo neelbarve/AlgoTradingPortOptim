@@ -26,9 +26,15 @@ README and `CHANGES.md` entry 9). Every page and menu below is in it. Its defaul
 Carry, no Nelstein1) gives $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills. An earlier
 design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 
-**Finishing touches done (30 Nov, `CHANGES.md` entry 10):** the page tabs' labels are centered in
-their tabs, and a Light | Dark switch in the header sets the theme and is remembered between
-launches.
+**Finishing touches done (30 Nov, `CHANGES.md` entries 10 and 11):**
+- The page tabs' labels are centered in their tabs.
+- A Light | Dark switch in the header sets the theme and is remembered between launches. The app
+  starts dark until a theme is picked.
+- Settings' number boxes take any typed value; their − and + still move by each field's step.
+- "Run with these settings" and Tuning picks now apply. Before, they reloaded the page, which put
+  the settings back to the defaults.
+- A logo (two price lines crossing on a blue tile) in the header, on the browser tab, and as the
+  exe's and window's icon.
 
 **Still to do when finalizing:**
 - Remove the Streamlit page (`app.py`) along with what goes with Nelstein1: `nelstein.py`,
@@ -38,8 +44,7 @@ launches.
   (section 11).
 - The About page's two diagrams, now numbered lists, drawn as SVG.
 - Improve the Home equity chart (Austin's note on section 1).
-- Two problems found while checking the app, in `OPEN_ITEMS.md`: P9 (Rebalancing's nine blues are
-  too close to tell apart) and P10 (Settings number boxes drop values off their step grid).
+- P9 in `OPEN_ITEMS.md`: Rebalancing's nine blues are too close to tell apart.
 - Austin's finishing touches.
 
 **Pages**

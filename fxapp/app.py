@@ -51,7 +51,9 @@ def render(path: str, active: dict | None):
 
 def layout():
     return html.Div([
-        dcc.Location(id="url"),
+        # "callback-nav": when a callback sends the app to a page (Settings' Run, Tuning's pick), go there without
+        # reloading. The default reloads the page, which rebuilds this layout and puts the settings back to defaults.
+        dcc.Location(id="url", refresh="callback-nav"),
         dcc.Store(id="active", data=compute.defaults()),
         dcc.Store(id="theme", data=prefs.theme()),
         dcc.Interval(id="poll", interval=1000, disabled=True),

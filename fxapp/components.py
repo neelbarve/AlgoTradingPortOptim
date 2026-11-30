@@ -2,7 +2,7 @@
 import itertools
 import time
 
-from dash import dash_table, dcc, html
+from dash import dash_table, dcc, get_asset_url, html
 
 from . import theme as T
 from .theme import FONT, GRAPH_CONFIG
@@ -22,8 +22,11 @@ def header(path: str, mode: str = "light") -> html.Header:
     return html.Header(className="header", children=html.Div(className="header-inner", children=[
         html.Div(className="brand-row", children=[
             dcc.Link(href="/", className="brand", children=[
-                html.Span("FX Strategy Portfolio", className="brand-name"),
-                html.Span("Simulated trading on hourly currency data · times in UTC · results in USD", className="brand-sub"),
+                html.Img(src=get_asset_url("logo.svg"), className="brand-logo", alt=""),  # make_logo.py draws it
+                html.Span([
+                    html.Span("FX Strategy Portfolio", className="brand-name"),
+                    html.Span("Simulated trading on hourly currency data · times in UTC · results in USD", className="brand-sub"),
+                ], className="brand-text"),
             ]),
             html.Div([theme_switch(mode), html.Nav(menus, className="menus", **{"aria-label": "Menus"})], className="header-tools"),
         ]),

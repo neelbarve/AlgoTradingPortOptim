@@ -31,8 +31,18 @@ DATES = [("tune", "Tuning"), ("est", "Estimation"), ("sim", "Simulation")]
 
 
 def _num(field, label, step, help_, value):
-    return html.Label([label, dcc.Input(id=f"set-{field}", type="number", value=value, step=step, debounce=True, className="input"),
-                       html.Span(help_, className="help") if help_ else None], className="field")
+    """A number box that takes any typed value (step="any"). The − and + beside it, and the arrow keys in it,
+    move it by the field's own step (assets/number-box.js); Dash's built-in buttons would move it by 1."""
+    box = f"set-{field}"
+    return html.Div([
+        html.Label(label, htmlFor=box),
+        html.Div([
+            html.Button("−", className="step-button down", type="button", **{"aria-label": f"Down {step:g}"}),
+            dcc.Input(id=box, type="number", value=value, step="any", debounce=True, className="input"),
+            html.Button("+", className="step-button up", type="button", **{"aria-label": f"Up {step:g}"}),
+        ], className="number-box", **{"data-step": f"{step:g}"}),
+        html.Span(help_, className="help") if help_ else None,
+    ], className="field")
 
 
 def form(s: dict) -> list:
@@ -79,7 +89,7 @@ def form(s: dict) -> list:
                                     className="card group"))
     groups.append(html.Fieldset([html.Legend("Interest rates (placeholders)"),
                                  html.Span("Constant % a year per currency. Not from the dataset; replace with real series.", className="help"),
-                                 html.Div([html.Label([c, dcc.Input(id=f"set-rate-{c}", type="number", value=v, step=0.05, debounce=True,
+                                 html.Div([html.Label([c, dcc.Input(id=f"set-rate-{c}", type="number", value=v, step="any", debounce=True,
                                                                     className="input")], className="field small")
                                            for c, v in s["rates"].items()], className="rates")], className="card group"))
     return groups

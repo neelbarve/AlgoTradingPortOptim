@@ -91,19 +91,13 @@ for reference.
   hard to tell apart without hovering. It holds in both themes, and no choice of steps fixes it:
   nine steps 0.06 apart don't fit in one blue's usable range. Found 30 Nov while adding the dark
   theme.
-- **P10** A Settings number box only accepts values on its step grid, counted from 0. Starting
-  capital moves in steps of 10,000, and the interest rates in steps of 0.05.
-  - Off the grid, the box turns red and Dash 4 sends it as empty. "Run with these settings" then
-    keeps the old value without saying so. For a rate box, the code falls back to the default
-    rate.
-  - Checked in the browser on 30 Nov: 25,000 typed as starting capital ran with 100,000.
-  - The default USD rate, 4.33, is off its own grid, so it shows red from the start. It still runs
-    as 4.33 unless it is edited.
-  - Dash 4's +/− buttons move by the same step, so any fix trades free typing against the size of
-    the button steps.
 
 ## Resolved
 
+- **Settings boxes dropped values off their step grid (was P10), 30 Nov.** Every number box now
+  takes any typed value. The − and + beside it, and the arrow keys, still move it by the field's
+  step. Fixing it turned up an older bug: Run and Tuning picks reloaded the page, which put the
+  settings back to the defaults. That is fixed too. Details in `CHANGES.md`, entry 11.
 - **Tuning picked in-sample (was P5), 29 Nov.** The frozen set had the best mean K-fold test
   score, and the test blocks tile the whole tuning period, so it was the in-sample best. Four
   tuning settings could not change it. Now the frozen set is walk-forward's next pick, the best

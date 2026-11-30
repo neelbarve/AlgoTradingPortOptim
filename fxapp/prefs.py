@@ -20,9 +20,9 @@ def load() -> dict:
 
 
 def theme() -> str:
-    """The saved theme; light until the reader picks one."""
+    """The saved theme; dark until the reader picks one."""
     saved = load().get("theme")
-    return saved if saved in THEMES else "light"
+    return saved if saved in THEMES else "dark"
 
 
 def save(**values) -> None:
