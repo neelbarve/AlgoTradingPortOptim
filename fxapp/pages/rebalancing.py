@@ -11,7 +11,8 @@ def layout(run):
     cur = next((i for i, x in enumerate(rows) if x["hours"] == s["rebalance_hours"]), None)
     best_r = max(rows, key=lambda x: x["ret"])
     best_s = max(rows, key=lambda x: x["sharpe"])
-    worst = min(rows, key=lambda x: x["ret"])
+    cheapest = min(rows, key=lambda x: x["costs"])
+    shallowest = min(rows, key=lambda x: x["mdd"])
     panels = []
     for title, field, prefix, suffix, dec in (("Total return", "ret", "", "%", 2), ("Sharpe ratio", "sharpe", "", "", 2),
                                               ("Max drawdown", "mdd", "", "%", 2), ("Costs paid", "costs", "$", "", 0)):
@@ -46,7 +47,8 @@ def layout(run):
         f"wait for a check, so the interval only changes when new signals are entered and when positions are resized.{entering}",
         tiles([("Best total return", T.hours(best_r["hours"]), T.pct(best_r["ret"], signed=True)),
                ("Best Sharpe", T.hours(best_s["hours"]), T.num(best_s["sharpe"], signed=True)),
-               ("Worst total return", T.hours(worst["hours"]), T.pct(worst["ret"], signed=True)),
+               ("Lowest costs paid", T.hours(cheapest["hours"]), T.money(cheapest["costs"])),
+               ("Smallest max drawdown", T.hours(shallowest["hours"]), T.pct(shallowest["mdd"])),
                ("Your setting", T.hours(s["rebalance_hours"]),
                 T.pct(rows[cur]["ret"], signed=True) if cur is not None else "not in the comparison")], min_width=200),
         grid(*panels, min_width=480),

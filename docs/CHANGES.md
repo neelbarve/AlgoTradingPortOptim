@@ -919,3 +919,37 @@ these numbers as they are.
     `FXPortfolio.exe`. Its bundled study carries the new "Converted from" line.
   - Run with `--no-window` and a scratch profile, it passed all 34 HTTP checks, and its Studies
     page lists both studies.
+
+### 15. Rebalancing tiles: lowest costs and smallest max drawdown instead of worst return
+
+- **Why.** Austin: "for the rebalancing page, get rid of worst total return, put in Lowest costs
+  paid and Smallest max DD".
+- **Now.** Five tiles. Each names the interval, with its number below:
+  - Best total return;
+  - Best Sharpe;
+  - **Lowest costs paid** (the interval with the smallest slippage plus transaction costs);
+  - **Smallest max drawdown**;
+  - Your setting.
+- Ties go to the more frequent interval, since the tiles take the first match in interval order.
+- **Default run:**
+
+  | Tile | Interval | Number |
+  |---|---|---|
+  | Best total return | 8 hours | +1.02% |
+  | Best Sharpe | 8 hours | −0.25 |
+  | Lowest costs paid | 30 hours | $6,202 |
+  | Smallest max drawdown | 2 hours | 15.31% |
+  | Your setting | 4 hours | −0.16% |
+
+  The 12-hour interval (−6.90%) was the worst-return tile, and it's gone.
+- **Files.** `fxapp/pages/rebalancing.py`, and `docs/APP_MAP.md` (the decision under section 3 and
+  the Rebalancing row of the "Final app" pages table).
+- **Not changed.** Every number; only which ones get a tile.
+- **Checked.**
+  - The page was rendered in-process.
+  - Its tiles matched the per-interval numbers: costs from $11,063 at 1 hour down to $6,202 at
+    30 hours, and max drawdown from 15.31% at 2 hours to 20.21% at 24 hours.
+  - **The rebuilt exe:** built in 1 min 58 s.
+    - Run with `--no-window`, it passed all 34 HTTP checks.
+    - In headless Edge, its Rebalancing page showed the five tiles above, all on one row at the
+      window's default width. The screenshot was looked over.

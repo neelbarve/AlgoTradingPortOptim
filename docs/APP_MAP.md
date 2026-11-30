@@ -56,7 +56,7 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 | Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
 | Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter, including entries between checks | 2 |
 | Optimizer (new) | Trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |
-| Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption | 3 |
+| Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption; tiles for best total return, best Sharpe, lowest costs, smallest max drawdown and your setting | 3 |
 | Strategy trades | As it is now, without Nelstein1 | 5 |
 | Tuning | As it is now (walk-forward picks), plus each strategy's walk-forward out-of-sample Sharpe | 8 |
 | Estimation | The chart plots the number that decides, with ±2 standard-error bars | 9 |
@@ -510,6 +510,9 @@ never be held.
   all. The table and charts are left to speak for themselves.
 - **Add average leverage to the table**, so anyone can see whether intervals are compared at the
   same exposure (1.88×–2.00× with the switch on, 1.21×–2.00× with it off).
+- **Tiles (30 Nov):** worst total return replaced by lowest costs paid and smallest max drawdown.
+  The tiles are best total return, best Sharpe, lowest costs paid, smallest max drawdown, and
+  your setting (`CHANGES.md` entry 15).
 
 ## 4. Methodology
 
