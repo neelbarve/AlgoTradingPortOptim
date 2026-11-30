@@ -5,3 +5,5 @@ plotly
 streamlit
 numba
 statsmodels
+dash
+pywebview

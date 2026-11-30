@@ -1,0 +1,62 @@
+"""Estimation: each strategy–pair's expected return and risk, and how certain each estimate is."""
+import numpy as np
+import plotly.graph_objects as go
+
+from .. import compute
+from .. import theme as T
+from ..components import card, graph, page, simple_table
+
+
+def layout(run):
+    r = run.result
+    est = r["est"].copy()
+    est["se"] = est["std_ret"] / np.sqrt(est["n_trades"].clip(lower=1))
+    fig = go.Figure()
+    for k in r["keys"]:
+        name = compute.STRATEGIES[k].name
+        sub = est[est["Asset"].str.startswith(name.split(" ")[0] if k != "carry" else "Carry") & (est["n_trades"] > 1)]
+        if sub.empty:
+            continue
+        q = sub["excess_ret"] > 0
+        color = T.STRATEGY_COLOR.get(k, T.MUTED)
+        for flag, symbol in ((True, "circle"), (False, "circle-open")):
+            d = sub[q == flag]
+            if d.empty:
+                continue
+            fig.add_scatter(
+                x=d["std_ret"] * 1e4, y=d["excess_ret"] * 1e4, mode="markers+text" if flag else "markers",
+                name=f"{name}{'' if flag else ' (doesn’t qualify)'}",
+                text=[T.asset_name(a) for a in d["Asset"]] if flag else None, textposition="top right",
+                textfont=dict(color=T.INK, size=12),
+                marker=dict(symbol=symbol, size=13, color=color, line=dict(color=color if not flag else T.SURFACE, width=2.5 if not flag else 2)),
+                error_y=dict(type="data", array=(2 * d["se"] * 1e4).tolist(), color=color, thickness=1.5, width=0),
+                customdata=np.stack([[T.asset_name(a) for a in d["Asset"]], d["n_trades"], d["se"] * 1e4], axis=-1),
+                hovertemplate="%{customdata[0]}<br>after costs and cash: %{y:+.1f} bp<br>standard error %{customdata[2]:.1f} bp"
+                              "<br>std %{x:.0f} bp · %{customdata[1]} trades<extra></extra>",
+            )
+    fig.add_hline(y=0, line=dict(color=T.INK2, width=1.5, dash="dash"),
+                  annotation=dict(text="Gets money above this line", font=dict(size=11, color=T.INK2), xanchor="right", x=1))
+    T.style(fig, height=440, ysuffix=" bp", hover="closest")
+    fig.update_xaxes(ticksuffix=" bp", title=dict(text="Standard deviation per trade"))
+    fig.update_yaxes(title=dict(text="Expected return per trade, after costs and cash"))
+    bp = lambda v: T.num(v * 1e4, 1, signed=True) if v == v else "—"  # noqa: E731
+    rows = [[T.asset_name(x["Asset"]), f"{int(x['n_trades']):,}", bp(x["mean_ret"]), bp(x["mean_ret_net"]), bp(x["excess_ret"]),
+             T.num(x["std_ret"] * 1e4, 0) if x["std_ret"] == x["std_ret"] else "—",
+             T.num(x["se"] * 1e4, 1) if x["n_trades"] > 1 else "—",
+             f"{x['win_rate'] * 100:.0f}%" if x["win_rate"] == x["win_rate"] else "—",
+             T.num(x["avg_hours"], 0) if x["avg_hours"] == x["avg_hours"] else "—", f"{int(x['sim_trades']):,}",
+             "Yes" if x["excess_ret"] == x["excess_ret"] and x["excess_ret"] > 0 else "—"] for x in est.to_dict("records")]
+    ok = int((est["excess_ret"] > 0).sum())
+    return page(
+        "Per-trade estimates",
+        f"Each asset is one strategy on one pair. Its expected return is the mean of its per-trade returns after costs over the "
+        f"estimation period ({r['ranges']['est'][0]} to {r['ranges']['est'][1]}), less the cash interest its margin gives up; its "
+        "risk is the standard deviation of its per-trade returns. The estimates stay fixed during the simulation, and only "
+        "assets above zero can get money.",
+        card("Expected return against risk, per trade", graph(fig), extra="Bars: ±2 standard errors · filled: gets money"),
+        card("Every strategy–pair",
+             simple_table(["Strategy · pair", "Trades", "Before costs", "After costs", "After costs and cash", "Std", "Standard error",
+                           "Win rate", "Hours held", "Signals in simulation", "Gets money"], rows),
+             note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades has a rate gap "
+                  "under the carry minimum."),
+    )

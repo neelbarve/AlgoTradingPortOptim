@@ -14,9 +14,39 @@ Work in progress. This is a basic working version of the whole pipeline.
 pip install -r requirements.txt
 ```
 
+The desktop app (Plotly Dash, in its own window):
+
+```bash
+python run_fxapp.py
+```
+
+`python run_fxapp.py --no-window --port 8071` runs the server only; open
+http://127.0.0.1:8071/ in a browser.
+
+The original Streamlit page, until the desktop app replaces it:
+
 ```bash
 streamlit run app.py
 ```
+
+### Build the standalone app
+
+```bash
+pip install -r requirements-build.txt
+python -m PyInstaller --noconfirm FXPortfolio.spec
+```
+
+This makes `dist/FXPortfolio/FXPortfolio.exe`. Keep the folder together, since the exe
+needs the `_internal` folder beside it. The candle files are bundled; a
+`currencydata_raw` folder placed next to the exe is used instead. The exe takes
+the same `--no-window --port` options.
+
+The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
+trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
+It runs SMA, MACD and Carry; Nelstein1 is not part of the app. Settings apply
+when you press "Run with these settings". A run takes about half a minute and
+is kept, so switching pages is instant. The study write-ups are the markdown
+files in `fxapp/studies/`.
 
 ## Data
 
@@ -104,6 +134,9 @@ result = run_pipeline(market, frames, cfg)
 | `fxsim/estimation.py` | Per-trade expected return and risk for each asset |
 | `fxsim/optimizer.py` | Portfolio weights over open signals; efficient frontier |
 | `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, entries between checks into freed capital, one net position per pair, trade and fill logs |
+| `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
+| `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
+| `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |
 | `What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser |
 
 The page's Methodology tab has a block diagram and every rule.

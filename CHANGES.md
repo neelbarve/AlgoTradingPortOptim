@@ -500,3 +500,91 @@ these numbers as they are.
 
 - **Checked.** The whole app ran headless on defaults and with entries between checks off: all
   tabs, no exceptions or errors.
+
+### 9. The desktop app: Plotly Dash, built as a standalone exe
+
+- **Why.** The app review (`APP_MAP.md`) is finished. The app moves off Streamlit onto Plotly
+  Dash, the package LiquidityPred's app runs on, with its own design. Austin: "the mockup should be
+  basically the final app, a standalone .exe that we will finalize". The design-canvas mockup
+  published earlier (claude.ai artifact) was the wrong format and is replaced by this.
+- **What it is.** A local Dash server in its own window, packaged with PyInstaller, laid out like
+  LiquidityPred's build: `dist/FXPortfolio/FXPortfolio.exe`, with the same `--no-window --port`
+  options for checks.
+  - The window is pywebview (Edge WebView2). If no native window can open, the app falls back to
+    the default browser.
+  - It runs the same `fxsim` engine as the Streamlit page. Its default run gives the final-app
+    default: $99,840 (−0.16%), Sharpe −0.31, 128 trades, 549 fills, $7,451 in costs.
+- **Pages, as decided in `APP_MAP.md`:**
+  - **Home:** the heading, eight tiles and the equity chart; nothing below it.
+  - **Portfolio:** the account view, plus the reworked currency section with USD and every
+    currency (section 10 spec).
+  - **Trades:** the trade tiles, the trade list and the order blotter as sortable, filterable,
+    paged tables.
+  - **Optimizer:** the definitions; a note when nothing was decided; tiles for trades opened and
+    closed by rebalancing, signals never held (by cause and eligibility), and fills at a check by
+    cause; then the rebalance log and the efficient frontier.
+  - **Rebalancing:** the nine-interval comparison, with an average-leverage column and no "Reading
+    it" caption.
+  - **Strategy trades:** strategy, period and pair pickers, with the per-pair equity curves and
+    table and the trade-by-trade view.
+  - **Tuning:** per strategy, the frozen-set picker (a change re-runs the portfolio), walk-forward's
+    next pick, walk-forward's stitched out-of-sample score, K-fold's choice, both charts, and the
+    tables.
+  - **Estimation:** the chart plots the number that decides (after costs and cash), with ±2
+    standard-error bars and the qualifying points filled.
+  - **Data:** the price chart, the cost per fill, and the file checks; no source line and no
+    missing-pair list.
+  - **Studies:** a list of the markdown files in `fxapp/studies/` and a reader.
+  - **Settings:** every control, applied by "Run with these settings".
+  - **About:** the section 4 spec, written from the current settings, with the Assumptions rules
+    folded in.
+- **Studies.**
+  - `seasonality.md`: written short, as decided.
+  - `what-moves-fx.md`: converted from `What_Moves_FX.html` with its full text and sources. The
+    report draws two tables and four charts with JavaScript; their data (the `D` object in its
+    script) became markdown tables. The conversion was a one-off with `markdownify`, so that
+    package isn't a requirement.
+- **How it runs.**
+  - The candle files load once at start-up.
+  - The default run starts in the background straight away; pages show a progress card and poll
+    once a second until it finishes.
+  - Runs are cached by their settings, so switching pages never recomputes.
+  - Data folder: a `currencydata_raw` folder next to the exe wins, else the copy bundled inside it.
+- **Files.**
+  - `fxapp/`:
+    - `__init__.py`;
+    - `paths.py` (resources, data folder, frozen or not);
+    - `settings.py` (defaults, normalizing, the pipeline settings);
+    - `compute.py` (background runs, caches, and the figures several pages share: summary,
+      exposure with USD, the sweep rows, the optimizer statistics, the strategy backtests);
+    - `theme.py` (the validated palette, formats, chart styling);
+    - `components.py` (header, page frame, tiles, cards, tables, progress and error views);
+    - `app.py` (layout, routing, polling);
+    - `pages/` (one module per page);
+    - `assets/style.css`;
+    - `studies/`.
+  - `run_fxapp.py`: the launcher.
+  - `FXPortfolio.spec`: the PyInstaller build.
+    - It bundles the assets, the studies, the candle files, and Dash's and Plotly's package data.
+    - It names the three strategies as hidden imports.
+    - It leaves out numba, Nelstein1, the Nelstein1 study, seasonality, statsmodels and
+      Streamlit, which the app doesn't use.
+  - `requirements.txt` gains dash and pywebview; the new `requirements-build.txt` adds PyInstaller.
+  - `.gitignore` gains `/build/` and `/dist/`.
+  - README: how to run, build and check the app, plus three module-table rows.
+- **Not changed.** The `fxsim` engine is untouched, and the Streamlit page (`app.py`) still runs
+  as before.
+- **Checked.**
+  - From source:
+    - The app built in 2.8 s and the default run finished in 16.9 s, matching the numbers above.
+    - All 12 pages, and the strategy view for every strategy × period on two pairs, rendered and
+      serialized without errors.
+  - Over HTTP, from source (`run_fxapp.py --no-window`) and then the built exe on its own port:
+    - The page shell, the layout and the stylesheet were served.
+    - The routing callback rendered all 12 pages, with identical payload sizes from both.
+    - All 10 scripts the window loads were served from inside the build.
+    - Home showed $99,840, −0.16%, −0.31, 128, 549 and $7,451.
+    - Each test server was then stopped by its own PID.
+  - The native window itself wasn't opened during these checks.
+  - Build: 2 min 21 s, 329 MB for the folder (pyarrow 84 MB, scipy 47 MB, Dash 36 MB). PyInstaller
+    warned only about hidden imports it couldn't find in pycparser and scipy (`_cdflib`).

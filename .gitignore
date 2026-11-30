@@ -16,3 +16,7 @@ venv/
 # Secrets and local settings
 .env
 .claude/
+
+# Desktop app build output (python -m PyInstaller --noconfirm FXPortfolio.spec)
+/build/
+/dist/

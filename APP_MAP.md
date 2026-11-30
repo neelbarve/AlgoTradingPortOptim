@@ -18,8 +18,23 @@ stood when each section was reviewed.
 
 Every section has been reviewed (29 Nov). The two drafts, the About page (section 4) and the
 reworked currency section (section 10), were completed by Claude at Austin's request. The app
-will be built on Plotly Dash, the package LiquidityPred runs on, with its own design. A mockup
-for finishing touches comes next.
+will be built on Plotly Dash, the package LiquidityPred runs on, with its own design.
+
+**Built (29 Nov): the app itself, for finishing touches.** It's a Dash app in `fxapp/`, started
+by `run_fxapp.py` and built as `dist/FXPortfolio/FXPortfolio.exe` (`FXPortfolio.spec`; see the
+README and `CHANGES.md` entry 9). Every page and menu below is in it. Its default run (SMA, MACD and
+Carry, no Nelstein1) gives $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills. An earlier
+design-canvas mockup on claude.ai is superseded by it.
+
+**Still to do when finalizing:**
+- Remove the Streamlit page (`app.py`) along with what goes with Nelstein1: `nelstein.py`,
+  `study.py`, per-pair tuning, own stops, numba, and the study tab. Also remove what only the
+  Streamlit page used: `fxsim/seasonality.py`, statsmodels and streamlit.
+- Pairs from the data folder instead of `config.PAIRS`, and each strategy file listing its pairs
+  (section 11).
+- The About page's two diagrams, now numbered lists, drawn as SVG.
+- Improve the Home equity chart (Austin's note on section 1).
+- Austin's finishing touches.
 
 **Pages**
 

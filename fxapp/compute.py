@@ -1,0 +1,284 @@
+"""Run the fxsim pipeline for one set of settings in the background, and derive what the pages show.
+
+Runs are cached by their settings, so switching pages never recomputes. A run takes about half a
+minute (tuning, estimation, the simulation, and the comparison of check intervals).
+"""
+import threading
+import time
+import traceback
+
+import numpy as np
+
+import fxsim.strategies.carry  # noqa: F401  explicit imports register the app's strategies, also when frozen
+import fxsim.strategies.macd  # noqa: F401
+import fxsim.strategies.sma  # noqa: F401
+from fxsim.data import align, build_market, load_available, quality_table
+from fxsim.measures import compute_measures, longest_underwater, trade_stats
+from fxsim.pipeline import estimate_stage, portfolio_stage, rebalance_sweep, tune_stage
+from fxsim.portfolio import clock_schedule
+from fxsim.runner import backtest
+from fxsim.strategies import STRATEGIES
+from fxsim.strategies.base import REGISTRY
+
+from . import settings as S
+from .paths import data_dir
+
+# The registry is filled as strategy modules are imported; make the shared lookup complete.
+STRATEGIES.update({k: v for k, v in sorted(REGISTRY.items(), key=lambda kv: (kv[1].order, kv[0]))})
+
+_MARKET = None
+_MARKET_LOCK = threading.Lock()
+
+
+def market() -> dict:
+    """The candle files, aligned onto one clock (loaded once)."""
+    global _MARKET
+    with _MARKET_LOCK:
+        if _MARKET is None:
+            raw, _ = load_available(data_dir())
+            frames = align(raw) if raw else {}
+            _MARKET = {"raw": raw, "frames": frames, "market": build_market(frames) if frames else None,
+                       "quality": quality_table(raw, frames) if raw else None, "dir": data_dir()}
+    return _MARKET
+
+
+def available_pairs() -> list[str]:
+    return list(market()["frames"])
+
+
+def defaults() -> dict:
+    return S.normalize(None, available_pairs())
+
+
+class Run:
+    def __init__(self, settings: dict):
+        self.settings = settings
+        self.key = S.key(settings)
+        self.status = "running"
+        self.message = "Starting"
+        self.started = time.time()
+        self.finished = None
+        self.result = None
+        self.error = None
+        self.cache: dict = {}
+
+    @property
+    def done(self) -> bool:
+        return self.status == "done"
+
+
+_RUNS: dict[str, Run] = {}
+_RUNS_LOCK = threading.Lock()
+
+
+def ensure(settings: dict | None) -> Run:
+    """The run for these settings, started in the background if it isn't cached yet."""
+    s = S.normalize(settings, available_pairs())
+    k = S.key(s)
+    with _RUNS_LOCK:
+        run = _RUNS.get(k)
+        if run is None or run.status == "error":
+            run = Run(s)
+            _RUNS[k] = run
+            threading.Thread(target=_work, args=(run,), daemon=True).start()
+    return run
+
+
+def _work(run: Run) -> None:
+    try:
+        run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
+        run.status = "done"
+    except Exception as exc:  # shown on the page instead of crashing the app
+        run.error = f"{exc}\n\n{traceback.format_exc()}"
+        run.status = "error"
+    run.finished = time.time()
+
+
+def _compute(s: dict, progress) -> dict:
+    md = market()
+    mk, frames = md["market"], md["frames"]
+    if mk is None:
+        raise RuntimeError(f"No candle files were found in {md['dir']}.")
+    pairs = tuple(p for p in s["pairs"] if p in frames)
+    keys = tuple(k for k in s["strategies"] if k in STRATEGIES)
+    if not pairs or not keys:
+        raise ValueError("Select at least one strategy and one pair in Settings.")
+    rates = tuple(sorted(s["rates"].items()))
+    ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
+    ranges = {"tune": (s["tune_from"], s["tune_to"]), "est": (s["est_from"], s["est_to"]),
+              "sim": (s["sim_from"], s["sim_to"])}
+    tuned, frozen = {}, {}
+    for k in keys:
+        progress(f"Tuning {STRATEGIES[k].name}")
+        rep = tune_stage(mk, frames, k, pairs, rates, ranges["tune"], ex, ts)["reports"]["*"]
+        label = s["frozen"].get(k)
+        if label not in rep["labels"]:
+            label = rep["suggested"]
+        tuned[k] = rep
+        frozen[k] = (label, STRATEGIES[k].grid[rep["labels"].index(label)])
+    specs = tuple((k, p, frozen[k][1]) for k in keys for p in pairs)
+    progress("Estimating each strategy–pair's return and risk")
+    assets, est = estimate_stage(mk, frames, specs, rates, ranges["est"], ranges["sim"], ex, ps.cash_rate,
+                                 ps.leverage_cap)
+    progress("Simulating the portfolio")
+    sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
+    progress("Comparing check intervals")
+    sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps)
+    return {"pairs": pairs, "keys": keys, "rates": rates, "ex": ex, "ps": ps, "ranges": ranges,
+            "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep}
+
+
+# ---- Derived figures (computed once per run, on first use) ------------------------------------
+def _cached(run: Run, name: str, fn):
+    if name not in run.cache:
+        run.cache[name] = fn()
+    return run.cache[name]
+
+
+def summary(run: Run) -> dict:
+    def make():
+        r = run.result
+        sim = r["sim"]
+        h, tot, trips = sim["hourly"], sim["totals"], sim["round_trips"]
+        dd = h["drawdown"].to_numpy()
+        w = int(np.argmin(dd))
+        return {
+            "m": compute_measures(h["ret"].to_numpy(), cash_rate=r["ps"].cash_rate, compound=True),
+            "stats": trade_stats(trips["net_pnl"].to_numpy(), trips["hours_held"].to_numpy()),
+            "final": float(h["equity"].iloc[-1]), "costs": tot["slippage"] + tot["commission"],
+            "dd": {"deepest": float(dd[w] * 100), "date": h.index[w], "days": longest_underwater(dd) / 24.0,
+                   "now": float(dd[-1] * 100)},
+        }
+    return _cached(run, "summary", make)
+
+
+def exposure(run: Run):
+    """Net exposure per currency (× equity), USD included as the other side of every position."""
+    def make():
+        e = run.result["sim"]["exposure"].copy()
+        e["USD"] = -e.sum(axis=1)
+        order = [c for c in ("USD", "EUR", "GBP", "AUD", "CAD", "JPY") if c in e.columns]
+        return e[order + [c for c in e.columns if c not in order]]
+    return _cached(run, "exposure", make)
+
+
+def sweep_rows(run: Run) -> list[dict]:
+    def make():
+        rows = []
+        cash = run.result["ps"].cash_rate
+        for hrs, rr in run.result["sweep"].items():
+            hh = rr["hourly"]
+            mm = compute_measures(hh["ret"].to_numpy(), cash_rate=cash, compound=True)
+            rows.append({"hours": hrs, "final": float(hh["equity"].iloc[-1]), "ret": mm["total_return"] * 100,
+                         "sharpe": mm["sharpe"], "mdd": mm["max_drawdown"] * 100, "rebalances": len(rr["rebalances"]),
+                         "between": len(rr["between_entries"]), "fills": len(rr["fills"]),
+                         "trades": len(rr["round_trips"]),
+                         "costs": rr["totals"]["slippage"] + rr["totals"]["commission"],
+                         "leverage": float(hh["leverage"].mean()), "over": int(rr["hours_over_cap"])})
+        return rows
+    return _cached(run, "sweep", make)
+
+
+def optimizer_stats(run: Run) -> dict:
+    """Which trades the checks opened late or closed, fills at a check by cause, and signals never held."""
+    def make():
+        r = run.result
+        mk = market()["market"]
+        sim, assets, ps = r["sim"], r["assets"], r["ps"]
+        trips, fills = sim["round_trips"].copy(), sim["fills"].copy()
+        s0, s1 = mk.window(*r["ranges"]["sim"])
+        is_check = clock_schedule(mk.index, s0, s1, ps.rebalance_hours)
+        ci = np.nonzero(is_check)[0]
+        pos = {t: i for i, t in enumerate(mk.index)}
+        by_key = {a.key: a for a in assets}
+        opened, sig_of, used = [], [], set()
+        for t in trips.itertuples(index=False):
+            tr = by_key[t.asset].trades
+            ei = pos[t.entry_time]
+            sx = tr["exit_reason"] == "signal"
+            live = tr[(tr["entry_i"] <= ei) & ((sx & (tr["exit_i"] > ei)) | (~sx & (tr["exit_i"] >= ei)))]
+            live = live[live["direction"] == (1 if t.side == "long" else -1)]
+            sg = int(live.iloc[0]["entry_i"]) if len(live) else ei
+            used.add((t.asset, sg))
+            sig_of.append(sg)
+            j = np.searchsorted(ci, sg)
+            first = ci[j] if j < len(ci) else -1
+            opened.append("first" if ei == first else ("between" if not is_check[ei] else "late"))
+        trips["opened"], trips["sig"] = opened, sig_of
+        late = trips[trips["opened"] == "late"]
+        rebuy = sum(bool(((trips["asset"] == x.asset) & (trips["sig"] == x.sig) & (trips["exit_time"] <= x.entry_time)
+                          & (trips["exit_reason"] == "rebalanced out")).any()) for x in late.itertuples())
+        neg = {a.key for a in assets if not (np.isfinite(a.mu) and a.mu > 0)}
+        never = {"zero_ok": 0, "zero_no": 0, "before_ok": 0, "before_no": 0}
+        n_sig = 0
+        for a in assets:
+            tr = a.trades[(a.trades["entry_i"] >= s0) & (a.trades["entry_i"] < s1)]
+            n_sig += len(tr)
+            for e, x, why in zip(tr["entry_i"], tr["exit_i"], tr["exit_reason"]):
+                if (a.key, int(e)) in used:
+                    continue
+                j = np.searchsorted(ci, int(e))
+                before = j >= len(ci) or (ci[j] >= int(x) if why == "signal" else ci[j] > int(x))
+                never[("before_" if before else "zero_") + ("no" if a.key in neg else "ok")] += 1
+        fills["cost"] = fills["slippage"] + fills["commission"]
+        at_check = fills["time"].isin(set(mk.index[ci])) & (fills["reason"] == "rebalance")
+        keyset = lambda mask, col: set(zip(trips.loc[mask, col], trips.loc[mask, "pair"]))  # noqa: E731
+        sets = {"strategy exit": keyset(trips["exit_reason"] == "signal", "exit_time"),
+                "optimizer exit": keyset(trips["exit_reason"] == "rebalanced out", "exit_time"),
+                "first entry": keyset(trips["opened"] == "first", "entry_time"),
+                "late entry": keyset(trips["opened"] == "late", "entry_time")}
+
+        def cause(t, p):
+            parts = [n for n, st in sets.items() if (t, p) in st]
+            if not parts:
+                return CAUSES[0]
+            if "strategy exit" in parts:
+                return CAUSES[5] if parts == ["strategy exit"] else CAUSES[6]
+            if "optimizer exit" in parts:
+                return CAUSES[4]
+            if parts == ["first entry"]:
+                return CAUSES[1]
+            if parts == ["late entry"]:
+                return CAUSES[2]
+            return CAUSES[3]
+
+        atc = fills[at_check].copy()
+        atc["cause"] = [cause(t, p) for t, p in zip(atc["time"], atc["pair"])]
+        g = atc.groupby("cause")["cost"].agg(["size", "sum"])
+        away = fills[~at_check]
+        return {
+            "trips": trips, "late": len(late), "rebuy": int(rebuy),
+            "on_time": int((trips["opened"] == "first").sum()), "between": int((trips["opened"] == "between").sum()),
+            "closed": int((trips["exit_reason"] == "rebalanced out").sum()),
+            "signals": n_sig, "held": len(used), "never": never,
+            "causes": [(c, int(g.loc[c, "size"]) if c in g.index else 0, float(g.loc[c, "sum"]) if c in g.index else 0.0)
+                       for c in CAUSES],
+            "at_check": (len(atc), float(atc["cost"].sum())),
+            "away": (len(away), float(away["cost"].sum()), away["reason"].value_counts().to_dict(),
+                     int(((~fills["time"].isin(set(mk.index[ci]))) & (fills["reason"] == "rebalance")).sum())),
+        }
+    return _cached(run, "optimizer", make)
+
+
+CAUSES = [
+    "Resize only (no trade starts or ends)",
+    "Entry only, at the first check after its signal",
+    "Entry only, late (the optimizer's timing)",
+    "Two entries on one pair, one on time and one late",
+    "Optimizer exit, netted with an entry on the same pair",
+    "Strategy exit that landed on a check, alone",
+    "Strategy exit that landed on a check, netted with other orders",
+]
+
+
+def strategy_runs(run: Run, key: str, period: str) -> dict:
+    """Each pair's standalone backtest of one strategy over one period, with its frozen parameters."""
+    def make():
+        r = run.result
+        md = market()
+        mk, frames = md["market"], md["frames"]
+        i0, i1 = mk.window(*r["ranges"][period])
+        params = r["frozen"][key][1]
+        return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex"].kwargs())
+                for p in r["pairs"]}
+    return _cached(run, f"strategy:{key}:{period}", make)

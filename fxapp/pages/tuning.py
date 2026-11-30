@@ -1,0 +1,89 @@
+"""Tuning: the parameter search, and the set each strategy is frozen with."""
+from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
+
+from .. import compute
+from .. import theme as T
+from ..components import card, graph, grid, page, simple_table, tiles
+from fxsim.measures import MEASURES, compute_measures
+
+
+def layout(run):
+    r, s = run.result, run.settings
+    measure = MEASURES[s["measure"]][0]
+    sections = []
+    for k in r["keys"]:
+        rep = r["tuned"][k]
+        strat = compute.STRATEGIES[k]
+        frozen = r["frozen"][k][0]
+        pick = rep["pick"]
+        wf, folds = rep["wf"], rep["folds"]
+        oos = compute_measures(rep["oos"].to_numpy(), cash_rate=s["cash_pct"] / 100)[s["measure"]] if len(rep["oos"]) else None
+        above = int((wf["Out-of-sample"] > 0).sum()) if len(wf) else 0
+        wf_fig = T.bars([str(x) for x in wf["Test from"]], [{"name": "In-sample", "y": list(wf["In-sample"]), "color": T.BLUE},
+                                                            {"name": "Out-of-sample", "y": list(wf["Out-of-sample"]), "color": T.ORANGE}],
+                        height=230) if len(wf) else None
+        kf_fig = T.bars([f"Fold {int(x)}" for x in folds["Fold"]], [{"name": "In-sample", "y": list(folds["In-sample"]), "color": T.BLUE},
+                                                                   {"name": "Out-of-sample", "y": list(folds["Out-of-sample"]), "color": T.ORANGE}],
+                        height=230) if len(folds) else None
+        params = rep["params"]
+        overridden = frozen != rep["suggested"]
+        sections.append(card(
+            strat.name,
+            html.Label([f"Frozen parameter set (default: walk-forward's next pick){' · your choice' if overridden else ''}",
+                        dcc.Dropdown(id={"type": "frozen-pick", "key": k}, options=rep["labels"], value=frozen, clearable=False)],
+                       className="control wide"),
+            tiles([("Walk-forward's next pick", pick["label"],
+                    f"best {measure} ({T.num(pick['score'], signed=True)}) over {pick['from']} to {pick['to']}"),
+                   ("Walk-forward out-of-sample " + measure, T.num(oos, signed=True) if oos is not None else "—",
+                    f"its picks, each tested only on later data, stitched · above zero in {above} of {len(wf)} windows"),
+                   ("K-fold's choice, for comparison", rep["kfold_suggested"],
+                    "best mean test-fold score; its test blocks tile the whole tuning period")], min_width=280),
+            grid(html.Div([html.H3(f"Walk-forward: {s['train_months']}-month training, {s['test_months']}-month test"),
+                           graph(wf_fig) if wf_fig else html.P("The tuning period is too short for these window lengths.", className="note")]),
+                 html.Div([html.H3(f"{s['folds']}-fold cross-validation, {s['embargo']}-bar embargo"),
+                           graph(kf_fig) if kf_fig else html.P("No folds.", className="note")]), min_width=480),
+            html.Details([html.Summary("Every parameter set tried (K-fold scores) and the walk-forward windows"),
+                          grid(simple_table(["Parameters", "Mean test fold", "Worst fold", "Full period"],
+                                            [[x["Parameters"], T.num(x["Mean test-fold score"], signed=True), T.num(x["Worst fold"], signed=True),
+                                              T.num(x["Full-period score"], signed=True)] for x in params.to_dict("records")]),
+                               simple_table(["Test block", "Chosen", "In-sample", "Out-of-sample"],
+                                            [[str(x["Test from"]), x["Chosen parameters"], T.num(x["In-sample"], signed=True),
+                                              T.num(x["Out-of-sample"], signed=True)] for x in wf.to_dict("records")], right=[2, 3]),
+                               min_width=420)], className="details"),
+            extra=f"{len(rep['labels'])} parameter sets in the grid",
+        ))
+    return page(
+        "Strategy tuning",
+        f"Each parameter set is backtested over the tuning period ({r['ranges']['tune'][0]} to {r['ranges']['tune'][1]}) on the "
+        f"selected pairs, pooled at equal notional, with all costs and the trailing stop, and scored by {measure}. The frozen set "
+        f"is walk-forward's next pick: the best set over the last {s['train_months']} months of the tuning period. The earlier "
+        f"walk-forward windows and {s['folds']}-fold cross-validation show how that way of choosing holds up out of sample. "
+        "Picking another set re-runs the portfolio with it.",
+        *sections,
+    )
+
+
+def register(app):
+    @app.callback(Output("active", "data", allow_duplicate=True), Output("url", "pathname", allow_duplicate=True),
+                  Input({"type": "frozen-pick", "key": ALL}, "value"), State("active", "data"), prevent_initial_call=True)
+    def pick(values, active):
+        if not ctx.triggered_id:
+            return no_update, no_update
+        run = compute.ensure(active)
+        if not run.done:
+            return no_update, no_update
+        frozen = dict(run.settings.get("frozen") or {})
+        changed = False
+        for item, value in zip(ctx.inputs_list[0], values):
+            k = item["id"]["key"]
+            suggested = run.result["tuned"][k]["suggested"]
+            new = None if value == suggested else value
+            if frozen.get(k) != new and run.result["frozen"][k][0] != value:
+                changed = True
+            if new is None:
+                frozen.pop(k, None)
+            else:
+                frozen[k] = new
+        if not changed:
+            return no_update, no_update
+        return {**run.settings, "frozen": frozen}, "/tuning"

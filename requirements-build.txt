@@ -1,0 +1,3 @@
+# Only needed to build the standalone app (FXPortfolio.spec).
+-r requirements.txt
+pyinstaller
