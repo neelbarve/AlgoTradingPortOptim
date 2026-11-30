@@ -26,7 +26,7 @@ README and `CHANGES.md` entry 9). Every page and menu below is in it. Its defaul
 Carry, no Nelstein1) gives $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills. An earlier
 design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 
-**Finishing touches done (30 Nov, `CHANGES.md` entries 10 and 11):**
+**Finishing touches done (30 Nov, `CHANGES.md` entries 10 to 12):**
 - The page tabs' labels are centered in their tabs.
 - A Light | Dark switch in the header sets the theme and is remembered between launches. The app
   starts dark until a theme is picked.
@@ -35,6 +35,8 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
   the settings back to the defaults.
 - A logo (two price lines crossing on a blue tile) in the header, on the browser tab, and as the
   exe's and window's icon.
+- Rebalancing's equity chart: your setting in orange, the other intervals as one faint blue group
+  (was nine shades of blue too close to tell apart).
 
 **Still to do when finalizing:**
 - Remove the Streamlit page (`app.py`) along with what goes with Nelstein1: `nelstein.py`,
@@ -44,7 +46,6 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
   (section 11).
 - The About page's two diagrams, now numbered lists, drawn as SVG.
 - Improve the Home equity chart (Austin's note on section 1).
-- P9 in `OPEN_ITEMS.md`: Rebalancing's nine blues are too close to tell apart.
 - Austin's finishing touches.
 
 **Pages**

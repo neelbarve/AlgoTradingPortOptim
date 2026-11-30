@@ -802,3 +802,51 @@ these numbers as they are.
     - Run with `--no-window`, a scratch profile and an empty run cache, it passed the HTTP checks
       and all 58 browser checks.
     - The window itself wasn't opened.
+
+### 12. Rebalancing's equity chart: your setting against the other intervals (P9)
+
+- **Why.** Austin: "fix p9".
+  - The chart gave each of the nine check intervals its own step of one blue ramp.
+  - Neighbouring steps were 0.047 apart in lightness, under the 0.06 the palette check needs
+    between ordered colors, so the lines for neighbouring intervals couldn't be told apart.
+  - No nine steps of one blue fit that gap, so the chart now uses fewer colors.
+- **Now.**
+  - Your setting is the one orange line, 2.5 px and drawn on top.
+  - The other eight intervals are 1.2 px lines in the palette's blue at half opacity. That is the
+    same "other interval" blue as the four bar charts above the chart.
+  - The legend has one entry, "Other intervals", for all eight. Clicking it hides or shows them
+    together.
+  - Hovering still lists every interval by name, with its equity.
+  - The caption reads "Orange = your setting · blue = the other intervals; hover to see each".
+    Entry 10's per-theme caption words are gone, since nothing on the chart changes meaning
+    between themes now.
+  - The chart uses two colors, blue and orange: the palette's first two slots, which pass its
+    checks in both themes.
+  - The tiles and bar charts above still show which interval did best or worst, and the table
+    below gives every interval's numbers.
+- **Removed as unused.**
+  - The nine-step ramps, light and dark, in `fxapp/theme.py`, and their entries in the light →
+    dark table.
+  - The `.when-light` and `.when-dark` rule in `style.css`.
+  - The Streamlit page, which is to be removed, keeps its own ramp.
+- **Files.**
+  - `fxapp/pages/rebalancing.py`.
+  - `fxapp/theme.py`: the ramps removed; `lines()` takes per-series opacity, a legend group, and
+    legend on or off.
+  - `fxapp/assets/style.css`.
+  - `OPEN_ITEMS.md` (P9 resolved) and `APP_MAP.md`.
+- **Not changed.** Every number, and every other chart.
+- **Checked.**
+  - **In-process:** all 12 pages in both themes, 60 charts. Each dark → light round trip was exact,
+    no light color was left in a dark chart, and no chart color fell outside the tables.
+  - **In the browser (source),** in both themes:
+    - the caption is right;
+    - the legend has exactly two entries;
+    - the eight other intervals are faint blue and out of the legend;
+    - your setting is orange and drawn last.
+  - **Legend toggle:** clicking "Other intervals" hid all eight, and a second click showed them.
+  - **The rest of the suite:** 65 checks in all, every one passed.
+  - **Screenshots:** the chart in both themes was looked over.
+  - **The rebuilt exe:** 1 min 51 s, 330 MB, the same three hidden-import warnings. Run with
+    `--no-window` and a scratch profile, it passed all 34 HTTP checks and all 65 browser checks.
+    The window itself wasn't opened.

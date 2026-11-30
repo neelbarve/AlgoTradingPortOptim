@@ -1,7 +1,7 @@
 """Colors, number formats and chart styling shared by every page.
 
 The categorical palette is the validated reference order (pairs and currencies keep their slot,
-whatever is selected); the check-interval ramp is one blue hue, light to dark.
+whatever is selected).
 
 Two themes. Pages build every chart in the light colors below; in the dark theme, recolor() swaps
 each one for its dark step (the same hues stepped for the dark surface, validated there, not an
@@ -16,14 +16,11 @@ INK, INK2, MUTED = "#0b0b0b", "#52514e", "#898781"
 SURFACE, GRID, AXIS = "#fcfcfb", "#e1e0d9", "#c3c2b7"
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-RAMP = ["#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281"]
 
 # The dark theme, slot for slot: the reference palette's dark column, checked on the dark card surface.
 DARK_SERIES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
-# On the dark surface the ramp turns around: short intervals recede (dark), long ones stand out (light).
-DARK_RAMP = ["#184f95", "#1c5cab", "#256abf", "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef", "#9ec5f4"]
 DARK_INKS = {INK: "#f0efec", INK2: "#c3c2b7", MUTED: "#898781", SURFACE: "#1a1a19", GRID: "#2c2c2a", AXIS: "#383835"}
-TO_DARK = {**dict(zip(SERIES, DARK_SERIES)), **dict(zip(RAMP, DARK_RAMP)), **DARK_INKS}
+TO_DARK = {**dict(zip(SERIES, DARK_SERIES)), **DARK_INKS}
 TO_LIGHT = {dark: light for light, dark in TO_DARK.items()}
 assert len(TO_LIGHT) == len(TO_DARK), "each dark step must come from one light color"
 PAGE = {"light": "#f3f3f0", "dark": "#0d0d0d"}  # the page plane, also the window's color while it loads
@@ -119,12 +116,14 @@ def style(fig: go.Figure, height: int = 300, yprefix: str = "", ysuffix: str = "
 
 def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", dec: int = 0, refs=(),
           legend: bool | None = None) -> go.Figure:
-    """series: dicts with name, y, color, and optional width, dash, step, area."""
+    """series: dicts with name, y, color, and optional width, dash, step, area, opacity, group (a legend group)
+    and legend (False keeps the series out of the legend; hover still names it)."""
     fig = go.Figure()
     fmt = f"{yprefix}%{{y:,.{dec}f}}{ysuffix}"
     for s in series:
         fig.add_scatter(
             x=x if s.get("x") is None else s["x"], y=s["y"], name=s["name"], mode="lines",
+            showlegend=s.get("legend", True), legendgroup=s.get("group"), opacity=s.get("opacity", 1.0),
             line=dict(color=s["color"], width=s.get("width", 2), dash=s.get("dash", "solid"),
                       shape="hv" if s.get("step") else "linear"),
             fill="tozeroy" if s.get("area") else None,

@@ -83,16 +83,11 @@ for reference.
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
 
-### App
-
-- **P9** Rebalancing's equity chart gives each of the nine check intervals its own step of one blue
-  ramp (orange for your setting). Neighbouring steps differ by 0.047 in lightness (OKLCH), under
-  the 0.06 the palette check wants between ordered colors, so lines for adjacent intervals are
-  hard to tell apart without hovering. It holds in both themes, and no choice of steps fixes it:
-  nine steps 0.06 apart don't fit in one blue's usable range. Found 30 Nov while adding the dark
-  theme.
-
 ## Resolved
+
+- **Rebalancing's nine blues were too close to tell apart (was P9), 30 Nov.** The equity chart now
+  draws your setting in orange on top. The other eight intervals are faint blue lines with one
+  legend entry, and hover names each. Details in `CHANGES.md`, entry 12.
 
 - **Settings boxes dropped values off their step grid (was P10), 30 Nov.** Every number box now
   takes any typed value. The − and + beside it, and the arrow keys, still move it by the field's

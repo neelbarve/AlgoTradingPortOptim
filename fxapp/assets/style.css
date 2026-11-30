@@ -35,8 +35,6 @@ html[data-theme] {
   --Dash-Text-Strong: var(--ink); --Dash-Text-Primary: var(--ink); --Dash-Text-Weak: var(--ink-2); --Dash-Text-Disabled: var(--muted);
   --Dash-Shading-Strong: var(--shadow-menu); --Dash-Shading-Weak: var(--shadow-menu);
 }
-/* Words that hold in one theme only (the check-interval ramp turns around in dark). */
-html[data-theme="dark"] .when-light, html:not([data-theme="dark"]) .when-dark { display: none; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); font-size: 15px; }
 a { color: var(--accent-ink); }

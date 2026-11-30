@@ -1,6 +1,4 @@
 """Rebalancing: the same portfolio at every check interval."""
-from dash import html
-
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, grid, page, simple_table, tiles
@@ -20,13 +18,20 @@ def layout(run):
         fig = T.bars(labels, [{"name": title, "y": [x[field] for x in rows], "color": T.BLUE}], height=220,
                      yprefix=prefix, ysuffix=suffix, dec=dec, highlight=cur)
         panels.append(card(f"{title} by check interval", graph(fig)))
-    curves = []
-    for k, (hrs, rr) in enumerate(r["sweep"].items()):
+    # Your setting in orange, on top; the other intervals as one faint blue group, as in the bar charts. Nine shades of
+    # one blue are too close to tell apart (was P9), so hover names each line and one legend entry stands for the group.
+    others, mine = [], []
+    for hrs, rr in r["sweep"].items():
         eq = rr["hourly"]["equity"].resample("1D").last().dropna()
-        mine = hrs == s["rebalance_hours"]
-        curves.append({"name": T.hours(hrs), "x": eq.index, "y": eq.values, "color": T.ORANGE if mine else T.RAMP[k % len(T.RAMP)],
-                       "width": 2.5 if mine else 1.5})
-    eq_fig = T.lines(None, curves, height=360, yprefix="$", refs=[(s["capital"], f"Start {T.money(s['capital'])}")])
+        if hrs == s["rebalance_hours"]:
+            mine.append({"name": f"{T.hours(hrs)}, your setting", "x": eq.index, "y": eq.values, "color": T.ORANGE, "width": 2.5})
+        else:
+            others.append({"name": T.hours(hrs), "x": eq.index, "y": eq.values, "color": T.BLUE, "width": 1.2, "opacity": 0.5,
+                           "legend": False, "group": "others"})
+    eq_fig = T.lines(None, others + mine, height=360, yprefix="$", legend=True,
+                     refs=[(s["capital"], f"Start {T.money(s['capital'])}")])
+    eq_fig.add_scatter(x=[None], y=[None], mode="lines", name="Other intervals", legendgroup="others", hoverinfo="skip",
+                       line=dict(color=T.BLUE, width=1.2), opacity=0.5)  # the group's legend entry; clicking it hides or shows all
     table = simple_table(
         ["Every", "Final equity", "Total return", "Sharpe", "Max drawdown", "Rebalances", "Entries between checks", "Fills",
          "Trades", "Costs", "Average leverage", "Hours over the cap"],
@@ -46,8 +51,6 @@ def layout(run):
                 T.pct(rows[cur]["ret"], signed=True) if cur is not None else "not in the comparison")], min_width=200),
         grid(*panels, min_width=480),
         card("Equity curve at each interval", graph(eq_fig),
-             # The blue ramp turns around in the dark theme, so the caption has a word for each.
-             extra=[html.Span("Lighter", className="when-light"), html.Span("Darker", className="when-dark"),
-                    " blue = more frequent checks · orange = your setting"]),
+             extra="Orange = your setting · blue = the other intervals; hover to see each"),
         card("Every interval", table, note="Orange bars and line: the interval selected in Settings."),
     )
