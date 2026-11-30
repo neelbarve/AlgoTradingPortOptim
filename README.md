@@ -46,7 +46,8 @@ trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
 It runs SMA, MACD and Carry; Nelstein1 is not part of the app. Settings apply
 when you press "Run with these settings". A run takes about half a minute and
 is kept, so switching pages is instant. The study write-ups are the markdown
-files in `fxapp/studies/`.
+files in `fxapp/studies/`. The Light | Dark switch in the header sets the theme;
+the choice is kept in `%APPDATA%\FXPortfolio\prefs.json`.
 
 ## Data
 

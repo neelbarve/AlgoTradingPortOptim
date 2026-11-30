@@ -2,7 +2,14 @@
 
 The categorical palette is the validated reference order (pairs and currencies keep their slot,
 whatever is selected); the check-interval ramp is one blue hue, light to dark.
+
+Two themes. Pages build every chart in the light colors below; in the dark theme, recolor() swaps
+each one for its dark step (the same hues stepped for the dark surface, validated there, not an
+automatic flip). The rest of the page follows the CSS variables in assets/style.css.
 """
+import contextvars
+import re
+
 import plotly.graph_objects as go
 
 INK, INK2, MUTED = "#0b0b0b", "#52514e", "#898781"
@@ -10,6 +17,17 @@ SURFACE, GRID, AXIS = "#fcfcfb", "#e1e0d9", "#c3c2b7"
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 RAMP = ["#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281"]
+
+# The dark theme, slot for slot: the reference palette's dark column, checked on the dark card surface.
+DARK_SERIES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
+# On the dark surface the ramp turns around: short intervals recede (dark), long ones stand out (light).
+DARK_RAMP = ["#184f95", "#1c5cab", "#256abf", "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef", "#9ec5f4"]
+DARK_INKS = {INK: "#f0efec", INK2: "#c3c2b7", MUTED: "#898781", SURFACE: "#1a1a19", GRID: "#2c2c2a", AXIS: "#383835"}
+TO_DARK = {**dict(zip(SERIES, DARK_SERIES)), **dict(zip(RAMP, DARK_RAMP)), **DARK_INKS}
+TO_LIGHT = {dark: light for light, dark in TO_DARK.items()}
+assert len(TO_LIGHT) == len(TO_DARK), "each dark step must come from one light color"
+PAGE = {"light": "#f3f3f0", "dark": "#0d0d0d"}  # the page plane, also the window's color while it loads
+
 PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "EURJPY"]
 CCY_ORDER = ["USD", "EUR", "GBP", "AUD", "CAD", "JPY"]
 STRATEGY_COLOR = {"sma": SERIES[0], "macd": SERIES[1], "carry": SERIES[2]}
@@ -18,12 +36,30 @@ GRAPH_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["select2d", "la
                 "toImageButtonOptions": {"format": "png", "scale": 2}}
 
 
+_MODE = contextvars.ContextVar("fx_theme", default="light")
+
+
+def use(mode) -> str:
+    """Set the theme for the charts the current callback builds."""
+    _MODE.set("dark" if mode == "dark" else "light")
+    return _MODE.get()
+
+
+def mode() -> str:
+    return _MODE.get()
+
+
 def pair_color(p: str) -> str:
     return SERIES[PAIR_ORDER.index(p) % len(SERIES)] if p in PAIR_ORDER else MUTED
 
 
 def ccy_color(c: str) -> str:
     return SERIES[CCY_ORDER.index(c) % len(SERIES)] if c in CCY_ORDER else MUTED
+
+
+def css_color(color: str) -> str:
+    """A series color for HTML (legend swatches): the CSS variable, so it follows the theme switch."""
+    return f"var(--series-{SERIES.index(color) + 1})" if color in SERIES else color
 
 
 def pair_name(p: str) -> str:
@@ -72,6 +108,7 @@ def style(fig: go.Figure, height: int = 300, yprefix: str = "", ysuffix: str = "
         plot_bgcolor="rgba(0,0,0,0)", font=dict(family=FONT, size=12, color=INK2), hovermode=hover,
         showlegend=legend, legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, title=None, font=dict(color=INK2)),
         hoverlabel=dict(font=dict(family=FONT, color=INK), bgcolor=SURFACE, bordercolor=AXIS),
+        modebar=dict(bgcolor="rgba(0,0,0,0)", color=MUTED, activecolor=INK2),
     )
     fig.update_xaxes(showgrid=False, linecolor=AXIS, tickfont=dict(color=INK2), title=dict(text=xtitle),
                      zeroline=False)
@@ -116,4 +153,48 @@ def bars(categories, series, height: int = 220, yprefix: str = "", ysuffix: str 
 
 def _rgba(hex_color: str, alpha: float) -> str:
     h = hex_color.lstrip("#")
-    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
+    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha:g})"
+
+
+_RGB = re.compile(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)")
+
+
+def _swap(value, table: dict):
+    """One color value (or a list of them) through the table; anything else is left alone."""
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v in table:
+            return table[v]
+        m = _RGB.fullmatch(v)
+        if m:
+            base = "#%02x%02x%02x" % tuple(int(x) for x in m.groups()[:3])
+            if base in table:
+                return _rgba(table[base], float(m.group(4)) if m.group(4) is not None else 1.0)
+        return value
+    if isinstance(value, (list, tuple)) or hasattr(value, "tolist"):
+        return [_swap(v, table) for v in (value.tolist() if hasattr(value, "tolist") else value)]
+    return value
+
+
+def _walk(node, table: dict):
+    """Swap every *color attribute in a figure. Data arrays and Plotly's template are skipped."""
+    if isinstance(node, dict):
+        return {k: v if k == "template" else _swap(v, table) if k.endswith("color") else _walk(v, table)
+                for k, v in node.items()}
+    if isinstance(node, (list, tuple)) and node and isinstance(node[0], (dict, list, tuple)):
+        return [_walk(v, table) for v in node]
+    return node
+
+
+def recolor(fig, mode: str):
+    """The figure in a theme's colors. Its layout's meta records the theme it is in, so asking for
+    the theme it already has returns it unchanged."""
+    target = "dark" if mode == "dark" else "light"
+    d = fig if isinstance(fig, dict) else fig.to_plotly_json()
+    meta = (d.get("layout") or {}).get("meta")
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("theme", "light") == target:
+        return fig
+    out = _walk(d, TO_DARK if target == "dark" else TO_LIGHT)
+    out.setdefault("layout", {})["meta"] = {**meta, "theme": target}
+    return out

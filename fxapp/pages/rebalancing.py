@@ -1,4 +1,6 @@
 """Rebalancing: the same portfolio at every check interval."""
+from dash import html
+
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, grid, page, simple_table, tiles
@@ -44,6 +46,8 @@ def layout(run):
                 T.pct(rows[cur]["ret"], signed=True) if cur is not None else "not in the comparison")], min_width=200),
         grid(*panels, min_width=480),
         card("Equity curve at each interval", graph(eq_fig),
-             extra="Lighter blue = more frequent checks · orange = your setting"),
+             # The blue ramp turns around in the dark theme, so the caption has a word for each.
+             extra=[html.Span("Lighter", className="when-light"), html.Span("Darker", className="when-dark"),
+                    " blue = more frequent checks · orange = your setting"]),
         card("Every interval", table, note="Orange bars and line: the interval selected in Settings."),
     )

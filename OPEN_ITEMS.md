@@ -83,6 +83,25 @@ for reference.
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
 
+### App
+
+- **P9** Rebalancing's equity chart gives each of the nine check intervals its own step of one blue
+  ramp (orange for your setting). Neighbouring steps differ by 0.047 in lightness (OKLCH), under
+  the 0.06 the palette check wants between ordered colors, so lines for adjacent intervals are
+  hard to tell apart without hovering. It holds in both themes, and no choice of steps fixes it:
+  nine steps 0.06 apart don't fit in one blue's usable range. Found 30 Nov while adding the dark
+  theme.
+- **P10** A Settings number box only accepts values on its step grid, counted from 0. Starting
+  capital moves in steps of 10,000, and the interest rates in steps of 0.05.
+  - Off the grid, the box turns red and Dash 4 sends it as empty. "Run with these settings" then
+    keeps the old value without saying so. For a rate box, the code falls back to the default
+    rate.
+  - Checked in the browser on 30 Nov: 25,000 typed as starting capital ran with 100,000.
+  - The default USD rate, 4.33, is off its own grid, so it shows red from the start. It still runs
+    as 4.33 unless it is edited.
+  - Dash 4's +/− buttons move by the same step, so any fix trades free typing against the size of
+    the button steps.
+
 ## Resolved
 
 - **Tuning picked in-sample (was P5), 29 Nov.** The frozen set had the best mean K-fold test

@@ -588,3 +588,124 @@ these numbers as they are.
   - The native window itself wasn't opened during these checks.
   - Build: 2 min 21 s, 329 MB for the folder (pyarrow 84 MB, scipy 47 MB, Dash 36 MB). PyInstaller
     warned only about hidden imports it couldn't find in pycparser and scipy (`_cdflib`).
+
+## 30 Nov 2026
+
+### 10. Desktop app: page tabs centered, and a light/dark switch
+
+- **Why.** Austin, on the built app: "center text in tabs, add dark light mode switch". In the same
+  message he had entry 9 committed locally (`8658d99`) and the superseded design-canvas mockup on
+  claude.ai deleted. Both are done.
+- **Tabs.**
+  - The header's page links were spread evenly across the bar, with each label pinned to the left
+    of its tab. The cause: they used the class `tab`, and Dash 4's own Tabs stylesheet styles
+    every `.tab` (`flex: 1 1 0`, among other rules).
+  - They are now `nav-tab`, styled only by the app. The tabs still share the row evenly, and each
+    label sits in the middle of its tab.
+  - A tab never gets narrower than its label, so a narrow window wraps whole tabs instead of
+    squeezing a label.
+  - The row now lines up with the page edges instead of reaching 10 px past them.
+- **The switch.** A Light | Dark switch sits in the header, next to Settings and About, with the
+  current theme raised.
+  - **Remembered.** The choice is saved to `%APPDATA%\FXPortfolio\prefs.json` (new
+    `fxapp/prefs.py`). It holds across launches and rebuilds and never lands in the project folder.
+    Until a choice is made, the app starts light.
+  - **No flash.** The saved theme is written onto the page's `<html>` tag when the page is served
+    (`FXDash.interpolate_index`). The window's background while it loads matches it
+    (`run_fxapp.py`, `background_color`).
+  - **Instant, and nothing resets.** Switching sets `data-theme` on the page. Everything except the
+    charts follows CSS variables. The charts on screen are recolored in place by one callback, not
+    redrawn, so the page keeps its picks, table filters, scroll position and chart zoom. Each
+    chart has a fixed `uirevision` for this.
+- **Dark colors.**
+  - The page and ink colors are the reference palette's dark column:
+    - page `#0d0d0d` and cards `#1a1a19`;
+    - ink `#f0efec` and `#c3c2b7`, muted `#898781`;
+    - grid `#2c2c2a` and axis `#383835`;
+    - accent `#3987e5`, links `#86b6ef`.
+  - **Chart series.** Each light slot maps to its dark step: `#2a78d6` → `#3987e5`, `#eb6834` →
+    `#d95926`, `#1baf7a` → `#199e70`, `#eda100` → `#c98500`, `#e87ba4` → `#d55181`, and `#008300`
+    → `#0ca30c`. On the dark card surface, these six slots (the most the app shows at once) pass
+    every check of the palette validator:
+    - lightness band and chroma;
+    - colour-blind separation, worst adjacent pair ΔE 8.4;
+    - normal-vision separation, worst ΔE 19.3;
+    - contrast of at least 3:1.
+  - **The check-interval ramp turns around** on the dark surface. 1 hour is the darkest blue and
+    48 hours the lightest, so in both themes the frequent checks recede and the rare ones stand
+    out. The Rebalancing caption reads "Lighter blue = more frequent checks" in light and "Darker
+    blue = …" in dark.
+  - **How charts are recolored.** Pages build every chart in the light colors, as before.
+    `theme.recolor()` swaps each color attribute through one light → dark table, and back. A
+    figure records its theme in `layout.meta`, so recoloring it a second time changes nothing.
+- **Dash's controls.**
+  - Dropdowns, number boxes and checklists take the app's colors in both themes, through Dash 4's
+    CSS variables. In light mode this replaces Dash's default purple on focus and selection with
+    the app's blue.
+  - The trade tables (DataTable) take CSS variables too. Their page number, which Dash paints
+    black, is set to the ink color.
+- **A Dash behavior worth knowing.**
+  - When the router inserts a component that is an input to a callback whose output lives
+    elsewhere, Dash calls that callback even with `prevent_initial_call=True`. Dash's docs say so,
+    and the rule is in its renderer.
+  - The header is redrawn on every page change, so the switch's callback acts only on a real click
+    (`n_clicks` set). The first version didn't, and in the browser test every page change reset
+    the theme to light.
+  - The app's other callbacks of this kind already ignore such calls: Settings' Run and Tuning's
+    frozen-set picker.
+- **Found while checking, not changed** (now in `OPEN_ITEMS.md`):
+  - **P9:** the nine-step blue ramp's neighbouring steps are too close in lightness, in both
+    themes.
+  - **P10:** a Settings number box drops any value off its step grid, so Run silently keeps the
+    old value.
+- **Files.**
+  - New: `fxapp/prefs.py`.
+  - `fxapp/theme.py`: the dark steps, the light ↔ dark tables, the theme for the current callback
+    (`use`, `mode`), `recolor`, `css_color`, `PAGE`, and modebar colors in `style()`.
+  - `fxapp/components.py`: the header (`nav-tab` classes and the switch); `graph()` (pattern id,
+    `uirevision`, current theme); the trade tables' colors as CSS variables.
+  - `fxapp/app.py`: the theme store, the stamped `<html>`, the switch callback, the in-place
+    recolor, and the CSS switch (a clientside callback).
+  - `fxapp/pages/strategy.py`: its callback builds charts in the current theme; the spinner and
+    swatches follow the theme.
+  - `fxapp/pages/portfolio.py`: swatches follow the theme.
+  - `fxapp/pages/rebalancing.py`: the caption's color word for each theme.
+  - `fxapp/assets/style.css`: tokens for both themes, with every fixed color replaced by a token.
+  - `run_fxapp.py`: the window's color while it loads.
+  - README, `APP_MAP.md`, `OPEN_ITEMS.md`.
+- **Not changed.**
+  - The engine and every number.
+  - Light mode looks as before, apart from the centered tabs, the switch, and blue instead of
+    purple focus in Dash's controls.
+- **Checked.**
+  - **In-process.** All 12 pages in both themes, 60 charts:
+    - every dark chart is marked dark;
+    - a dark → light round trip gives back the original colors exactly;
+    - no light palette color is left in a dark chart;
+    - no chart color falls outside the tables.
+  - **Over HTTP, 30 checks.** The test server's `APPDATA` pointed at a scratch folder, so the tests
+    never wrote Austin's real preferences. The checks covered:
+    - the stamped theme, with and without a saved choice;
+    - every page rendered dark through the router;
+    - the switch saving and restoring, and sending nothing when the theme doesn't change;
+    - the recolor callback turning a chart light again while keeping its `uirevision`.
+  - **In a real browser.** Headless Edge, driven over its DevTools protocol, with real clicks:
+    - Every tab label is within 0.01 px of its tab's center, and the ten tabs are all 125 px wide.
+    - Clicking Dark turns the page dark, recolors the chart in place, marks Dark pressed and saves
+      the choice.
+    - All 12 pages, reached through the tabs, stay dark, with dark charts and the matching caption.
+    - Switching to Light on Strategy trades recolors its four charts without redrawing the page,
+      and a zoomed range survives.
+    - A reload starts dark from the first paint.
+    - No JavaScript errors.
+    - Screenshots were looked over: every page in dark, and Home, Settings, Trades and Strategy
+      trades in light.
+  - **The rebuilt exe.**
+    - The build took 2 min 26 s and is 329 MB, with the same three hidden-import warnings as
+      before.
+    - Run with `--no-window` and scratch preferences, it passed the same 30 HTTP checks and 35
+      browser checks.
+    - PyWebView accepts both loading colors, checked without opening a window. The window itself
+      wasn't opened.
+    - Austin's real `%APPDATA%` has no `FXPortfolio` folder, so the tests never touched his
+      profile.

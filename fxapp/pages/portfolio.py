@@ -40,7 +40,7 @@ def layout(run):
     for c in expo.columns:
         e = expo[c]
         above = "—" if c == "USD" else f"{int((e.abs() > s['expo_cap'] * 1.0001).sum()):,}"
-        rows.append([html.Span([html.Span(className="swatch", style={"background": T.ccy_color(c)}), c]),
+        rows.append([html.Span([html.Span(className="swatch", style={"background": T.css_color(T.ccy_color(c))}), c]),
                      T.num(e.mean(), signed=True, suffix="×"), T.num(e.max(), signed=True, suffix="×"),
                      T.num(e.min(), signed=True, suffix="×"), f"{(e.abs() > 1e-9).mean() * 100:.0f}%", above])
     entering = " Between checks, a new signal can take the capital an exit freed." if s["enter_between"] else ""

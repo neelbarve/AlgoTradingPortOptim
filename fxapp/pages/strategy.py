@@ -30,7 +30,7 @@ def layout(run):
         f"{'a ' + format(r['ex'].trail_pct, 'g') + '% trailing stop' if r['ex'].trail_pct > 0 else 'no trailing stop'}, "
         f"{r['ex'].commission_pct:g}% transaction cost per fill and slippage that follows the hour.",
         controls,
-        dcc.Loading(html.Div(id="st-body", children=body(run, first, "sim", pair)), type="dot", color=T.BLUE),
+        dcc.Loading(html.Div(id="st-body", children=body(run, first, "sim", pair)), type="dot", color="var(--accent)"),
     )
 
 
@@ -47,7 +47,7 @@ def body(run, key, period, pair):
         series.append({"name": T.pair_name(p), "x": eq.index, "y": eq.values, "color": T.pair_color(p)})
         m = compute_measures(hr["ret"].to_numpy(), cash_rate=cash)
         st = trade_stats(tr["net_pnl"].to_numpy(), tr["hours_held"].to_numpy())
-        rows.append([html.Span([html.Span(className="swatch", style={"background": T.pair_color(p)}), T.pair_name(p)]),
+        rows.append([html.Span([html.Span(className="swatch", style={"background": T.css_color(T.pair_color(p))}), T.pair_name(p)]),
                      f"{st['trades']:,}", "—" if not st["trades"] else f"{st['win_rate'] * 100:.0f}%", T.num(st["profit_factor"]),
                      T.money(tr["net_pnl"].sum(), signed=True), T.pct(m["total_return"] * 100, signed=True),
                      T.pct(m["max_drawdown"] * 100), T.num(m["sharpe"], signed=True),
@@ -141,8 +141,9 @@ def one_pair(run, key, period, pair, res):
 
 def register(app):
     @app.callback(Output("st-body", "children"), Input("st-key", "value"), Input("st-period", "value"),
-                  Input("st-pair", "value"), State("active", "data"), prevent_initial_call=True)
-    def update(key, period, pair, active):
+                  Input("st-pair", "value"), State("active", "data"), State("theme", "data"), prevent_initial_call=True)
+    def update(key, period, pair, active, mode):
+        T.use(mode)
         run = compute.ensure(active)
         if not run.done:
             return html.P("The run is still in progress.", className="note")

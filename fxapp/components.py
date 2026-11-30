@@ -1,9 +1,11 @@
 """Building blocks every page uses: the header, page frame, tiles, cards and tables."""
+import itertools
 import time
 
 from dash import dash_table, dcc, html
 
-from .theme import FONT, GRAPH_CONFIG, INK, INK2, SURFACE
+from . import theme as T
+from .theme import FONT, GRAPH_CONFIG
 
 PAGES = [
     ("/", "Home"), ("/portfolio", "Portfolio"), ("/trades", "Trades"), ("/optimizer", "Optimizer"),
@@ -13,8 +15,9 @@ PAGES = [
 MENUS = [("/settings", "Settings"), ("/about", "About")]
 
 
-def header(path: str) -> html.Header:
-    nav = [dcc.Link(label, href=href, className="tab active" if href == path else "tab") for href, label in PAGES]
+def header(path: str, mode: str = "light") -> html.Header:
+    # "nav-tab", not "tab": Dash's own Tabs stylesheet styles every .tab.
+    nav = [dcc.Link(label, href=href, className="nav-tab active" if href == path else "nav-tab") for href, label in PAGES]
     menus = [dcc.Link(label, href=href, className="menu active" if href == path else "menu") for href, label in MENUS]
     return html.Header(className="header", children=html.Div(className="header-inner", children=[
         html.Div(className="brand-row", children=[
@@ -22,10 +25,19 @@ def header(path: str) -> html.Header:
                 html.Span("FX Strategy Portfolio", className="brand-name"),
                 html.Span("Simulated trading on hourly currency data · times in UTC · results in USD", className="brand-sub"),
             ]),
-            html.Nav(menus, className="menus", **{"aria-label": "Menus"}),
+            html.Div([theme_switch(mode), html.Nav(menus, className="menus", **{"aria-label": "Menus"})], className="header-tools"),
         ]),
-        html.Nav(nav, className="tabs", **{"aria-label": "Pages"}),
+        html.Nav(nav, className="nav-tabs", **{"aria-label": "Pages"}),
     ]))
+
+
+def theme_switch(mode: str) -> html.Div:
+    """Light and dark. The highlighted half follows the page's data-theme, so it is right the moment it changes."""
+    return html.Div(className="theme-switch", role="group", **{"aria-label": "Color theme"}, children=[
+        html.Button(label, id=f"theme-{key}", className="theme-option", type="button",
+                    **{"data-theme-choice": key, "aria-pressed": "true" if key == mode else "false"})
+        for key, label in (("light", "Light"), ("dark", "Dark"))
+    ])
 
 
 def page(title: str, intro=None, *children) -> html.Div:
@@ -61,8 +73,16 @@ def grid(*children, min_width: int = 480) -> html.Div:
     return html.Div(children, className="grid", style={"gridTemplateColumns": f"repeat(auto-fit, minmax(min({min_width}px, 100%), 1fr))"})
 
 
+_graph_ids = itertools.count()
+
+
 def graph(fig) -> dcc.Graph:
-    return dcc.Graph(figure=fig, config=GRAPH_CONFIG, className="graph")
+    """A chart in the current theme. The pattern id lets a theme switch recolor it in place, and the
+    fixed uirevision keeps the reader's zoom and hidden series through that recolor."""
+    n = next(_graph_ids)
+    fig.update_layout(uirevision=n)
+    return dcc.Graph(id={"type": "fx-graph", "index": n}, figure=T.recolor(fig, T.mode()), config=GRAPH_CONFIG,
+                     className="graph")
 
 
 def simple_table(columns, rows, right=None, total=None) -> html.Div:
@@ -87,11 +107,12 @@ def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.
         page_size=page_size, sort_action="native", filter_action="native", page_action="native",
         style_as_list_view=True,
         style_table={"overflowX": "auto"},
-        style_header={"backgroundColor": "#f3f3f0", "color": INK2, "fontWeight": 600, "fontSize": 12,
+        # CSS variables, so the table follows the theme switch without being redrawn.
+        style_header={"backgroundColor": "var(--th)", "color": "var(--ink-2)", "fontWeight": 600, "fontSize": 12,
                       "border": "none", "fontFamily": FONT},
-        style_filter={"backgroundColor": SURFACE, "fontFamily": FONT},
-        style_cell={"backgroundColor": SURFACE, "color": INK, "fontFamily": FONT, "fontSize": 13,
-                    "padding": "8px 12px", "border": "none", "borderTop": "1px solid rgba(11,11,11,0.08)",
+        style_filter={"backgroundColor": "var(--surface)", "color": "var(--ink)", "fontFamily": FONT},
+        style_cell={"backgroundColor": "var(--surface)", "color": "var(--ink)", "fontFamily": FONT, "fontSize": 13,
+                    "padding": "8px 12px", "border": "none", "borderTop": "1px solid var(--line-soft)",
                     "textAlign": "left", "whiteSpace": "nowrap"},
         style_cell_conditional=[{"if": {"column_id": f}, "textAlign": "right"} for f, _, k in columns if k == "num"],
         **kw,

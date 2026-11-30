@@ -45,7 +45,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=0, help="port to serve on (default: a free one)")
     args = parser.parse_args()
 
+    from fxapp import prefs
     from fxapp.app import create_app
+    from fxapp.theme import PAGE
 
     app = create_app()
     port = args.port or _free_port()
@@ -60,7 +62,9 @@ def main() -> None:
     try:
         import webview
 
-        webview.create_window("FX Strategy Portfolio", url, width=1440, height=920, min_size=(900, 640))
+        # The window shows its background while the page loads: the saved theme's, so a dark start doesn't flash white.
+        webview.create_window("FX Strategy Portfolio", url, width=1440, height=920, min_size=(900, 640),
+                              background_color=PAGE[prefs.theme()])
         webview.start()
     except Exception:  # no native window available: fall back to the browser and keep serving
         import webbrowser
