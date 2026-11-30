@@ -675,8 +675,9 @@ these numbers as they are.
   - README, `APP_MAP.md`, `OPEN_ITEMS.md`.
 - **Not changed.**
   - The engine and every number.
-  - Light mode looks as before, apart from the centered tabs, the switch, and blue instead of
-    purple focus in Dash's controls.
+  - Light mode looks as before, apart from the centered tabs, the switch, blue instead of purple
+    focus in Dash's controls, and a faint hover shade on the Settings and About buttons, the
+    Reset button and the study cards.
 - **Checked.**
   - **In-process.** All 12 pages in both themes, 60 charts:
     - every dark chart is marked dark;
