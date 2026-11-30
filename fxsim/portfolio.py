@@ -11,6 +11,14 @@ closed since the last check, or when leverage has drifted above the cap. New
 signals are therefore entered at the first check after they appear, if they
 are still open. Rebalance trades fill at that bar's open.
 
+Entering between checks (on by default): when exits since the last check have
+freed capital, a signal that appeared since that check can take it at once,
+at the next bar's open, instead of waiting. It must have a positive estimated
+return, and a signal on a pair where the account holds the other side still
+waits. Several such signals share the freed capital in the optimizer's mix
+(estimated return / variance). Positions already held are not resized; the
+next check re-optimizes everything as usual.
+
 The account holds one net position per pair. When several strategies trade the
 same pair, only the net change is sent to market, so moving weight between
 them costs nothing unless the pair's net position changes. Every fill pays a
@@ -32,8 +40,7 @@ def clock_schedule(index: pd.DatetimeIndex, i0: int, i1: int, hours: float) -> n
     """Rebalance checks every `hours` of clock time, counted from midnight UTC of the first day.
 
     A check fires on the first bar at or after each scheduled time, so one that lands while the
-    market is shut fires at the next open. With hourly bars, any interval of an hour or less
-    checks on every bar.
+    market is shut fires at the next open. With hourly bars, a 1-hour interval checks on every bar.
     """
     flags = np.zeros(len(index), dtype=bool)
     if i1 <= i0:
@@ -77,12 +84,15 @@ def simulate(
     cash_rate: float,
     rates: dict[str, float],
     rebalance_hours: float = REBALANCE_HOURS,
+    enter_between_checks: bool = True,
     optimizer=optimize_weights,
     schedule=None,
 ) -> dict:
     """optimizer and schedule are replaceable stages: optimizer(mu, sigma, w_cur, E, **settings) returns
     (weights, info) like optimizer.optimize_weights; schedule(index, i0, i1, hours) returns a boolean
-    array marking the bars where a rebalance check happens (default: clock_schedule)."""
+    array marking the bars where a rebalance check happens (default: clock_schedule).
+    enter_between_checks: let new signals take capital freed by exits before the next check
+    (see the module docstring); False gives the original check-only behaviour."""
     A = len(assets)
     is_check = (schedule or clock_schedule)(market.index, i0, i1, rebalance_hours)
     comm = commission_pct / 100.0
@@ -129,11 +139,14 @@ def simulate(
     pair_pnl = np.zeros((n, len(pair_list)))
     totals = {"price_pnl": 0.0, "carry": 0.0, "interest": 0.0, "slippage": 0.0, "commission": 0.0}
     rebalances: list[dict] = []
+    between: list[dict] = []
     fills: list[dict] = []
     round_trips: list[dict] = []
     open_rt: list[dict | None] = [None] * A
     last_solved = None
     pending: list[str] = []
+    freed = 0.0                    # USD notional closed by exits since the last check and not yet re-used
+    since_check: set[int] = set()  # assets whose signal appeared after the last check
 
     # Per-bar P&L by asset, also credited to the asset's open round trip.
     b_price, b_carry, b_cost = np.zeros(A), np.zeros(A), np.zeros(A)
@@ -172,6 +185,41 @@ def simulate(
             if quote[a] != "USD":
                 E[currencies.index(quote[a]), j] = -dirn[a]
         return E
+
+    def fund_between(i: int, px: np.ndarray, eq_now: float) -> dict[int, float]:
+        """Between checks: give the capital freed by exits to signals that appeared since the last check.
+
+        Only signals with a positive estimate qualify; one on a pair where the account holds the
+        other side waits for the check, and if new signals disagree on a pair only the side with the
+        best estimate qualifies (the check's rule). They share the room in proportion to
+        estimated return / variance, cut back to the currency cap; a size under the smallest
+        trade worth making is skipped. Returns {asset: USD notional} for the positions opened."""
+        room = min(freed, leverage_cap * eq_now - float(np.sum(units * px)))
+        if room <= max(min_trade_frac, 1e-9) * eq_now:
+            return {}
+        cand = [a for a in sorted(since_check)
+                if active[a] and units[a] == 0 and mu[a] > 0 and np.isfinite(sigma[a]) and sigma[a] > 0
+                and not any(units[b] > 0 and dirn[b] != dirn[a] for b in members[pair_of[a]])]
+        for p in {pair_of[a] for a in cand}:
+            same = [a for a in cand if pair_of[a] == p]
+            if len({dirn[a] for a in same}) > 1:
+                keep = dirn[max(same, key=lambda a: mu[a])]
+                cand = [a for a in cand if pair_of[a] != p or dirn[a] == keep]
+        if not cand:
+            return {}
+        mix = np.array([mu[a] / sigma[a] ** 2 for a in cand])
+        size = room * mix / mix.sum()
+        # Currency cap: scale the new positions down until no currency's net exposure passes it.
+        if currencies:
+            held_e = exposure_matrix(range(A)) @ (units * px)
+            add_e = exposure_matrix(cand) @ size
+            k = 1.0
+            for e, d in zip(held_e, add_e):
+                if abs(d) > 1e-12:
+                    limit = expo_cap * eq_now - (abs(e) if e * d >= 0 else -abs(e))
+                    k = min(k, max(limit, 0.0) / abs(d))
+            size *= k
+        return {a: float(s) for a, s in zip(cand, size) if s >= min_trade_frac * eq_now and s > 1e-6}
 
     def market_fill(i: int, a: int, signed_notional: float, price: float, reason: str) -> float:
         """Send one order to market. Returns its total cost and logs the fill."""
@@ -214,9 +262,13 @@ def simulate(
         if drifted:
             triggers.append("leverage above cap")
         do_rebalance = bool(is_check[i]) and bool(triggers or exiting or entering)
+        # A signal from an earlier bar may still be waiting for capital that a stop has since freed.
+        waiting = (enter_between_checks and not do_rebalance and freed > 0
+                   and any(active[a] and units[a] == 0 for a in since_check))
 
         # ---- Open of the bar: signal exits (always immediate), new signals, and the rebalance if due.
-        if exiting or entering or do_rebalance:
+        funded: dict[int, float] = {}
+        if exiting or entering or do_rebalance or waiting:
             for a in held:
                 op = arr[a].open[i]
                 credit(a, price=units[a] * dirn[a] * (op - mark[a]) * arr[a].q_usd[i])
@@ -228,10 +280,12 @@ def simulate(
             for a in exiting:
                 if units[a] > 0:
                     closing[a] = "signal"
+                    freed += abs(before[a])
                 units[a], active[a] = 0.0, False
                 triggers.append(f"exit {assets[a].key}")
             for a, d in entering:
                 active[a], dirn[a] = True, d
+                since_check.add(a)
                 triggers.append(f"entry {assets[a].key}")
 
             eq_now = equity + b_price.sum() + b_carry.sum() + interest
@@ -279,6 +333,16 @@ def simulate(
                     last_solved = {"time": index[i], "mu": mu[ids].copy(), "sigma": sigma[ids].copy(),
                                    "E": E, "allowed": allowed, "labels": labels, "weights": w_new.copy(),
                                    "reward": info["reward"], "risk": info["risk"]}
+            elif enter_between_checks and not do_rebalance and freed > 0 and eq_now > 0:
+                room = min(freed, leverage_cap * eq_now - float(np.sum(units * px)))
+                funded = fund_between(i, px, eq_now)
+                for a, notional in funded.items():
+                    units[a] = notional / px[a]
+                    mark[a] = arr[a].open[i]
+                    freed -= notional
+                    between.append({"time": index[i], "asset": assets[a].key, "pair": assets[a].pair,
+                                    "side": "long" if dirn[a] > 0 else "short",
+                                    "weight": notional / eq_now, "room": room / eq_now})
             # One net order per pair; its cost is shared among the assets that changed.
             change = units * dirn * px - before
             # A check prompted only by drift that ends up trading nothing is not logged.
@@ -289,7 +353,8 @@ def simulate(
                 net = change[mem].sum()
                 if abs(net) < 1e-6:
                     continue
-                cost = market_fill(i, int(mem[0]), net, arr[mem[0]].open[i], "rebalance")
+                reason = "entry between checks" if any(a in funded for a in mem) else "rebalance"
+                cost = market_fill(i, int(mem[0]), net, arr[mem[0]].open[i], reason)
                 moved = np.abs(change[mem])
                 share[mem] = cost * moved / moved.sum()
 
@@ -313,11 +378,16 @@ def simulate(
         # Between checks, entries and exits wait in the queue for the next one.
         if not do_rebalance:
             pending = triggers
+        # A check has seen every signal and set every weight, so nothing freed before it carries over.
+        if is_check[i]:
+            freed = 0.0
+            since_check.clear()
 
         # ---- Inside the bar: trailing stops and targets close at once; the rest waits for the next check.
         for a, px_exit, reason in exits_intra.get(i, ()):
             qv = arr[a].q_usd[i]
             if units[a] > 0:
+                freed += units[a] * px_exit * qv
                 credit(a, price=units[a] * dirn[a] * (px_exit - mark[a]) * qv)
                 credit(a, cost=market_fill(i, a, -dirn[a] * units[a] * px_exit * qv, px_exit, reason))
                 end_rt(a, i, px_exit, reason)
@@ -379,6 +449,7 @@ def simulate(
         "positions": pd.DataFrame(pos_path, index=idx, columns=pair_list),
         "pair_pnl": pd.DataFrame(pair_pnl, index=idx, columns=pair_list).cumsum(),
         "rebalances": pd.DataFrame(rebalances),
+        "between_entries": pd.DataFrame(between, columns=["time", "asset", "pair", "side", "weight", "room"]),
         "fills": pd.DataFrame(fills),
         "round_trips": pd.DataFrame(round_trips, columns=rt_cols),
         "totals": {k: float(v) for k, v in totals.items()},

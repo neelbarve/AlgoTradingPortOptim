@@ -2,7 +2,9 @@
 
 Simulated FX strategy portfolio: trading strategies' open signals on hourly
 currency data are treated as portfolio assets. Exits and stop-losses close at
-once; the portfolio checks whether to rebalance every 4 hours.
+once; the portfolio checks whether to rebalance every 4 hours by default. Between
+checks, a new signal can take the capital an exit freed (a sidebar switch, on by
+default).
 
 Work in progress. This is a basic working version of the whole pipeline.
 
@@ -24,6 +26,13 @@ with columns `timestamp, open, high, low, close, volume`.
 
 Pairs: EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, and EUR/JPY once its file
 is added.
+
+Gaps are not filled in. Weekends and holidays (Christmas, New Year's Day) have
+no bars, so nothing is signalled or traded then. An hour missing from any pair
+is dropped from every pair, so all pairs run on one clock; the page's Data tab
+shows how many hours were dropped. Across a gap, the next bar's return runs
+from the last close, carry and cash interest accrue for the clock time that
+passed, and a stop that the price gaps past fills at the open.
 
 ## Pipeline
 
@@ -94,13 +103,14 @@ result = run_pipeline(market, frames, cfg)
 | `fxsim/tuning.py` | Grid search with walk-forward optimization and K-fold cross-validation |
 | `fxsim/estimation.py` | Per-trade expected return and risk for each asset |
 | `fxsim/optimizer.py` | Portfolio weights over open signals; efficient frontier |
-| `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, one net position per pair, trade and fill logs |
+| `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, entries between checks into freed capital, one net position per pair, trade and fill logs |
 | `What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser |
 
 The page's Methodology tab has a block diagram and every rule.
 
 Execution defaults (0.01% transaction cost per fill, 2.5% trailing stop,
-slippage proportional to hourly volatility, rebalance check every 4 hours)
+slippage proportional to the volatility expected for each hour of the day,
+rebalance check every 4 hours)
 are in `fxsim/config.py` and can
 be changed in the page's sidebar. Interest rates there are placeholders, not
 data.

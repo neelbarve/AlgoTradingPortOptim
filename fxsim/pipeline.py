@@ -24,7 +24,7 @@ from .runner import backtest
 from .strategies import STRATEGIES
 from .tuning import tune
 
-REBALANCE_INTERVALS = (0.5, 1, 2, 4, 6, 8, 12, 24, 30, 48)   # hours
+REBALANCE_INTERVALS = (1, 2, 4, 6, 8, 12, 24, 30, 48)   # hours
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,7 @@ class PortfolioSettings:
     min_trade_frac: float = 0.01
     cash_rate: float = 0.04
     rebalance_hours: float = REBALANCE_HOURS
+    enter_between_checks: bool = True
 
 
 @dataclass(frozen=True)
@@ -124,30 +125,16 @@ def portfolio_stage(market: Market, assets, sim_range, rates, execution: Executi
         reward_floor=settings.reward_floor, commission_pct=execution.commission_pct,
         slip_vol_mult=execution.slip_vol_mult, min_trade_frac=settings.min_trade_frac,
         cash_rate=settings.cash_rate, rates=dict(rates), rebalance_hours=settings.rebalance_hours,
-        optimizer=optimizer, schedule=schedule,
+        enter_between_checks=settings.enter_between_checks, optimizer=optimizer, schedule=schedule,
     )
 
 
 def rebalance_sweep(market: Market, assets, sim_range, rates, execution: Execution, settings: PortfolioSettings,
                     intervals=REBALANCE_INTERVALS, optimizer=optimize_weights, schedule=clock_schedule) -> dict:
-    """The same portfolio run once per rebalance-check interval (hours).
-
-    Intervals that produce exactly the same check times (with hourly bars, anything up to an hour)
-    share one run; their results carry same_as = the first interval with those checks.
-    """
-    s0, s1 = market.window(*sim_range)
-    out, seen = {}, []
-    for h in sorted(intervals, reverse=True):   # longest first, so a duplicate points at the coarser twin
-        flags = (schedule or clock_schedule)(market.index, s0, s1, h)
-        twin = next((h0 for h0, f0 in seen if (f0 == flags).all()), None)
-        if twin is not None:
-            out[h] = {**out[twin], "same_as": twin}
-            continue
-        seen.append((h, flags))
-        out[h] = portfolio_stage(market, assets, sim_range, rates, execution,
-                                 replace(settings, rebalance_hours=h), optimizer, schedule)
-        out[h]["same_as"] = None
-    return {h: out[h] for h in intervals}
+    """The same portfolio run once per rebalance-check interval (hours)."""
+    return {h: portfolio_stage(market, assets, sim_range, rates, execution,
+                               replace(settings, rebalance_hours=h), optimizer, schedule)
+            for h in intervals}
 
 
 # ---- The whole chain ------------------------------------------------------

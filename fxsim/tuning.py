@@ -4,6 +4,11 @@ Each parameter set is backtested once over the whole tuning period. Its hourly
 returns (pooled across the tuning pairs at equal notional) are then sliced into
 training and test windows. Slicing lets a trade span a window boundary, so the
 K-fold scheme drops an embargo of bars on each side of the test block.
+
+The frozen set is walk-forward's next pick: the best set over the last
+training window of the tuning period, the one walk-forward would trade next.
+The walk-forward windows before it and the K-fold folds show how that way of
+choosing holds up out of sample.
 """
 import numpy as np
 import pandas as pd
@@ -130,9 +135,21 @@ def kfold(
 
 
 def suggest_from_kfold(param_table: pd.DataFrame, measure: str) -> str:
-    """Parameter set with the best mean test-fold score."""
+    """Parameter set with the best mean test-fold score (shown for comparison; not the frozen set)."""
     u = param_table["Mean test-fold score"].map(lambda v: utility(v, measure))
     return str(param_table.loc[u.idxmax(), "Parameters"])
+
+
+def walk_forward_pick(R: pd.DataFrame, measure: str, train_months: int, cash_rate: float = 0.0) -> dict:
+    """Walk-forward's next pick: the best set over the last `train_months` of the tuning period.
+
+    This is the step after the last tested window: re-pick on the most recent training window
+    and trade that set. Returns the label, its score on that window, and the window's dates.
+    """
+    start = R.index[-1] - pd.DateOffset(months=train_months)
+    mask = np.asarray(R.index > start)
+    label, score = _best(R, mask, measure, cash_rate)
+    return {"label": label, "score": score, "from": R.index[mask][0].date(), "to": R.index[-1].date()}
 
 
 def tune(
@@ -152,9 +169,11 @@ def tune(
     cash_rate: float,
     **engine_kwargs,
 ) -> dict:
-    """Grid search scored by walk-forward and K-fold. The suggested set has the best mean test-fold score."""
+    """Grid search scored by walk-forward and K-fold. The suggested (frozen) set is walk-forward's
+    next pick; the K-fold choice is reported as `kfold_suggested` for comparison."""
     R = returns_matrix(market, frames, key, list(pairs), dict(rates), i0, i1, **engine_kwargs)
     wf, oos = walk_forward(R, measure, train_months, test_months, cash_rate)
     folds, params = kfold(R, measure, k, embargo, cash_rate)
+    pick = walk_forward_pick(R, measure, train_months, cash_rate)
     return {"labels": list(R.columns), "wf": wf, "oos": oos, "folds": folds, "params": params,
-            "suggested": suggest_from_kfold(params, measure)}
+            "suggested": pick["label"], "pick": pick, "kfold_suggested": suggest_from_kfold(params, measure)}

@@ -12,7 +12,7 @@ from scipy.stats import spearmanr
 
 from fxsim.config import (AFFILIATION, COMMISSION_PCT, FOUNDERS, HOURS_PER_YEAR, PAIRS,
                           PLACEHOLDER_RATES, REBALANCE_HOURS, SLIP_VOL_MULT, TRAIL_STOP_PCT,
-                          VOL_WINDOW)
+                          VOL_WINDOW, HOUR_VOL_DAYS)
 from fxsim.data import align, build_market, load_available, quality_table
 from fxsim.runner import backtest
 from fxsim.measures import (MEASURES, PERCENT_MEASURES, compute_measures, drawdown_series,
@@ -198,12 +198,12 @@ def c_backtest(key, pair, params, rates, start, end, eng):
 
 @st.cache_data(show_spinner="Simulating the portfolio")
 def c_simulate(specs, rates, est_range, sim_range, eng, capital, lev_cap, expo_cap, objective,
-               risk_cap, reward_floor, min_trade, cash, rebalance_hours):
+               risk_cap, reward_floor, min_trade, cash, rebalance_hours, enter_between):
     _, frames, _, mk = get_market()
     execution = Execution(**_engine_kwargs(eng))
     assets, estimates = estimate_stage(mk, frames, specs, dict(rates), est_range, sim_range, execution, cash, lev_cap)
     settings = PortfolioSettings(capital, lev_cap, expo_cap, objective, risk_cap, reward_floor, min_trade, cash,
-                                 rebalance_hours)
+                                 rebalance_hours, enter_between)
     out = portfolio_stage(mk, assets, sim_range, dict(rates), execution, settings)
     out["estimates"] = estimates
     return out
@@ -211,13 +211,14 @@ def c_simulate(specs, rates, est_range, sim_range, eng, capital, lev_cap, expo_c
 
 @st.cache_data(show_spinner="Running the portfolio at every rebalance interval")
 def c_sweep(specs, rates, est_range, sim_range, eng, capital, lev_cap, expo_cap, objective,
-            risk_cap, reward_floor, min_trade, cash):
+            risk_cap, reward_floor, min_trade, cash, enter_between):
     _, frames, _, mk = get_market()
     execution = Execution(**_engine_kwargs(eng))
     assets, _ = estimate_stage(mk, frames, specs, dict(rates), est_range, sim_range, execution, cash, lev_cap)
-    settings = PortfolioSettings(capital, lev_cap, expo_cap, objective, risk_cap, reward_floor, min_trade, cash)
+    settings = PortfolioSettings(capital, lev_cap, expo_cap, objective, risk_cap, reward_floor, min_trade, cash,
+                                 enter_between_checks=enter_between)
     runs = rebalance_sweep(mk, assets, sim_range, dict(rates), execution, settings, REBALANCE_INTERVALS)
-    keep = ("hourly", "totals", "rebalances", "fills", "round_trips", "hours_over_cap", "same_as")
+    keep = ("hourly", "totals", "rebalances", "between_entries", "fills", "round_trips", "hours_over_cap")
     return {h: {k: r[k] for k in keep} for h, r in runs.items()}
 
 
@@ -228,8 +229,6 @@ def c_seasonality(pairs):
 
 
 def fmt_hours(h: float) -> str:
-    if h < 1:
-        return f"{h * 60:g} min"
     return f"{h:g} hour" + ("" if h == 1 else "s")
 
 
@@ -266,8 +265,9 @@ with st.sidebar:
                                          COMMISSION_PCT, 0.005, format="%.3f")
         slip_mult = st.number_input(
             "Slippage (× hourly volatility)", 0.0, 2.0, SLIP_VOL_MULT, 0.01, format="%.2f",
-            help=f"Slippage per fill = this multiple × the pair's standard deviation of hourly returns "
-                 f"over the previous {VOL_WINDOW} bars. Volatile hours cost more to trade.")
+            help=f"Slippage per fill = this multiple × the pair's volatility expected for that hour: the "
+                 f"standard deviation of the previous {VOL_WINDOW} hourly returns, scaled by how busy that hour "
+                 f"of the day has been over its last {HOUR_VOL_DAYS} occurrences. Busy hours cost more.")
         trail_pct = st.number_input("Trailing stop-loss (% behind best price, 0 = off)", 0.0, 20.0,
                                     TRAIL_STOP_PCT, 0.25)
         target_pct = st.number_input("Take-profit (% from entry, 0 = off)", 0.0, 20.0, 0.0, 0.25)
@@ -275,7 +275,10 @@ with st.sidebar:
     with st.expander("Tuning"):
         tune_measure = st.selectbox("Objective", list(MEASURES), index=list(MEASURES).index("sharpe"),
                                     format_func=lambda k: f"{MEASURES[k][0]} ({MEASURES[k][1].lower()})")
-        train_months = st.number_input("Walk-forward: training window (months)", 3, 36, 12)
+        train_months = st.number_input(
+            "Walk-forward: training window (months)", 3, 36, 12,
+            help="The frozen parameters are the best set over this many months at the end of the tuning "
+                 "period (walk-forward's next pick).")
         test_months = st.number_input("Walk-forward: test block (months)", 1, 12, 3)
         n_folds = st.number_input("K-fold: number of folds", 2, 10, 5)
         embargo = st.number_input("K-fold: embargo (bars each side of the test block)", 0, 500, 48)
@@ -290,7 +293,14 @@ with st.sidebar:
             "Check for rebalancing every", reb_options, index=reb_options.index(REBALANCE_HOURS),
             format_func=lambda h: fmt_hours(h),
             help="Checks fall on UTC clock hours divisible by this number. New signals are entered at the "
-                 "first check after they appear. Exits and stop-losses never wait for a check.")
+                 "first check after they appear, unless they can enter between checks (below). Exits and "
+                 "stop-losses never wait for a check.")
+        enter_between = st.checkbox(
+            "Enter new signals between checks", value=True,
+            help="When exits since the last check have freed capital, a new signal with a positive expected "
+                 "return takes it at the next bar's open instead of waiting for the check. Several new signals "
+                 "share it in the optimizer's mix. Positions already held are not resized, and a signal on a "
+                 "pair where the other side is held still waits. Off: every entry waits for a check.")
         risk_cap_pct = st.number_input("Risk cap (per-trade std, % of equity)", 0.05, 20.0, 1.0, 0.05,
                                        disabled=objective != "max_reward")
         floor_pct = st.number_input("Reward floor (per-trade return, % of equity)", 0.0, 5.0, 0.02, 0.01,
@@ -375,8 +385,10 @@ with tab_tune:
     st.write(
         f"Each parameter set is backtested over the tuning period on the selected pairs "
         f"(equal notional, pooled), with all costs and the trailing stop applied. The objective is "
-        f"**{MEASURES[tune_measure][0]}**. Two out-of-sample tools are offered: walk-forward "
-        "optimization and K-fold cross-validation with an embargo around each test block."
+        f"**{MEASURES[tune_measure][0]}**. The frozen set is walk-forward's next pick: the best set over "
+        f"the last {int(train_months)} months of the tuning period, the one walk-forward would trade next. "
+        "Two out-of-sample checks show how that way of choosing holds up: the earlier walk-forward windows, "
+        "and K-fold cross-validation with an embargo around each test block."
     )
     for key in sel_strategies:
         strat = STRATEGIES[key]
@@ -413,7 +425,7 @@ with tab_tune:
             st.write(
                 f"Tuned separately for each pair over {len(strat.grid)} settings: x bars of lookback, y × average "
                 "reversion for the band, w × average pullback for the trend stop, z% for the breakout stop. "
-                "The frozen set is the one with the best mean test-fold score in K-fold. The Nelstein1 study tab "
+                "The frozen set is walk-forward's next pick for each pair. The Nelstein1 study tab "
                 "tests how these choices hold up."
             )
             if override:
@@ -431,9 +443,13 @@ with tab_tune:
         t = c_tune(key, tuple(sel_pairs), rates, *tune_range, eng, tune_measure,
                    int(train_months), int(test_months), int(n_folds), int(embargo), cash)
         choice = st.selectbox(
-            "Frozen parameter set (default: best mean test-fold score in K-fold)",
+            "Frozen parameter set (default: walk-forward's next pick)",
             t["labels"], index=t["labels"].index(t["suggested"]), key=f"frozen_{key}_{t['suggested']}",
         )
+        pick = t["pick"]
+        st.caption(f"Walk-forward's next pick: {pick['label']}, the best {MEASURES[tune_measure][0]} "
+                   f"({pick['score']:.2f}) over {pick['from']} to {pick['to']}. K-fold's best mean test-fold "
+                   f"score would pick {t['kfold_suggested']}.")
         shared = strat.grid[t["labels"].index(choice)]
         frozen[key] = {pair: shared for pair in sel_pairs}
 
@@ -480,7 +496,7 @@ def params_text(key: str) -> str:
 
 sim = c_simulate(specs, rates, est_range, sim_range, eng, float(capital), float(lev_cap), float(expo_cap),
                  objective, risk_cap_pct / 100.0, floor_pct / 100.0, min_trade_pct / 100.0, cash,
-                 float(rebalance_hours))
+                 float(rebalance_hours), bool(enter_between))
 est = sim["estimates"]
 hourly = sim["hourly"]
 tot = sim["totals"]
@@ -511,7 +527,7 @@ with tab_over:
                 f"`{missing[0]}_1h_….csv` to `currencydata_raw` and it joins automatically.")
     stages = [
         ("Portfolio", "The account: equity curve, drawdown, positions, every trade and fill, rebalance log."),
-        ("Rebalancing", "The portfolio run with checks every 30 minutes to every 48 hours, compared."),
+        ("Rebalancing", "The portfolio run with checks every hour to every 48 hours, compared."),
         ("Methodology", "Block diagram and every rule, from the data to entries, stop-losses and rebalancing."),
         ("Nelstein1 study", "Does the Nelstein1 strategy work? Holdout results, bias checks, benchmarks, overfitting."),
         ("Seasonality", "Hour-of-day, day-of-week and weekly patterns in each pair, models chosen by AIC/BIC."),
@@ -529,8 +545,9 @@ with tab_port:
     st.write(
         f"Objective: **{OBJECTIVES[objective]}**. The account checks for rebalancing every "
         f"{fmt_hours(rebalance_hours)} and re-optimizes over the open signals "
-        "when they have changed. Exits and stop-losses close at once. It holds one net position per pair. "
-        "The Methodology tab has the full rules."
+        "when they have changed. Exits and stop-losses close at once. "
+        + ("Between checks, a new signal can take the capital an exit freed. " if enter_between else "")
+        + "It holds one net position per pair. The Methodology tab has the full rules."
     )
     measure_tiles(port_m, ["total_return", "annual_return", "std", "max_drawdown", "sharpe", "sortino", "calmar"])
     c = st.columns(6)
@@ -599,7 +616,10 @@ with tab_port:
 
     reb = sim["rebalances"]
     n_unreach = int(reb["unreachable"].sum()) if not reb.empty else 0
-    st.markdown(f"#### Rebalance log ({len(reb):,} rebalances, {n_unreach:,} flagged unreachable)")
+    n_between = len(sim["between_entries"])
+    st.markdown(f"#### Rebalance log ({len(reb):,} rebalances, "
+                + (f"{n_between:,} entries between checks, " if enter_between else "")
+                + f"{n_unreach:,} flagged unreachable)")
     st.dataframe(
         reb, hide_index=True, width="stretch", height=300,
         column_config={
@@ -693,14 +713,25 @@ with tab_method:
       exitq -> check [label=" no"];
       close -> check;
       check -> change [label=" yes"];
-      check -> hold [label=" no"];
       change -> opt [label=" yes"];
       change -> hold [label=" no"];
       opt -> order -> hold -> rec;
       rec -> bar [label=" next bar", style=dashed, constraint=false];
-    """, "TB", 0.38))
-    st.caption("Blue diamonds are decisions. A new signal waits for the next rebalance check before any "
-               "money goes into it; an exit or a stop-loss never waits.")
+    """ + (f"""
+      gap    [label="New signal waiting\\nand capital freed by\\nan exit since the check?", {decision}];
+      fund   [label="New signals take the freed capital\\npositive estimate only · held positions unchanged"];
+      check -> gap [label=" no"];
+      gap -> fund [label=" yes"];
+      gap -> hold [label=" no"];
+      fund -> order;
+    """ if enter_between else """
+      check -> hold [label=" no"];
+    """), "TB", 0.38))
+    st.caption("Blue diamonds are decisions. "
+               + ("Between checks, a new signal enters only if an exit since the last check freed capital for "
+                  "it; otherwise it waits for the check. An exit or a stop-loss never waits." if enter_between else
+                  "A new signal waits for the next rebalance check before any money goes into it; an exit or a "
+                  "stop-loss never waits."))
 
     st.markdown("#### 3. The rules in detail")
     left, right = st.columns(2)
@@ -709,7 +740,7 @@ with tab_method:
         st.markdown(
             f"- 1-hour open, high, low, close candles for {', '.join('/'.join(PAIRS[p]) for p in sel_pairs)}, "
             f"{first_day} to {last_day}.\n"
-            "- Only hours present for every pair are kept, so all pairs share one clock.\n"
+            "- Only hours present for every pair are kept, so all pairs share one clock. Nothing is filled in.\n"
             "- Nothing is traded when the market has no bar (weekends, holidays)."
         )
         st.markdown("**Signals**")
@@ -720,22 +751,28 @@ with tab_method:
 
         st.markdown("**Tuning and estimation**")
         st.markdown(
-            f"- Tuning period {tune_range[0]} to {tune_range[1]}: each parameter set is scored by "
-            f"{MEASURES[tune_measure][0]} using walk-forward ({int(train_months)}-month training window, "
-            f"{int(test_months)}-month test block) and {int(n_folds)}-fold cross-validation.\n"
+            f"- Tuning period {tune_range[0]} to {tune_range[1]}: every parameter set is backtested and scored "
+            f"by {MEASURES[tune_measure][0]}. The frozen set is walk-forward's next pick: the best over the "
+            f"last {int(train_months)} months of the tuning period. Walk-forward's earlier windows "
+            f"({int(train_months)}-month training, {int(test_months)}-month test) and {int(n_folds)}-fold "
+            "cross-validation show how that way of choosing holds up out of sample.\n"
             "- One parameter set per strategy is frozen and never changed afterwards (Nelstein1: one per pair).\n"
             f"- Estimation period {est_range[0]} to {est_range[1]}: each strategy–pair's expected return is "
-            "the mean of its per-trade returns and its risk is their standard deviation.\n"
+            "the mean of its per-trade returns after costs, and its risk is the standard deviation of its "
+            "per-trade returns.\n"
             f"- The simulation then runs on later data, {sim_range[0]} to {sim_range[1]}."
         )
 
         st.markdown("**Investing: when money goes into a trade**")
         st.markdown(
-            f"- A strategy opens a signal at a bar's close. The account acts on it at the next rebalance "
-            f"check, at that bar's open.\n"
-            "- If the signal has already closed by then, it is never traded.\n"
-            "- Only signals whose strategy–pair has a positive expected return (after the cash interest "
-            "given up on margin) can receive money.\n"
+            "- A strategy opens a signal at a bar's close. "
+            + ("The account acts on it at the next bar's open if exits since the last check have freed "
+               "capital for it, and otherwise at the next rebalance check, at that bar's open.\n"
+               if enter_between else
+               "The account acts on it at the next rebalance check, at that bar's open.\n")
+            + "- If the signal has already closed by then, it is never traded.\n"
+            "- Only signals whose strategy–pair has a positive expected return (after costs and the cash "
+            "interest given up on margin) can receive money.\n"
             f"- Position size is the optimizer's weight × equity. Objective: "
             f"{OBJECTIVES[objective][0].lower() + OBJECTIVES[objective][1:]}.\n"
             "- If two strategies point opposite ways on one pair, only the side with the higher expected "
@@ -779,13 +816,21 @@ with tab_method:
             "- **One net order per pair:** if two strategies hold the same pair, only the net change is traded.\n"
             "- **Exits are not rebalances:** an exit signal or stop-loss closes that position immediately; "
             "the rest of the book is resized at the next check."
+            + ("\n- **Entering between checks:** the capital closed by exits since the last check goes to signals "
+               "that appeared since then, at the next bar's open, if their estimated return is positive. Several "
+               "share it in the optimizer's mix (estimated return ÷ variance), within the leverage and currency "
+               f"caps; a size under {min_trade_pct:g}% of equity is skipped. A signal on a pair where the other "
+               "side is held waits for the check. Held positions are not resized."
+               if enter_between else "")
         )
 
         st.markdown("**Costs on every fill**")
         st.markdown(
             f"- Transaction cost: {commission_pct:g}% of the traded notional.\n"
-            f"- Slippage: {slip_mult:g} × the pair's standard deviation of hourly returns over the previous "
-            f"{VOL_WINDOW} bars, so volatile hours cost more. Stop-loss fills pay it too.\n"
+            f"- Slippage: {slip_mult:g} × the pair's volatility expected for that hour: the standard deviation "
+            f"of the previous {VOL_WINDOW} hourly returns, scaled by how busy that hour of the day has been "
+            f"over its last {HOUR_VOL_DAYS} occurrences. Busy hours (London and New York) cost more, quiet "
+            "ones less. Stop-loss fills pay it too.\n"
             "- A round trip (entry plus exit) therefore costs about "
             f"{2 * (np.mean([market.pairs[p].vol.mean() for p in sel_pairs]) * 1e4 * slip_mult + commission_pct * 100):.1f} "
             "basis points on average."
@@ -1490,13 +1535,15 @@ _RAMP_DARK = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", 
 with tab_reb:
     st.subheader("How often to check for rebalancing")
     st.write(
-        f"The same portfolio, run with the rebalance check every 30 minutes up to every 48 hours, "
+        f"The same portfolio, run with the rebalance check every hour up to every 48 hours, "
         f"{sim_range[0]} to {sim_range[1]}. Strategies, parameters, costs and the objective are unchanged; "
         "exits and stop-losses never wait for a check, so the interval only changes when new signals are "
         "entered and when positions are resized."
+        + (" New signals can also enter between checks when an exit has freed capital (sidebar, Portfolio)."
+           if enter_between else "")
     )
     SW = c_sweep(specs, rates, est_range, sim_range, eng, float(capital), float(lev_cap), float(expo_cap), objective,
-                 risk_cap_pct / 100.0, floor_pct / 100.0, min_trade_pct / 100.0, cash)
+                 risk_cap_pct / 100.0, floor_pct / 100.0, min_trade_pct / 100.0, cash, bool(enter_between))
     rrows = []
     for h, r in SW.items():
         hr = r["hourly"]
@@ -1508,7 +1555,6 @@ with tab_reb:
             "Fills": len(r["fills"]), "Trades": len(r["round_trips"]),
             "Costs paid ($)": r["totals"]["slippage"] + r["totals"]["commission"],
             "Hours over leverage cap": r["hours_over_cap"],
-            "Note": f"same checks as {fmt_hours(r['same_as'])}: the data has hourly bars" if r["same_as"] else "",
         })
     rtab = pd.DataFrame(rrows)
     best_r = rtab.loc[rtab["Total return (%)"].idxmax()]
@@ -1547,9 +1593,7 @@ with tab_reb:
     ramp = _RAMP_DARK if DARK else _RAMP_LIGHT
     fig = go.Figure()
     for k_, (h, r) in enumerate(SW.items()):
-        if r["same_as"]:
-            continue
-        eqd = r["hourly"]["equity"].resample("1D").last().dropna()
+        eqd =r["hourly"]["equity"].resample("1D").last().dropna()
         fig.add_scatter(x=eqd.index, y=eqd, name=fmt_hours(h), mode="lines",
                         line=dict(color=ramp[k_ % len(ramp)], width=2.5 if h == rebalance_hours else 1.5),
                         hovertemplate="$%{y:,.0f}<extra>every " + fmt_hours(h) + "</extra>")
@@ -1563,17 +1607,15 @@ with tab_reb:
         "Max drawdown (%)": st.column_config.NumberColumn(format="%.2f"),
         "Costs paid ($)": st.column_config.NumberColumn(format="%.0f"),
     })
-    uniq = rtab[rtab["Note"] == ""]
-    rho_ret = spearmanr(uniq["hours"], uniq["Total return (%)"]).statistic
-    rho_cost = spearmanr(uniq["hours"], uniq["Costs paid ($)"]).statistic
+    rho_ret = spearmanr(rtab["hours"], rtab["Total return (%)"]).statistic
+    rho_cost = spearmanr(rtab["hours"], rtab["Costs paid ($)"]).statistic
     st.caption(
         f"Reading it: costs fall steadily as checks get less frequent (rank correlation with the interval "
         f"{rho_cost:+.2f}), because fewer resizes are traded. Returns "
         + ("rise with the interval too" if rho_ret > 0.5 else "fall as the interval grows" if rho_ret < -0.5 else
            "do not move steadily with the interval")
         + f" (rank correlation {rho_ret:+.2f}); the spread between best and worst comes largely from which "
-        "short-lived signals a schedule happens to catch or miss, so treat a single best interval with caution. "
-        "Thirty-minute checks equal hourly ones because the data has one bar per hour."
+        "short-lived signals a schedule happens to catch or miss, so treat a single best interval with caution."
     )
 
 
@@ -1606,7 +1648,7 @@ with tab_seas:
             f"- **Size of moves:** seasonal in {n_vol} of {nP} pairs, by a wide margin ({dvol.max():,.0f} to "
             f"{dvol.min():,.0f} BIC), explaining {r2v.min():.0f}–{r2v.max():.0f}% of the variation out of sample. "
             "Moves are larger in some hours (the London and New York sessions) and smaller in others. The cost "
-            "model already scales slippage with recent volatility, so this is priced in.",
+            "model scales slippage by each hour's recent typical move, so this is priced in.",
             f"- **Daily returns:** the seasonal ARIMA search picks white noise for "
             f"{int((summ['Daily SARIMA (BIC)'] == '(0,0,0)×(0,0,0)5').sum())} of {nP} pairs; a weekly season is "
             f"chosen for {n_week}.",
@@ -1670,16 +1712,16 @@ with tab_est:
     st.subheader("Per-trade estimates")
     st.write(
         f"Each asset is one strategy on one pair. Its expected return is the mean of its per-trade "
-        f"returns over the estimation period ({est_range[0]} to {est_range[1]}) and its risk is their "
-        "standard deviation. Returns include carry and are taken before costs, because the optimizer "
-        "charges costs itself. The estimates stay fixed during the simulation."
+        f"returns after costs (transaction cost and slippage) over the estimation period ({est_range[0]} "
+        f"to {est_range[1]}), and its risk is the standard deviation of its per-trade returns before costs. "
+        "Returns include carry. The estimates stay fixed during the simulation."
     )
     usable = est[est["n_trades"] > 1].sort_values("std_ret")
     if not usable.empty:
         # A point's label goes above it when it sits above its nearest neighbour, else below,
         # so two close points never share a label position.
         xs = (usable["std_ret"] / usable["std_ret"].abs().max()).to_numpy()
-        ys = (usable["mean_ret"] / usable["mean_ret"].abs().max()).to_numpy()
+        ys = (usable["mean_ret_net"] / usable["mean_ret_net"].abs().max()).to_numpy()
         sides = []
         for j in range(len(usable)):
             d = (xs - xs[j]) ** 2 + (ys - ys[j]) ** 2
@@ -1688,14 +1730,14 @@ with tab_est:
             sides.append("top center" if ys[j] >= ys[near] else "bottom center")
         fig = go.Figure()
         fig.add_scatter(
-            x=usable["std_ret"] * 100, y=usable["mean_ret"] * 100, mode="markers+text",
+            x=usable["std_ret"] * 100, y=usable["mean_ret_net"] * 100, mode="markers+text",
             text=usable["Asset"], textposition=sides, textfont=dict(color=INK2, size=12),
             marker=dict(color=SLOTS[0], size=11, line=dict(color=SURFACE, width=2)),
             hovertemplate="%{text}<br>risk %{x:.3f}%<br>return %{y:.3f}%<extra></extra>",
         )
         fig.add_hline(y=0, line=dict(color=AXIS, width=1))
         st.markdown("**Expected return against risk, per trade**")
-        show(style(fig, height=380, ytitle="Mean return per trade", xtitle="Standard deviation per trade",
+        show(style(fig, height=380, ytitle="Mean return per trade, after costs", xtitle="Standard deviation per trade",
                    ysuffix="%", unified=False).update_xaxes(ticksuffix="%"))
     table = est.copy()
     for col in ("mean_ret", "std_ret", "mean_ret_net", "excess_ret", "win_rate"):
@@ -1704,20 +1746,20 @@ with tab_est:
         table, hide_index=True, width="stretch",
         column_config={
             "n_trades": "Trades (estimation)",
-            "mean_ret": st.column_config.NumberColumn("Mean return (%)", format="%.3f"),
+            "mean_ret": st.column_config.NumberColumn("Mean before costs (%)", format="%.3f"),
             "std_ret": st.column_config.NumberColumn("Std deviation (%)", format="%.3f"),
             "mean_ret_net": st.column_config.NumberColumn("Mean after costs (%)", format="%.3f"),
             "win_rate": st.column_config.NumberColumn("Win rate (%)", format="%.0f"),
             "avg_hours": st.column_config.NumberColumn("Avg hours held", format="%.0f"),
-            "excess_ret": st.column_config.NumberColumn("Above cash (%)", format="%.3f"),
+            "excess_ret": st.column_config.NumberColumn("After costs, above cash (%)", format="%.3f"),
             "sim_trades": "Signals in simulation",
         },
     )
     n_pos = int((est["excess_ret"] > 0).sum())
     st.caption(
-        f"{n_pos} of {len(est)} assets have a positive expected return after the cash interest given up on "
-        "their margin (the Above cash column). The optimizer only ever holds those. Assets with no trades "
-        "have a rate gap under the carry minimum."
+        f"{n_pos} of {len(est)} assets have a positive expected return after costs and the cash interest "
+        "given up on their margin (the last return column). The optimizer only ever holds those. Assets "
+        "with no trades have a rate gap under the carry minimum."
     )
 
 # ---- Currency risk
@@ -1790,19 +1832,32 @@ with tab_data:
 with tab_notes:
     st.subheader("How the simulation trades, and what is still a placeholder")
     notes = [
+        ("Data", "Missing hours", "Nothing is filled in. An hour missing from any pair is dropped from every pair, "
+                 "so all pairs share one clock. The Data tab counts the hours dropped."),
+        ("Data", "Closed market", "Weekends and holidays (Christmas, New Year's Day) have no bars, so there are no "
+                 "signals or fills. The first bar after a gap measures its return from the last close before it; "
+                 "carry and cash interest accrue for the hours the market was shut."),
         ("Fills", "Timing", "A signal is decided at a bar's close. Exits fill at the next bar's open. Entries and "
-                  "resizes fill at the open of the next rebalance check."),
+                  "resizes fill at the open of the next rebalance check"
+                  + (", except entries between checks (below)." if enter_between else ".")),
         ("Fills", "Rebalance check", f"Every {fmt_hours(rebalance_hours)} of clock time from midnight UTC; a check "
                   "that lands while the market is shut happens at the next open. It acts when a signal opened "
                   "or closed since the last check, or leverage drifted above the cap. A signal that opens and "
-                  "closes between two checks is never traded."),
+                  "closes between two checks is never traded"
+                  + (" unless it enters between checks." if enter_between else ".")),
+        *([("Fills", "Between checks", "A signal that appears after a check takes the capital closed by exits "
+            "since that check, at the next bar's open, if its estimated return is positive and the other side "
+            "of its pair is not held. Several share it in the optimizer's mix, within the leverage and currency "
+            f"caps; a size under {min_trade_pct:g}% of equity is skipped. Held positions wait for the check.")]
+          if enter_between else []),
         ("Fills", "Trailing stop", f"{trail_pct:g}% behind the best price since entry. The level inside a bar comes from earlier "
                   "bars only. Fills at the stop price, or at the open when a bar gaps past it. If one bar reaches both "
                   "stop and target, the stop fills."),
         ("Fills", "After a stop", "The strategy stays flat until its signal changes."),
         ("Costs", "Transaction cost", f"{commission_pct:g}% of the traded notional on every fill."),
-        ("Costs", "Slippage", f"{slip_mult:g} × the pair's standard deviation of hourly returns over the previous "
-                  f"{VOL_WINDOW} bars, on every fill including stops."),
+        ("Costs", "Slippage", f"{slip_mult:g} × the pair's volatility expected for that hour (standard deviation of "
+                  f"the previous {VOL_WINDOW} hourly returns, scaled by that hour of the day's typical move over its "
+                  f"last {HOUR_VOL_DAYS} occurrences), on every fill including stops."),
         ("Costs", "Netting", "The account holds one net position per pair. Moving weight between two strategies on "
                   "the same pair trades only the net change."),
         ("Costs", "Small resizes", f"A rebalance that would resize a position by under {min_trade_pct:g}% of equity is skipped."),
@@ -1812,14 +1867,17 @@ with tab_notes:
         ("Account", "Carry", "Accrued on notional for the time between bars, weekends included. "
                     "Interest rates are constant placeholders, not data."),
         ("Account", "P&L currency", "Profits in CAD or JPY are converted to USD at the current rate."),
-        ("Portfolio", "Estimates", "Per trade, before costs, fixed from the estimation period. Trades are treated as independent."),
+        ("Portfolio", "Estimates", "Per trade, fixed from the estimation period: expected return after costs and the "
+                      "cash interest given up on margin; risk from returns before costs. Trades are treated as independent."),
         ("Portfolio", "Opposite signals on one pair", "Only the side with the higher estimated return may be held."),
         ("Portfolio", "Optimizer risk", "Standard deviation only. Drawdown and CVaR are reported but are not optimizer objectives."),
         ("Portfolio", "Sharpe objective", "Held at the leverage cap, or the currency cap if it binds first. "
-                      "The other two objectives weigh trading costs against expected return."),
+                      "Expected returns are already after costs. The other two objectives also charge the cost of "
+                      "resizing a position already held."),
         ("Portfolio", "Unreachable objective", "Current positions are kept and the rebalance is flagged."),
         ("Tuning", "Method", "Walk-forward and K-fold windows are slices of one full-period backtest per parameter set. "
-                   "Fixed grid, fixed notional per trade, pairs pooled at equal notional."),
+                   "Fixed grid, fixed notional per trade, pairs pooled at equal notional. The frozen set is the best "
+                   f"over the last {int(train_months)} months of the tuning period (walk-forward's next pick)."),
         ("Not built", "Timeframes", "1-hour only. The 4-hour and daily options are not built."),
         ("Not built", "Bid/ask spread", "Not modeled separately; slippage and the transaction cost stand in for it."),
         ("Not built", "EUR/JPY", "Supported by the code but waiting for its data file."),

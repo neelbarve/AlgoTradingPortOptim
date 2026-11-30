@@ -1,0 +1,502 @@
+# Changes since the handover
+
+A detailed record of every change made to the project after Neel's handover on 25 Nov 2026
+(commit `bca0cdc` on `neelbarve/AlgoTradingPortOptim`). A shorter summary for Neel will be built
+from it. Each entry gives what changed, why, the files touched, the effect on results, and how
+it was checked. Open questions and known problems are kept separately in `OPEN_ITEMS.md`.
+
+## Baseline
+
+Neel's code at `bca0cdc`, run headless on its default settings (Streamlit `AppTest`, all 12
+tabs, no errors):
+
+| Measure | Value |
+|---|---|
+| Final equity | $79,706 (−20.29%) |
+| Sharpe | −1.72 |
+| Max drawdown | 22.36% |
+| Costs paid | $15,751 |
+| Trades taken / fills | 1,591 / 3,848 |
+
+This matches the handover's headline result. Unless an entry says otherwise, a change leaves
+these numbers as they are.
+
+## 28 Nov 2026
+
+### 1. Project setup (no code change)
+
+- **Data.** Created `currencydata_raw/` in the project root, where `fxsim/config.py` (`DATA_DIR`),
+  the README and `.gitignore` expect it. Copied in the five FX files unchanged from the course
+  dataset: `EURUSD`, `GBPUSD`, `AUDUSD`, `USDCAD`, `USDJPY` `_1h_2020-07-01_to_2025-06-30_UTC.csv`.
+  Each copy was confirmed byte-identical to its source. All five have the same columns, run
+  2020-07-01 04:00 to 2025-07-01 04:00 UTC, and have no duplicate timestamps, missing values or
+  high/low errors. The folder is git-ignored. There is still no EUR/JPY file (open item Q2).
+- **Git.** The folder was a zip download. It is now a git repo on Neel's history: `origin` is
+  `neelbarve/AlgoTradingPortOptim`, and `main` tracks `origin/main`. The zip matched `bca0cdc`
+  exactly. Commits use a repo-local identity (ajd295-byte). Nothing has been pushed; changes go up
+  in one batch near the end.
+- **October plan.** `Simulated FX Strategy Portfolio Implementation Plan.pdf` moved into the
+  project root. `.gitignore` already lists it, so it stays local.
+- **Packages.** Installed streamlit 1.67.0, plotly 7.2.0 and numba 0.68.1 into Python 3.14.2.
+  `pip check` is clean. Before this the app could not start.
+- **`OPEN_ITEMS.md`** added: the running list of questions and problems.
+- **`APP_MAP.md`** added: the section-by-section review of the app (sidebar and 12 tabs), ahead
+  of moving it out of Streamlit.
+
+### 2. `requirements.txt`: statsmodels added
+
+- **Why.** `app.py` imports `fxsim.seasonality` at the top, and that module imports statsmodels
+  (`statsmodels.api`, `acorr_ljungbox`, `SARIMAX`). statsmodels was not in `requirements.txt`, so a
+  fresh `pip install -r requirements.txt` gave an app that failed on import.
+- **Change.** Added `statsmodels` as the last line of `requirements.txt`.
+- **Effect.** None on results.
+
+### 3. Gap rule written down (no behaviour change)
+
+- **Why.** How the code handles hours with no bar was never written down. The October plan listed
+  "hours with no bar produce no signals or fills" and "timestamps line up across pairs" as *to
+  confirm*, and neither was confirmed. Austin confirmed the rule the code already follows.
+- **The rule.**
+  - Nothing is filled in.
+  - Weekends and holidays (Christmas, New Year's Day) have no bars, so nothing is signalled or
+    traded then.
+  - An hour missing from any pair is dropped from every pair, so all pairs share one clock
+    (`fxsim/data.py`, `align`: the intersection of the pairs' timestamps).
+  - Across a gap, the next bar's return runs from the last close. Carry and cash interest accrue
+    for the clock time that passed. A stop that the price gaps past fills at the open.
+- **Where it is now written.**
+  - `README.md`, Data section: a new paragraph.
+  - `app.py`, Assumptions tab: two new rows at the top of the table, *Data / Missing hours* and
+    *Data / Closed market*.
+  - `app.py`, Methodology tab, "The rules in detail" → Data: the bullet "Only hours present for
+    every pair are kept…" now ends "Nothing is filled in."
+- **What the gaps are in the five files** (for reference):
+  - 261 weekends. The market shuts Fri 20:00 or 21:00 UTC and reopens Sun 21:00 or 22:00; the
+    hour moves with US daylight saving.
+  - Holiday closures in all five pairs: Christmas Day 2023 and 2024 (14 bars each) and New Year's
+    Day 2025 (24 bars), plus longer weekends when Christmas or New Year falls next to one.
+  - Single hours missing from some pairs: 2023-07-12 12:00 (AUD, CAD), 2024-12-17 15:00 (all but
+    EUR), 2024-12-25 05:00 (AUD), and a few holiday-edge hours (GBP 2020-12-25 07:00, 2023-01-01
+    22:00, 2023-12-24 23:00; CAD 2022-10-09 21:00, 2023-01-01 22:00).
+  - Aligning drops 7 hours in total (31,182 → 31,175).
+- **Effect.** None on results; text only.
+
+### 4. 30-minute rebalance interval removed
+
+- **Why.** The data has one bar per hour, so a check every 30 minutes fires on exactly the same
+  bars as a check every hour. The sweep already detected this: it never ran the 30-minute case
+  and copied the 1-hour result into its row with the note "same checks as 1 hour". The option
+  added a duplicate row, a duplicate sidebar choice, and code whose only job was to catch the
+  duplicate.
+- **Changes.**
+  - `fxsim/pipeline.py`
+    - `REBALANCE_INTERVALS` is now `(1, 2, 4, 6, 8, 12, 24, 30, 48)`; `0.5` removed.
+    - `rebalance_sweep`: the twin detection is gone. It built every interval's check schedule,
+      compared it with the ones already run, and tagged duplicates with `same_as`. Only the
+      30-minute case ever matched. The function now runs `portfolio_stage` once per interval and
+      returns `{hours: result}`. Its docstring is shortened to match.
+  - `fxsim/portfolio.py`, `clock_schedule` docstring: "any interval of an hour or less checks on
+    every bar" → "a 1-hour interval checks on every bar".
+  - `app.py`
+    - The sidebar's "Check for rebalancing every" list (built from `REBALANCE_INTERVALS`) no
+      longer offers 30 min.
+    - `fmt_hours`: the branch that printed intervals under an hour as minutes is removed.
+    - `c_sweep`: `same_as` dropped from the fields it keeps.
+    - Rebalancing tab: intro text now says "every hour up to every 48 hours"; the table's *Note*
+      column is removed; the equity-curve chart no longer skips duplicate runs; the rank
+      correlations in the "Reading it" caption use every row (there are no duplicates left to
+      filter out); the caption's last sentence ("Thirty-minute checks equal hourly ones…") is
+      removed.
+    - Overview tab, list of stages: the Rebalancing line says "every hour to every 48 hours".
+  - The equity-curve colour ramp has 10 shades. The 30-minute run used the lightest, but it was
+    always skipped, so the lightest shade never showed. Now the 1-hour curve takes it, and each
+    curve moves one shade lighter.
+- **Effect.** None on results. Neel's original code and the new code were both run headless on
+  defaults, and every interval from 1 hour to 48 hours gave identical numbers. The headline result
+  (4-hour checks) is unchanged. The Rebalancing tab on defaults:
+
+  | Every | Final equity | Total return | Sharpe | Max drawdown | Rebalances | Fills | Trades | Costs |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 hour | $76,254 | −23.75% | −1.93 | 25.86% | 2,606 | 4,271 | 1,812 | $17,581 |
+  | 2 hours | $74,387 | −25.61% | −2.07 | 27.55% | 2,135 | 4,278 | 1,720 | $16,472 |
+  | 4 hours | $79,706 | −20.29% | −1.72 | 22.36% | 1,572 | 3,848 | 1,591 | $15,751 |
+  | 6 hours | $78,885 | −21.11% | −1.81 | 23.39% | 1,238 | 3,548 | 1,517 | $15,060 |
+  | 8 hours | $82,139 | −17.86% | −1.59 | 20.01% | 1,042 | 3,302 | 1,454 | $14,701 |
+  | 12 hours | $80,642 | −19.36% | −1.75 | 22.01% | 782 | 3,002 | 1,371 | $13,769 |
+  | 24 hours | $82,011 | −17.99% | −1.77 | 20.76% | 426 | 2,313 | 1,163 | $11,902 |
+  | 30 hours | $79,819 | −20.18% | −2.03 | 22.54% | 370 | 2,095 | 1,083 | $10,888 |
+  | 48 hours | $86,960 | −13.04% | −1.60 | 15.66% | 250 | 1,640 | 889 | $9,299 |
+
+- **Found while checking.** These numbers come from Neel's own final code, yet they don't match the
+  handover's Rebalancing row ("$16.1k at 1 h to $5.9k at 48 h", "best 48 h −7.4%, worst 12 h
+  −20.6%", "returns do not trend with the interval"). On the shipped code, costs run $17.6k at
+  1 hour to $9.3k at 48 hours, the best is 48 hours at −13.04%, the worst is 2 hours at −25.61%,
+  and the app's own caption reports returns rising with the interval (rank correlation +0.82).
+  The handover row looks out of date. Logged as P8 in `OPEN_ITEMS.md`.
+
+## 29 Nov 2026
+
+### 5. New signals can enter between checks (new default)
+
+- **Why.** Reviewing the Rebalancing tab showed that longer check intervals hold much less money
+  in the market. Average leverage fell from 2.00× with 1-hour checks to 1.21× with 48-hour checks.
+  An exit between checks closed its position at once, but the capital it freed sat idle until the
+  next check, and any new signal had to wait for that check too. Since the strategies lose money,
+  holding less looked better: 48 hours topped the table at −13.04%. Divided by average leverage,
+  though, every interval lost about the same (−9.8% to −14.2%, no trend). Austin asked for entry
+  signals to be taken before the check when there is spare capital.
+- **The rule** (each point decided by Austin):
+  - Only a signal with a positive estimated return can enter, the same test a check applies.
+  - The size is the capital freed by exits since the last check. Under the default objective
+    every check puts all the capital to work (it sizes to the leverage cap), so between checks the
+    only spare capital is what exits free. The other two objectives can choose to hold less; using
+    only what exits freed, never more than the cap allows, keeps that choice.
+  - A signal on a pair where the account holds the other side waits for the check, as before.
+  - It is a switch, on by default. Switched off, the simulation is Neel's original.
+- **Details chosen while building it** (not raised with Austin; easy to change):
+  - Only signals that appeared since the last check qualify. A signal the last check already
+    weighed (and gave zero) still waits.
+  - If several qualify at once, they share the freed capital in the optimizer's own mix
+    (estimated return ÷ variance). If new signals disagree on a pair, only the side with the
+    higher estimate qualifies, as at a check.
+  - The currency cap still applies: the new positions are scaled down until no currency's net
+    exposure would pass it. A size under the smallest trade worth making (1% of equity by default)
+    is skipped, and that capital stays available.
+  - Positions already held are not resized. Capital freed by a stop inside a bar can be used from
+    the next bar's open. Every check resets the freed amount to zero, since a check re-weighs
+    everything.
+  - The entry still counts as a change for the next check, so that check re-optimizes as usual.
+- **Changes.**
+  - `fxsim/portfolio.py`
+    - Module docstring: a paragraph on entering between checks.
+    - `simulate`: new argument `enter_between_checks: bool = True`, documented in its docstring.
+    - Two new pieces of state: `freed` (USD notional closed by exits since the last check, not yet
+      re-used) and `since_check` (assets whose signal appeared after the last check).
+    - New inner function `fund_between`: applies the rule above and returns the notional to open
+      for each qualifying signal.
+    - Main loop: an exit at the open, or a stop or target inside the bar, adds its notional to
+      `freed`. A new signal is added to `since_check`. The open-of-bar block also runs when a
+      signal from an earlier bar is still waiting and capital has since been freed. When no
+      rebalance is due, `fund_between` sizes the new positions and they are bought at that open.
+      `freed` and `since_check` are cleared on every check bar.
+    - A pair's order that includes such an entry is logged with fill reason
+      `"entry between checks"` instead of `"rebalance"`.
+    - New output `between_entries`: one row per entry, with time, asset, pair, side, weight
+      (× equity) and the room available (× equity).
+  - `fxsim/pipeline.py`: `PortfolioSettings` gains `enter_between_checks: bool = True`;
+    `portfolio_stage` passes it on, and so `rebalance_sweep` does too.
+  - `app.py`
+    - Sidebar, Portfolio group: new checkbox "Enter new signals between checks" (on), with help
+      text. The check-interval help now says entries can also happen between checks.
+    - `c_simulate` and `c_sweep` take the switch (it is part of their cache keys); `c_sweep` also
+      keeps `between_entries`.
+    - Portfolio tab: the paragraph mentions the rule when it is on. The rebalance-log heading
+      counts the entries between checks.
+    - Methodology tab: when the switch is on, the "While trading" diagram gets a decision ("New
+      signal waiting and capital freed by an exit since the check?") on the check's "no" branch,
+      leading to "New signals take the freed capital". The caption and the Rebalancing rules gain
+      a line describing it. The first "Investing" rule now says a new signal is bought at the
+      next bar's open if exits since the last check freed capital for it, and otherwise at the
+      next check. (This rule was missed at first and fixed the same day, during the Methodology
+      review.)
+    - Assumptions tab: the Fills "Timing" and "Rebalance check" rows mention the exception, and a
+      new Fills row "Between checks" gives the rule. These appear only when the switch is on.
+    - Rebalancing tab: the intro adds one sentence when the switch is on. The "Reading it" caption
+      is unchanged for now; Austin will decide on it after seeing these results.
+  - `README.md`: the opening paragraph and the `fxsim/portfolio.py` line in the module table
+    mention it.
+- **Effect.** The headline result changes, because the new default is on:
+
+  | Default run (4-hour checks) | Switch off (Neel's) | Switch on (new default) |
+  |---|---|---|
+  | Final equity | $79,706 (−20.29%) | $77,104 (−22.90%) |
+  | Sharpe | −1.72 | −1.89 |
+  | Max drawdown | 22.36% | 25.00% |
+  | Costs paid | $15,751 | $17,025 |
+  | Trades / fills | 1,591 / 3,848 | 1,642 / 3,879 |
+  | Rebalances | 1,572 | 1,576 |
+  | Entries between checks | 0 | 504 |
+  | Average leverage | 1.91× | 1.96× |
+
+  386 of the 504 entries (77%) are a strategy flipping sides on one pair: the long exits and the
+  new short takes its capital at the same open, or the reverse. 431 of the 504 are MACD, 41 Carry,
+  32 Nelstein1. The median entry is 0.45× equity. With strategies that lose, more money in the
+  market loses more, so the result is worse.
+
+  Rebalancing tab with the switch on:
+
+  | Every | Total return | Sharpe | Max drawdown | Rebalances | Entries between checks | Fills | Trades | Costs | Average leverage |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 hour | −23.75% | −1.93 | 25.86% | 2,606 | 0 | 4,271 | 1,812 | $17,581 | 2.00× |
+  | 2 hours | −25.25% | −2.04 | 27.28% | 2,137 | 289 | 4,259 | 1,731 | $16,944 | 1.98× |
+  | 4 hours | −22.90% | −1.89 | 25.00% | 1,576 | 504 | 3,879 | 1,642 | $17,025 | 1.96× |
+  | 6 hours | −22.94% | −1.89 | 25.19% | 1,238 | 638 | 3,666 | 1,582 | $16,990 | 1.94× |
+  | 8 hours | −20.61% | −1.73 | 22.79% | 1,044 | 664 | 3,450 | 1,558 | $17,129 | 1.94× |
+  | 12 hours | −21.68% | −1.81 | 23.85% | 783 | 753 | 3,253 | 1,511 | $16,995 | 1.91× |
+  | 24 hours | −20.41% | −1.67 | 22.63% | 426 | 865 | 2,760 | 1,402 | $16,851 | 1.90× |
+  | 30 hours | −21.91% | −1.79 | 23.99% | 370 | 896 | 2,610 | 1,380 | $16,465 | 1.89× |
+  | 48 hours | −21.50% | −1.73 | 23.62% | 250 | 955 | 2,324 | 1,313 | $16,369 | 1.88× |
+
+  Average leverage now stays between 1.88× and 2.00× at every interval, so the intervals are
+  compared at nearly the same exposure. Returns fall in a narrow band (−20.41% to −25.25%) and
+  costs hardly move ($16.4k to $17.6k). The tiles read: best total return 24 hours (−20.41%), best
+  Sharpe 24 hours (−1.67), worst 2 hours (−25.25%). With 1-hour checks every bar is a check, so
+  the switch changes nothing there.
+- **Checked.**
+  - Switch off: the pipeline gives $79,706.03, 3,848 fills and 1,591 trades, identical to the
+    baseline, and the Rebalancing tab's nine runs match entry 4's table exactly.
+  - The whole app ran headless with the switch on and then off: all tabs, no exceptions or
+    errors. With it off, the Overview tiles and the Rebalancing tiles match the baseline.
+  - The Methodology diagram's graph text was pulled from the running app and checked by eye, with
+    braces and brackets balanced. No Graphviz renderer is installed here to draw it.
+
+### 6. Expected returns measured after costs (replaces the before-cost estimate)
+
+- **Why.** The Methodology review found that the test for which signals can get money used each
+  strategy–pair's mean return per trade *before* costs. Costs, about 3 basis points per round
+  trip, are the biggest part of the portfolio's loss. Counting them, 4 of the 9 strategy–pairs
+  that got money had a negative estimate (MACD EUR/USD and Nelstein1 on EUR/USD, GBP/USD and
+  AUD/USD; the full table is in `APP_MAP.md` section 4). Austin: "the strats should be backtested
+  for EV with cost included". He chose to replace the old estimate rather than add a switch.
+- **The rule.** Each strategy–pair's expected return is the mean of its estimation-period
+  per-trade returns *after* costs (the same transaction cost and slippage the portfolio pays),
+  minus the cash interest its margin gives up over an average holding time. Its risk is unchanged:
+  the standard deviation of per-trade returns before costs.
+- **Knock-on change in the optimizer** (Austin's choice). The two non-default objectives (most
+  reward under a risk cap; least risk above a reward floor) subtract the cost of changing each
+  weight. With costs now inside the estimate, that would charge a new position's entry twice. The
+  charge now applies only to positions already held (current weight above zero). One limit: a held
+  position cut to zero is still charged, because the solver needs a smooth cost and can't make
+  "exactly zero" free while charging any cut. The default Sharpe objective has no such charge, so
+  it is unaffected.
+- **Changes.**
+  - `fxsim/estimation.py`
+    - Module docstring: the estimate is after costs and above cash; risk is before costs.
+    - `estimate_asset`: `excess_ret` (the number the optimizer uses) is now
+      `mean(ret_net) − hurdle` instead of `mean(ret_gross) − hurdle`. `mean_ret` (before costs),
+      `mean_ret_net` and `std_ret` are reported as before.
+  - `fxsim/optimizer.py`
+    - `optimize_weights`: `slip` is set to zero for signals with no current weight before either
+      objective's solver runs. Docstring updated.
+    - `frontier` docstring: after-cost expected returns, no charge for changing weights.
+  - `app.py`
+    - Estimation tab: the paragraph says the expected return is after costs and the risk before
+      costs; the chart's y-axis is now the after-cost mean ("Mean return per trade, after costs");
+      the table columns read "Mean before costs (%)" and "After costs, above cash (%)"; the
+      caption says "after costs and the cash interest".
+    - Methodology tab: the estimation rule and the Investing rule say "after costs".
+    - Assumptions tab: the Portfolio "Estimates" and "Sharpe objective" rows describe the new
+      rule.
+- **Effect.** Only 5 of the 20 strategy–pairs now qualify: MACD on GBP/USD, AUD/USD and USD/JPY;
+  Carry on EUR/USD and USD/JPY. Nelstein1 is no longer held at all, and neither is MACD EUR/USD.
+
+  | Default run (4-hour checks) | Neel's code | After entry 5 | After entry 6 (new default) | Entry 6, between-checks switch off |
+  |---|---|---|---|---|
+  | Final equity | $79,706 (−20.29%) | $77,104 (−22.90%) | $78,150 (−21.85%) | $80,867 (−19.13%) |
+  | Sharpe | −1.72 | −1.89 | −1.66 | −1.50 |
+  | Max drawdown | 22.36% | 25.00% | 25.67% | 23.19% |
+  | Costs paid | $15,751 | $17,025 | $16,777 | $15,883 |
+  | Trades / fills | 1,591 / 3,848 | 1,642 / 3,879 | 982 / 2,079 | 926 / 2,413 |
+  | Entries between checks | 0 | 504 | 619 | 0 |
+  | Average leverage | 1.91× | 1.96× | 1.98× | 1.91× |
+  | Strategy–pairs held | 9 | 9 | 5 | 5 |
+
+  Trades fall by 40% but costs hardly fall: the same capital is spread over fewer strategy–pairs,
+  so each trade is larger. By pair at the end: AUD/USD −$13,872, GBP/USD −$9,463, EUR/USD −$1,317,
+  USD/JPY +$2,763, USD/CAD $0.
+
+  **Neel's result can no longer be reproduced from the app.** Switching off entries between
+  checks now gives $80,867, not $79,706. To compare against the handover, use the "Neel's code"
+  column, or run commit `bca0cdc`.
+
+  Rebalancing tab, new default (switch on):
+
+  | Every | Total return | Sharpe | Max drawdown | Rebalances | Entries between checks | Fills | Trades | Costs | Average leverage |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 hour | −21.39% | −1.61 | 24.67% | 2,590 | 0 | 2,472 | 1,037 | $17,480 | 2.00× |
+  | 2 hours | −21.47% | −1.62 | 24.88% | 2,126 | 390 | 2,283 | 1,004 | $16,984 | 1.99× |
+  | 4 hours | −21.85% | −1.66 | 25.67% | 1,570 | 619 | 2,079 | 982 | $16,777 | 1.98× |
+  | 6 hours | −21.35% | −1.63 | 25.18% | 1,235 | 728 | 2,023 | 976 | $16,613 | 1.98× |
+  | 8 hours | −20.39% | −1.57 | 24.43% | 1,042 | 731 | 1,961 | 969 | $16,741 | 1.98× |
+  | 12 hours | −20.67% | −1.59 | 24.44% | 778 | 810 | 1,895 | 967 | $16,496 | 1.97× |
+  | 24 hours | −19.35% | −1.51 | 22.54% | 426 | 869 | 1,784 | 957 | $16,421 | 1.96× |
+  | 30 hours | −20.06% | −1.56 | 23.49% | 370 | 873 | 1,721 | 948 | $16,070 | 1.96× |
+  | 48 hours | −19.63% | −1.52 | 23.38% | 250 | 892 | 1,628 | 951 | $16,218 | 1.95× |
+
+  All intervals now sit between −19.35% and −21.85%. The 4-hour default is the worst of them,
+  by under 0.5 points.
+- **Checked.**
+  - The whole app ran headless on defaults, and again with entries between checks switched
+    off: all tabs, no exceptions or errors.
+  - Both non-default objectives ran on the default run without errors: most reward under a risk
+    cap gave $88,842 (−11.16%, Sharpe −0.83); least risk above a reward floor gave $72,753
+    (−27.25%, Sharpe −2.02). Their results before this change were not measured, so how much it
+    moved them is not known.
+
+### 7. Slippage follows the hour of the day
+
+- **Why.** The Seasonality tab said the hour-of-day cycle in move size was "priced in" because
+  slippage scales with recent volatility. Austin asked for that to be verified, and it was wrong.
+  Slippage was charged on the standard deviation of the last 24 hourly returns. That window always
+  spans a full day, so the daily cycle averages out. Over 2024-01-01 to 2025-06-30, a bar's average
+  move differed 2.4× to 3.7× between a pair's busiest and quietest hour, but the volatility
+  slippage was charged on differed 1.01×. EUR/USD moved 1.75× its daily average at 14:00 UTC and
+  0.53× at 04:00, and paid the same slippage in both. Austin chose to make slippage follow the
+  hour.
+- **The rule.** Each bar's slippage volatility is the old 24-hour figure times an hour-of-day
+  factor. The factor is the mean absolute return at that UTC hour over its last 20 occurrences,
+  divided by the mean absolute return over every hour in the same span. Everything is lagged, so
+  only data before the bar is used.
+  - Because the factors average 1 across the day, the overall level of slippage is unchanged
+    (0.99× the old level in every period and pair); only its spread across the day changes.
+  - Returns that span a market closure are left out of the factor. A weekend gap still counts
+    once, through the 24-hour figure, as Neel designed it (the week's first hours cost more).
+  - The factor is 1 until an hour has 10 past occurrences.
+- **Details chosen while building it** (not raised with Austin; easy to change):
+  - 20 occurrences per hour (`HOUR_VOL_DAYS`).
+  - Mean absolute returns rather than root-mean-square. A first version used root-mean-square,
+    and it lowered average slippage by about 10%, because the factors then average below 1.
+  - The hour factor scales the existing 24-hour figure rather than replacing it, so slippage
+    still rises on a volatile day.
+  - There is no switch; the old rule is gone.
+- **How closely it follows the hour.** The new slippage volatility's shape across the day correlates 0.99–1.00 with the
+  actual average move by hour, for every pair, in the tuning, estimation and simulation periods.
+  For EUR/USD in 2024–25, by hour (1.00 = the day's average):
+
+  | UTC hour | 02 | 04 | 07 | 12 | 13 | 14 | 15 | 20 | 21 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Actual move | 0.65 | 0.53 | 1.43 | 1.57 | 1.67 | 1.75 | 1.51 | 0.61 | 0.57 |
+  | New slippage volatility | 0.67 | 0.53 | 1.43 | 1.59 | 1.72 | 1.77 | 1.53 | 0.62 | 0.45 |
+
+  At 21:00 the factor is lower than the actual move, because Sunday's first bars (with the
+  weekend gap) are left out of the factor and counted through the 24-hour figure instead.
+- **Changes.**
+  - `fxsim/config.py`: new constant `HOUR_VOL_DAYS = 20`.
+  - `fxsim/data.py`: new function `hourly_vol` (the rule above); `build_market` uses it for each
+    pair's `vol`, which is what the backtest engine and the portfolio charge slippage on.
+    `trailing_vol` is kept as the base (and is still used by `fxsim/study.py`). The `PairArrays.vol`
+    comment is updated.
+  - `fxsim/engine.py`: module docstring.
+  - `app.py`: the slippage help text in the sidebar, the Methodology costs rule, and the
+    Assumptions "Slippage" row describe the new rule. The Seasonality summary's "priced in"
+    sentence now says slippage scales by each hour's recent typical move. `HOUR_VOL_DAYS` is
+    imported from config.
+  - `README.md`: the execution-defaults sentence.
+- **Effect** (both earlier changes in place):
+
+  | Default run | Before (entry 6) | After |
+  |---|---|---|
+  | Final equity | $78,150 (−21.85%) | $77,919 (−22.08%) |
+  | Sharpe | −1.66 | −1.65 |
+  | Max drawdown | 25.67% | 26.08% |
+  | Slippage / transaction costs | $5,960 / $10,817 | $6,393 / $10,821 |
+  | Trades / fills | 982 / 2,079 | 982 / 2,098 |
+
+  Tuning picks the same parameters for all four strategies, the same five strategy–pairs qualify,
+  and the estimates move by 0.1 to 0.3 basis points. Slippage rises 7% even though its average
+  level per hour is unchanged, because the portfolio's fills bunch into busy hours: 35% of them
+  fall between 12:00 and 16:00 UTC, 5 of the 24 hours. Per fill, slippage now runs from 0.2 bp in
+  the quietest hour to 0.88 bp in the busiest. With entries between checks switched off, the
+  result is $80,764 (−19.24%).
+
+  Rebalancing tab on the new default:
+
+  | Every | Total return | Sharpe | Max drawdown | Rebalances | Entries between checks | Fills | Trades | Costs | Average leverage |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 hour | −21.51% | −1.60 | 24.98% | 2,589 | 0 | 2,494 | 1,037 | $17,778 | 2.00× |
+  | 2 hours | −21.65% | −1.62 | 25.24% | 2,123 | 390 | 2,304 | 1,004 | $17,410 | 1.99× |
+  | 4 hours | −22.08% | −1.65 | 26.08% | 1,571 | 619 | 2,098 | 982 | $17,214 | 1.98× |
+  | 6 hours | −21.64% | −1.63 | 25.66% | 1,235 | 728 | 2,040 | 976 | $17,131 | 1.98× |
+  | 8 hours | −20.62% | −1.57 | 24.80% | 1,042 | 731 | 1,976 | 969 | $17,176 | 1.98× |
+  | 12 hours | −20.94% | −1.59 | 24.92% | 778 | 810 | 1,913 | 967 | $17,040 | 1.97× |
+  | 24 hours | −19.46% | −1.50 | 22.85% | 426 | 871 | 1,795 | 958 | $16,800 | 1.96× |
+  | 30 hours | −20.12% | −1.54 | 23.82% | 370 | 873 | 1,731 | 948 | $16,423 | 1.96× |
+  | 48 hours | −19.86% | −1.52 | 23.79% | 250 | 893 | 1,630 | 952 | $16,534 | 1.95× |
+
+- **Checked.** The whole app ran headless on defaults and with entries between checks off: all
+  tabs, no exceptions or errors. Only the Seasonality computation is cached to disk, and it
+  doesn't use slippage, so no stale results carry over. A Streamlit server that was already
+  running needs a restart to pick up the change.
+
+### 8. Tuning freezes walk-forward's next pick (was: best K-fold mean)
+
+- **Why** (P5). The frozen set was the one with the best mean score over the K-fold test blocks.
+  Those blocks tile the whole tuning period, so this was the in-sample best: on defaults it was
+  the best full-period set for SMA, MACD and Carry alike. The training slices and the embargo only
+  filled the per-fold display, and walk-forward never fed the choice. So four sidebar settings
+  (walk-forward training window and test block, number of folds, embargo) could not change the
+  frozen parameters. Tested: an embargo of 0, 48, 200 or 500 bars, and 2 to 10 folds, all gave the
+  same sets. Austin chose to pick by walk-forward.
+- **The rule.** The frozen set is walk-forward's next pick: the best set, by the tuning measure,
+  over the last `train_months` of the tuning period (12 by default). It's the step after the last
+  tested window, re-picked on the most recent data, as walk-forward would trade it. The earlier
+  windows and K-fold are kept as out-of-sample checks on that way of choosing.
+  - *Not* the latest tested window's pick. That window trains on 2021-10 to 2022-09, and would
+    have given SMA 20/200, MACD 48/52/18 and Carry trend 200. Claude first described those values
+    as "trained on the last 12 months", which was wrong. Austin chose between the two once it was
+    corrected.
+- **Changes.**
+  - `fxsim/tuning.py`
+    - Module docstring: states the rule.
+    - New function `walk_forward_pick`: the best set over the last `train_months` months, with
+      its score and the window's dates.
+    - `tune`: `suggested` (which `fxsim/pipeline.py` and the app freeze) is now that pick. The
+      K-fold choice is kept as `kfold_suggested`, and the pick's details as `pick`.
+    - `suggest_from_kfold`: docstring says it is for comparison only.
+  - `app.py`
+    - Tuning tab: the paragraph states the rule. The picker is labelled "default: walk-forward's
+      next pick", and a caption under it gives the pick, its score and window, and what K-fold
+      would have picked. The Nelstein1 per-pair note says the same.
+    - Sidebar: the walk-forward training-window control gets help text saying it sets the window
+      the frozen parameters are picked on.
+    - Methodology tuning rule and Assumptions "Tuning, Method" row: state the rule. This also
+      covers the Methodology wording fix that section 4 had planned for the final app.
+- **Effect.** On defaults the frozen sets are:
+
+  | Strategy | Before (best K-fold mean) | After (walk-forward's next pick) |
+  |---|---|---|
+  | SMA | fast 40, slow 200 | fast 40, slow 200 (same) |
+  | MACD | fast 48, slow 52, signal 18 | **fast 24, slow 26, signal 18** |
+  | Carry | trend 400 | trend 400 (same) |
+  | Nelstein1 (per pair) | EUR (72, 1.5, 4, 2.0), GBP (168, 3.0, 8, 0.5), AUD (168, 1.5, 8, 2.0), CAD (168, 3.0, 2, 2.0), JPY (24, 2.0, 8, 1.0) | EUR (168, 3.0, 2, 2.0), GBP (72, 1.5, 8, 2.0), AUD (168, 1.5, 8, 2.0), CAD (168, 1.5, 8, 2.0), JPY (24, 2.0, 8, 0.5) |
+
+  The new MACD set is much faster: 281 to 319 trades per pair in 2023, up from 174 to 190. After
+  costs and the cash hurdle, it loses on every pair (−0.44 to −3.30 basis points per trade). So
+  **only Carry on EUR/USD (+0.67 bp) and USD/JPY (+5.92 bp) now qualify**, and the portfolio is a
+  two-position carry book:
+
+  | Default run | Before (entry 7) | After |
+  |---|---|---|
+  | Final equity | $77,919 (−22.08%) | $99,799 (−0.20%) |
+  | Sharpe | −1.65 | −0.31 |
+  | Max drawdown | 26.08% | 16.30% |
+  | Costs paid | $17,214 | $7,455 |
+  | Trades / fills | 982 / 2,098 | 128 / 563 |
+  | Entries between checks | 619 | 28 |
+  | Rebalances | 1,571 | 1,782 |
+  | Average leverage | 1.98× | 1.30× |
+  | Strategy–pairs held | 5 | 2 |
+
+  Carry EUR/USD lost $20,142 over 75 trades; Carry USD/JPY made $17,761 over 53. The account
+  holds nothing in 3,235 of 9,323 hours (35%). The better result comes from no longer holding the
+  losing MACD book, not from anything that earns: Sharpe is still negative against the 4% cash
+  rate. There are more rebalances because the faster MACD signals still trigger checks, even
+  though none of them can get money. With entries between checks off, the result is $100,160
+  (+0.16%).
+
+  Rebalancing tab on the new default:
+
+  | Every | Total return | Sharpe | Max drawdown | Rebalances | Entries between checks | Fills | Trades | Costs | Average leverage |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 hour | −1.34% | −0.36 | 17.44% | 3,143 | 0 | 824 | 173 | $11,067 | 1.33× |
+  | 2 hours | +0.20% | −0.29 | 15.33% | 2,493 | 1 | 694 | 145 | $9,143 | 1.31× |
+  | 4 hours | −0.20% | −0.31 | 16.30% | 1,782 | 28 | 563 | 128 | $7,455 | 1.30× |
+  | 6 hours | −2.46% | −0.43 | 17.67% | 1,369 | 49 | 543 | 128 | $7,170 | 1.29× |
+  | 8 hours | +1.05% | −0.25 | 17.21% | 1,108 | 46 | 473 | 120 | $6,958 | 1.28× |
+  | 12 hours | −6.90% | −0.66 | 20.04% | 811 | 62 | 442 | 124 | $6,841 | 1.26× |
+  | 24 hours | −4.12% | −0.52 | 20.21% | 438 | 76 | 387 | 125 | $6,698 | 1.23× |
+  | 30 hours | −6.25% | −0.63 | 18.01% | 371 | 81 | 385 | 126 | $6,202 | 1.22× |
+  | 48 hours | −2.64% | −0.45 | 18.82% | 260 | 85 | 342 | 126 | $6,525 | 1.19× |
+
+- **Checked.** The whole app ran headless on defaults and with entries between checks off: all
+  tabs, no exceptions or errors.

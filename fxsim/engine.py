@@ -10,7 +10,8 @@ Execution rules (shared by tuning, estimation and the portfolio's signals):
 - A take-profit fills at its price. If one bar reaches both, the stop fills.
 - After a stop or target the strategy stays flat until its signal changes.
 - Every fill pays a transaction cost (percent of traded notional) and
-  slippage proportional to the pair's recent hourly volatility.
+  slippage proportional to the pair's volatility expected for that hour of
+  the day (`fxsim.data.hourly_vol`).
 - Open positions accrue carry on their USD notional for the time elapsed
   between bars, so weekends are included.
 - P&L is earned in the quote currency and converted to USD at the current rate.

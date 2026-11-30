@@ -72,10 +72,13 @@ def optimize_weights(
 ) -> tuple[np.ndarray, dict]:
     """Weights for the open signals.
 
-    mu, sigma: per-trade expected (excess) return and standard deviation.
+    mu, sigma: per-trade expected (excess) return and standard deviation. mu is
+    after costs, so it already pays for a trade's entry and exit.
     w_cur: current weights. E: rows = non-USD currencies, columns = signals,
     entries +1 / -1 / 0 for the signal's exposure to that currency.
     slip: trading cost per unit of weight changed (a number, or one per signal).
+    It is charged only on positions already held (w_cur > 0), since a new
+    position's entry cost is already in mu.
     """
     n = len(mu)
     w = np.zeros(n)
@@ -90,6 +93,7 @@ def optimize_weights(
     idx = np.where(ok)[0]
     m, s, wc, Ee = mu[idx], sigma[idx], w_cur[idx], E[:, idx]
     slip = np.broadcast_to(np.asarray(slip, dtype=float), (n,))[idx]  # cost per unit of weight traded
+    slip = np.where(wc > 0, slip, 0.0)  # new positions: entry cost already in mu
     mix = m / s**2  # best Sharpe mix when trades are independent
     at_cap = _scale_to_limits(mix, Ee, cap, expo_cap)
 
@@ -133,7 +137,8 @@ def optimize_weights(
 
 
 def frontier(mu, sigma, E, *, cap, expo_cap, points: int = 25) -> tuple[np.ndarray, np.ndarray]:
-    """Efficient frontier (risk, reward) for one set of open signals, before costs."""
+    """Efficient frontier (risk, reward) for one set of open signals: after-cost expected
+    returns, with no charge for changing weights."""
     ok = (mu > 0) & np.isfinite(sigma) & (sigma > 0)
     if not ok.any():
         return np.zeros(1), np.zeros(1)

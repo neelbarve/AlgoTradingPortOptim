@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import DATA_DIR, PAIRS, SECONDS_PER_YEAR, VOL_WINDOW
+from .config import DATA_DIR, HOUR_VOL_DAYS, PAIRS, SECONDS_PER_YEAR, VOL_WINDOW
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
@@ -87,7 +87,7 @@ class PairArrays:
     low: np.ndarray
     close: np.ndarray
     q_usd: np.ndarray  # USD per one unit of the quote currency
-    vol: np.ndarray    # std of hourly returns over the trailing window, known before the bar opens
+    vol: np.ndarray    # hourly volatility expected for this bar (hourly_vol), known before it opens
 
 
 @dataclass
@@ -114,6 +114,29 @@ def trailing_vol(close: pd.Series, window: int = VOL_WINDOW) -> np.ndarray:
     return vol.bfill().to_numpy()
 
 
+def hourly_vol(close: pd.Series, window: int = VOL_WINDOW, days: int = HOUR_VOL_DAYS) -> np.ndarray:
+    """Volatility expected for each bar's hour of day, lagged so it is known when the bar opens.
+
+    The base is trailing_vol, which spans a full day and so averages out the daily cycle. It is
+    multiplied by how busy this UTC hour has been: the mean absolute return at this hour over its
+    last `days` occurrences, divided by the mean absolute return over every hour in the same span.
+    The factors average 1 across the day, so the overall level of slippage is unchanged and only
+    its spread over the day follows the hour. Returns that span a market closure (more than an
+    hour after the previous bar) are left out of the factor, so a weekend gap still counts once,
+    through the base. The factor is 1 until each hour has days // 2 past occurrences.
+    """
+    base = trailing_vol(close, window)
+    r = close.pct_change()
+    gap = (close.index.to_series().diff() > pd.Timedelta(hours=1)).to_numpy()
+    size = r.abs().where(~gap)
+    same_hour = size.groupby(close.index.hour).transform(
+        lambda s: s.rolling(days, min_periods=days // 2).mean().shift(1))
+    every_hour = size.rolling(24 * days, min_periods=12 * days).mean().shift(1)
+    factor = (same_hour / every_hour).to_numpy()
+    factor = np.where(np.isfinite(factor) & (factor > 0), factor, 1.0)
+    return base * factor
+
+
 def build_market(aligned: dict[str, pd.DataFrame]) -> Market:
     index = next(iter(aligned.values())).index
     dt = index.to_series().diff().dt.total_seconds().fillna(0.0).to_numpy() / SECONDS_PER_YEAR
@@ -124,7 +147,7 @@ def build_market(aligned: dict[str, pd.DataFrame]) -> Market:
             low=df["low"].to_numpy(),
             close=df["close"].to_numpy(),
             q_usd=quote_to_usd(pair, aligned),
-            vol=trailing_vol(df["close"]),
+            vol=hourly_vol(df["close"]),
         )
         for pair, df in aligned.items()
     }
