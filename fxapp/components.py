@@ -22,7 +22,7 @@ def header(path: str, mode: str = "light") -> html.Header:
     return html.Header(className="header", children=html.Div(className="header-inner", children=[
         html.Div(className="brand-row", children=[
             dcc.Link(href="/", className="brand", children=[
-                html.Img(src=get_asset_url("logo.svg"), className="brand-logo", alt=""),  # make_logo.py draws it
+                html.Img(src=get_asset_url("logo.svg"), className="brand-logo", alt=""),  # tools/make_logo.py draws it
                 html.Span([
                     html.Span("FX Strategy Portfolio", className="brand-name"),
                     html.Span("Simulated trading on hourly currency data · times in UTC · results in USD", className="brand-sub"),

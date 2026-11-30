@@ -27,7 +27,7 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FXPortfolio", console=False, upx=False,
-          icon="fxapp/assets/favicon.ico")  # the logo (make_logo.py); the window takes the exe's icon
+          icon="fxapp/assets/favicon.ico")  # the logo (tools/make_logo.py); the window takes the exe's icon
 coll = COLLECT(exe, a.binaries, a.datas, name="FXPortfolio", upx=False)
 
 # PyInstaller writes the exe to build/FXPortfolio/ first and copies it into dist/ with its _internal folder. The copy

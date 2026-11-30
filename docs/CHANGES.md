@@ -3,7 +3,8 @@
 A detailed record of every change made to the project after Neel's handover on 25 Nov 2026
 (commit `bca0cdc` on `neelbarve/AlgoTradingPortOptim`). A shorter summary for Neel will be built
 from it. Each entry gives what changed, why, the files touched, the effect on results, and how
-it was checked. Open questions and known problems are kept separately in `OPEN_ITEMS.md`.
+it was checked. Open questions and known problems are kept separately in `OPEN_ITEMS.md`; both
+live in `docs/` (entry 14), and file paths here are from the project folder.
 
 ## Baseline
 
@@ -879,3 +880,42 @@ these numbers as they are.
   - Captured with `PrintWindow`, the window showed the logo in its title bar and drew Home
     ($99,840, −0.16%) in light, the theme Austin had saved.
   - Both instances were closed by their own PIDs.
+
+### 14. The project folder organized (no code change)
+
+- **Why.** Austin: "organize the project folder". The top level held the code, three working
+  documents, the research files, the course documents and a tool side by side.
+- **Now.** The top level keeps what you run or build with:
+  - the README and the two requirements files;
+  - `run_fxapp.py` and `FXPortfolio.spec`;
+  - the Streamlit `app.py`, until it is removed when finalizing;
+  - `fxapp/` and `fxsim/`;
+  - `currencydata_raw/`, `build/` and `dist/`.
+- **The rest moved into three folders,** with `git mv` so each file keeps its history:
+  - **`docs/`:** `CHANGES.md`, `OPEN_ITEMS.md`, `APP_MAP.md` and `Team_Handover.pdf`. The October
+    plan moved there too; `.gitignore` names it without a folder, so it is still kept local.
+  - **`research/`:** `What_Moves_FX.html`, `What_Moves_FX.pdf` (Neel's printable copy) and
+    `news_research_sources.txt`.
+  - **`tools/`:** `make_logo.py`. Its path to `fxapp/assets` now goes up one folder, and it runs
+    as `python tools/make_logo.py`.
+- **References updated.**
+  - **README:** the logo command; a folder map and a table of the working documents at the top of
+    "Layout"; and the new paths in the code table.
+  - **Comments naming `tools/make_logo.py`:** `requirements-build.txt`, `FXPortfolio.spec` and
+    `fxapp/components.py`.
+  - **Study source line:** the What Moves FX study's "Converted from" line
+    (`fxapp/studies/what-moves-fx.md`).
+  - **Locations in the docs:** APP_MAP's note on What_Moves_FX, and Q5's note on where the plan
+    is.
+  - The three working documents only name each other, so they read the same inside `docs/`.
+  - Earlier entries here say where things were at the time, and are left as written.
+- **Cleaned up.** The top-level `__pycache__/`, which was Python's cache from running scripts
+  there.
+- **Not changed.** The code's behavior, the app, and the build.
+- **Checked.**
+  - `python tools/make_logo.py` from the project folder rewrote both logo files byte for byte;
+    git shows no change.
+  - The exe was rebuilt in 71 s, and `dist\FXPortfolio\FXPortfolio.exe` is still the only
+    `FXPortfolio.exe`. Its bundled study carries the new "Converted from" line.
+  - Run with `--no-window` and a scratch profile, it passed all 34 HTTP checks, and its Studies
+    page lists both studies.

@@ -42,7 +42,7 @@ needs the `_internal` folder beside it: an exe moved or copied out of it fails w
 build deletes PyInstaller's working copy in `build/` for the same reason.) The candle files are bundled; a
 `currencydata_raw` folder placed next to the exe is used instead. The exe takes
 the same `--no-window --port` options. Its icon is the app's logo,
-`fxapp/assets/favicon.ico`; `python make_logo.py` redraws that and
+`fxapp/assets/favicon.ico`; `python tools/make_logo.py` redraws that and
 `fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
 The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
@@ -126,6 +126,29 @@ result = run_pipeline(market, frames, cfg)
 
 ## Layout
 
+```
+run_fxapp.py         starts the desktop app
+FXPortfolio.spec     builds it into dist/FXPortfolio/FXPortfolio.exe
+app.py               the original Streamlit page, until the desktop app replaces it
+fxapp/               the desktop app (Plotly Dash)
+fxsim/               the engine: data, strategies, tuning, estimation, optimizer, portfolio
+docs/                the working documents below, the team handover, and the plan (kept local)
+research/            What Moves FX (HTML and PDF) and the news sources behind it
+tools/               make_logo.py
+currencydata_raw/    the candle files (kept local)
+build/, dist/        build output (kept local)
+```
+
+The working documents:
+
+| File | What it holds |
+|---|---|
+| `docs/CHANGES.md` | Every change since the handover, in depth: what changed, why, the files, the effect on results, and how it was checked |
+| `docs/OPEN_ITEMS.md` | Open questions and known problems, and the ones settled |
+| `docs/APP_MAP.md` | The section-by-section review of the original page, and the design of the desktop app |
+
+The code:
+
 | File | What it does |
 |---|---|
 | `app.py` | Streamlit page: one tab per pipeline stage |
@@ -144,8 +167,8 @@ result = run_pipeline(market, frames, cfg)
 | `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
 | `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
 | `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |
-| `make_logo.py` | Draws the app's logo: `fxapp/assets/logo.svg` and `fxapp/assets/favicon.ico` (tab, window and exe icon) |
-| `What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser |
+| `tools/make_logo.py` | Draws the app's logo: `fxapp/assets/logo.svg` and `fxapp/assets/favicon.ico` (tab, window and exe icon) |
+| `research/What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser; `What_Moves_FX.pdf` is a printable copy, and `news_research_sources.txt` lists the papers and links behind it |
 
 The page's Methodology tab has a block diagram and every rule.
 

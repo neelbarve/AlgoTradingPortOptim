@@ -785,7 +785,7 @@ On all five pairs (about 8 seconds to compute here; Streamlit caches it to disk)
 - **Built (29 Nov): slippage follows the hour of the day.** Each bar's slippage volatility is the
   24-hour figure times an hour-of-day factor from that hour's last 20 occurrences, so the overall
   level is unchanged. The "priced in" sentence is now true. See `CHANGES.md` entry 7.
-- **What_Moves_FX goes into Studies too.** It's the research report in the project root (.html
+- **What_Moves_FX goes into Studies too.** It's the research report in `research/` (.html
   and .pdf), reworked into a markdown study next to Seasonality.
 
 ## 8. Tuning

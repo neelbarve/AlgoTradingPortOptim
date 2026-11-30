@@ -1,6 +1,6 @@
 # What Moves FX
 
-*Converted from What_Moves_FX.html, the research note of 25 Nov 2026.*
+*Converted from research/What_Moves_FX.html, the research note of 25 Nov 2026.*
 
 What the research says about news, macro releases and related markets, checked against our own hourly data for EUR/USD, GBP/USD, AUD/USD, USD/CAD and USD/JPY (July 2020 to June 2025).
 

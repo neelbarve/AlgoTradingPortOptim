@@ -29,7 +29,7 @@ for reference.
   4. Look for a strategy that makes money, after 1–3, since they change every number.
   5. Report and talk in the last 3–4 days before 8 Dec. Split `app.py` only if it gets in the way.
 - **Q5 Open decisions.** D4–D8 and D10–D12 from the October plan
-  (`Simulated FX Strategy Portfolio Implementation Plan.pdf`, in the project folder, git-ignored).
+  (`Simulated FX Strategy Portfolio Implementation Plan.pdf`, in `docs/`, git-ignored).
   What the code does now:
   - D4 Opposite signals on one pair: only the side with the higher estimated return may be held;
     the account nets to one position per pair. In the default run, all 382 trades the optimizer

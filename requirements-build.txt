@@ -1,4 +1,4 @@
-# Only needed to build the standalone app (FXPortfolio.spec) and redraw its logo (make_logo.py).
+# Only needed to build the standalone app (FXPortfolio.spec) and redraw its logo (tools/make_logo.py).
 -r requirements.txt
 pyinstaller
 pillow

@@ -3,13 +3,13 @@
 The mark: two price lines crossing on a blue tile, the crossing marked by an orange dot. They are a crossover
 strategy's fast and slow lines, and together they make the X of FX. Both files come from the numbers below.
 
-    python make_logo.py        # needs Pillow (requirements-build.txt)
+    python tools/make_logo.py        # from the project folder; needs Pillow (requirements-build.txt)
 """
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ASSETS = Path(__file__).resolve().parent / "fxapp" / "assets"
+ASSETS = Path(__file__).resolve().parent.parent / "fxapp" / "assets"
 GRID = 64                       # design units; the tile fills (2, 2) to (62, 62)
 TILE, TILE_R = "#2a78d6", 14    # palette slot 1, the app's accent
 # Cubic Bezier curves: start, two controls, end. The fast line rises across the slow one.
