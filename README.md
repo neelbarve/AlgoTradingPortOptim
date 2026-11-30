@@ -37,7 +37,9 @@ python -m PyInstaller --noconfirm FXPortfolio.spec
 ```
 
 This makes `dist/FXPortfolio/FXPortfolio.exe`. Keep the folder together, since the exe
-needs the `_internal` folder beside it. The candle files are bundled; a
+needs the `_internal` folder beside it: an exe moved or copied out of it fails with
+"python314.dll not found". For a desktop icon, make a shortcut to it instead. (The
+build deletes PyInstaller's working copy in `build/` for the same reason.) The candle files are bundled; a
 `currencydata_raw` folder placed next to the exe is used instead. The exe takes
 the same `--no-window --port` options. Its icon is the app's logo,
 `fxapp/assets/favicon.ico`; `python make_logo.py` redraws that and

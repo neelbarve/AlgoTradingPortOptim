@@ -850,3 +850,32 @@ these numbers as they are.
   - **The rebuilt exe:** 1 min 51 s, 330 MB, the same three hidden-import warnings. Run with
     `--no-window` and a scratch profile, it passed all 34 HTTP checks and all 65 browser checks.
     The window itself wasn't opened.
+
+### 13. The build leaves only the exe that runs
+
+- **Why.** Austin: "doesn't open, pthon314.dll not found".
+- **Cause.**
+  - PyInstaller writes the exe to `build/FXPortfolio/` first, then copies it into
+    `dist/FXPortfolio/` beside its `_internal` folder.
+  - The copy left in `build/` has no `_internal` beside it, so opening it fails with
+    "python314.dll not found".
+  - Both copies are named `FXPortfolio.exe`, and `build` sorts above `dist`.
+  - The exe in `dist/` was fine (see Checked).
+- **Fix.**
+  - `FXPortfolio.spec` now deletes the `build/` copy once the `dist/` folder is complete. The only
+    `FXPortfolio.exe` in the project is then the one that runs.
+  - The stray copy from the earlier builds was deleted.
+  - Each build writes the working copy again and then deletes it, so builds are otherwise
+    unchanged.
+- **Also.** An exe moved or copied out of `dist\FXPortfolio\` fails the same way. The README now
+  says to make a shortcut for a desktop icon instead.
+- **Files.** `FXPortfolio.spec`, README.
+- **Checked.**
+  - Rebuilt in 68 s. `dist\FXPortfolio\FXPortfolio.exe` is the only `FXPortfolio.exe` in the
+    project.
+  - Launched with no arguments, as a double-click does, and with Austin's own preferences (read
+    only), the native "FX Strategy Portfolio" window opened in 8 s, and in 3 s on a second launch.
+    This was the first time the window itself was opened in a check.
+  - Captured with `PrintWindow`, the window showed the logo in its title bar and drew Home
+    ($99,840, −0.16%) in light, the theme Austin had saved.
+  - Both instances were closed by their own PIDs.

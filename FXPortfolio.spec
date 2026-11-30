@@ -2,6 +2,8 @@
 #   python -m PyInstaller --noconfirm FXPortfolio.spec
 # Output: dist/FXPortfolio/FXPortfolio.exe (keep the folder together; the exe needs _internal/ beside it).
 # A currencydata_raw folder placed next to the exe replaces the bundled candle files.
+import os
+
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 datas = [
@@ -27,3 +29,9 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FXPortfolio", console=False, upx=False,
           icon="fxapp/assets/favicon.ico")  # the logo (make_logo.py); the window takes the exe's icon
 coll = COLLECT(exe, a.binaries, a.datas, name="FXPortfolio", upx=False)
+
+# PyInstaller writes the exe to build/FXPortfolio/ first and copies it into dist/ with its _internal folder. The copy
+# left in build/ has no _internal beside it, so opening it fails with "python314.dll not found". Remove it, so the
+# only FXPortfolio.exe is the one that runs: dist/FXPortfolio/FXPortfolio.exe. (The next build writes it again.)
+if os.path.exists(exe.name):
+    os.remove(exe.name)
