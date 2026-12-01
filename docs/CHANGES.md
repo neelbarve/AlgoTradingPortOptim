@@ -1916,3 +1916,19 @@ these numbers as they are.
     tables has the right computed color and stays left-aligned, with no JavaScript errors.
   - The rebuilt exe passed the 39 HTTP checks and the side, color, chart and Optimizer-section
     browser checks.
+
+### 32. SMA x MACD strategy
+
+- **Why.** Austin: "add a SMA x MACD strat that requires buy signals from both but sell signals from one".
+- **The rule** (`fxsim/strategies/sma_macd.py`): long only while the SMA crossover and the MACD crossover both
+  say long; the trade closes as soon as either one turns. Shorts mirror it. Flat while the two disagree.
+  Shared trailing stop and costs. Grid: SMA 20/120 or 40/200 × MACD 12/26/9, 24/52/9 or 24/52/18 (6 sets).
+  Registered in `fxapp/compute.py` and `FXPortfolio.spec`; selected by default like the others.
+- **Default run.** Tuning freezes SMA 40/200, MACD 24/52/18. Estimates (2023, after costs and cash): EUR/USD
+  −5.8, GBP/USD −5.7, AUD/USD −4.3, USD/CAD −3.0, **USD/JPY +0.8 bp**, so SMA x MACD on USD/JPY qualifies
+  and joins the portfolio. The default run moves from $99,665.06 (128 trades, 356 fills) to **$99,696.20**
+  (317 trades, 975 fills), Sharpe −0.26, max drawdown 19.56%, costs $15,208.72; the blind book ends at
+  $91,153.61. README, STRATEGY_GUIDE, HANDBACK, OPEN_ITEMS and APP_MAP now quote this run (older entries keep
+  the figures of their time).
+- **Checked.** The signal is long only where both parts are long, short only where both are short, and flat
+  exactly where they differ (EUR/USD, all bars). The app and exe rebuilt.

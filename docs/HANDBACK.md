@@ -13,10 +13,10 @@ The next step is yours: building strategies on top of this. Start with
   - Run it with `python run_fxapp.py`, or build `dist/FXPortfolio/FXPortfolio.exe`.
   - The Streamlit page is gone. So are Nelstein1, its robustness study and the seasonality
     models. All of it is in the git history (last in commit `1d6c8f1`).
-- **The default run** is SMA, MACD and Carry on the five pairs:
-  - $99,665.06 (−0.33%), Sharpe −0.32, max drawdown 16.18%;
-  - 128 trades, 356 fills, $7,388.14 in costs.
-  - Only Carry on EUR/USD and USD/JPY send signals to the portfolio. Every other strategy–pair's
+- **The default run** is SMA, MACD, SMA x MACD and Carry on the five pairs:
+  - $99,696.20 (−0.30%), Sharpe −0.26, max drawdown 19.56%;
+  - 317 trades, 975 fills, $15,208.72 in costs.
+  - Only Carry on EUR/USD and USD/JPY and SMA x MACD on USD/JPY send signals to the portfolio. Every other strategy–pair's
     expected return, after costs and the cash its margin gives up, is below zero, and a
     strategy–pair like that sends no signals at all (entry 25).
 - **Your handover's default** (all four strategies) ended at $79,706 (−20.3%). The app can't
@@ -38,6 +38,7 @@ strategies; the last row is the desktop app's default (three strategies).
 | Tuning freezes walk-forward's next pick, the best over the last 12 months of tuning. It was the best mean K-fold score, which was the in-sample best. MACD now freezes 24/26/18, and its expected return is below zero on every pair (entry 8) | $99,799 (−0.20%) |
 | The desktop app's default: SMA, MACD and Carry (entries 9–23) | $99,839.92 (−0.16%) |
 | Strategy–pairs with an expected return at or below zero send no signals, so they no longer set off rebalances that resize the held positions (entry 25) | $99,665.06 (−0.33%) |
+| SMA x MACD added; it qualifies on USD/JPY (entry 32) | $99,696.20 (−0.30%) |
 
 ## Code changes that matter when building strategies
 
@@ -82,7 +83,7 @@ strategies; the last row is the desktop app's default (three strategies).
   buys, circles for sales, crosses for stops; hover a day for its trades and what each sale
   realized; daily when zoomed out, hourly when zoomed in under 45 days.
 - **Optimizer** starts with what the optimizer was worth: the portfolio against a blind book that
-  follows the same signals with the leverage cap split equally ($99,665.06 against $92,328.62 on
+  follows the same signals with the leverage cap split equally ($99,696.20 against $91,153.61 on
   the default run), split by cause, with every signal's P&L in both books.
 - **Formulas.** The ƒx button beside every metric opens the formula behind it, filled in with
   this run's numbers.

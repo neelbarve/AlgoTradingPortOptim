@@ -220,14 +220,14 @@ What the current strategies estimate per trade over 2023, in basis points:
 | Carry · USD/CAD | 58 | −0.6 | −3.5 | −5.2 | 72 |
 | Carry · USD/JPY | 63 | +11.4 | +8.0 | **+5.9** | 91 |
 
-Only Carry on EUR/USD and USD/JPY send signals, so the default portfolio holds nothing else. Carry
+Only Carry on EUR/USD and USD/JPY, and SMA x MACD on USD/JPY (+0.8 bp, entry 32; not in the table above), send signals, so the default portfolio holds nothing else. Carry
 makes no trades on GBP/USD and AUD/USD, where the placeholder rate gap is under 0.5 points.
 MACD earns 0.2 to 3.4 bp a trade before costs, about what a round trip costs, so nothing is left
 after costs and cash.
 
 A strategy that doesn't qualify leaves the portfolio exactly as it was. With two throwaway
 strategies added (the Momentum and range breakout examples above), neither of which qualified, the default run still
-ends at $99,665.06 with 356 fills and 251 rebalances. So you can try a strategy in the full run
+ended exactly as without them ($99,665.06, 356 fills, 251 rebalances, before SMA x MACD was added). So you can try a strategy in the full run
 without it disturbing anything until its estimate clears zero.
 
 ## Trying it out

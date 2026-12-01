@@ -4,7 +4,8 @@ A running list of questions and problems found while reading the project (starte
 When an item is settled, it moves to **Resolved** with its answer.
 
 Brought up to date on 1 Dec against the desktop app and its default run: SMA, MACD and Carry on
-the five pairs with data, $99,665.06 (−0.33%), Sharpe −0.32, 128 trades and 356 fills.
+the five pairs with data, plus SMA x MACD (entry 32): $99,696.20 (−0.30%), Sharpe −0.26, 317 trades and 975 fills. Some notes
+below quote the run before SMA x MACD ($99,665.06, 128 trades).
 
 ## Questions
 
@@ -37,7 +38,7 @@ for reference.
     the estimate. Max-reward and min-risk also subtract the cost of resizing a position already
     held (not of opening a new one), so the horizon is one trade. Resizes under the minimum trade
     size are skipped. Before that change the estimate was before costs: 4 of the 9 strategy–pairs
-    that got money were negative after costs. On today's defaults 2 of 15 qualify (Carry on
+    that got money were negative after costs. On today's defaults 3 of 20 qualify (SMA x MACD on USD/JPY, and Carry on
     EUR/USD and USD/JPY).
   - D7 Unreachable objective: keep current positions and flag the rebalance. None of the default
     run's rebalances is flagged.
@@ -51,7 +52,7 @@ for reference.
   - D11 Tuning mechanics: fixed grid per strategy; one parameter set per strategy, shared by the
     pairs it trades, which are pooled at equal notional; fixed notional per trade. The Streamlit
     page warned when the periods overlap; the desktop app doesn't (P12).
-  - D12 Launch scope: SMA, MACD and Carry, all selected by default, and the three objectives, best
+  - D12 Launch scope: SMA, MACD, SMA x MACD and Carry, all selected by default, and the three objectives, best
     Sharpe by default. Nelstein1 is gone (removed 30 Nov, `CHANGES.md` entry 20). The handover
     suggested dropping MACD from the default selection; on today's defaults its estimate is below
     zero on every pair, so it sends no signals to the portfolio anyway (`CHANGES.md` entry 25).

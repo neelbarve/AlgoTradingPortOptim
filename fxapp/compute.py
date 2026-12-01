@@ -12,6 +12,7 @@ import pandas as pd
 
 import fxsim.strategies.carry  # noqa: F401  explicit imports register the app's strategies, also when frozen
 import fxsim.strategies.macd  # noqa: F401
+import fxsim.strategies.sma_macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
 from fxsim.data import align, build_market, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
