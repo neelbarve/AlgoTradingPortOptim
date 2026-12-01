@@ -223,12 +223,20 @@ details.details[open] > summary { margin-bottom: 10px; }
 .founder-name { font-weight: 600; } .founder-about { font-size: 13px; color: var(--ink-2); }
 .facts { margin: 0; display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 10px 20px; line-height: 1.5; }
 .facts dt { font-weight: 600; } .facts dd { margin: 0; }
-.chain { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; counter-reset: step; }
-.chain li { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
-.chain li:not(:last-child)::after { content: "→"; margin-left: 10px; color: var(--muted); }
-.loop { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
-.branch { margin-top: 6px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
-.branch strong { color: var(--accent-ink); }
+/* About page diagrams (fxapp/diagrams.py): inline SVG coloured by the theme variables. */
+.diagram { margin: 0 0 4px; }
+.dg { display: block; width: 100%; height: auto; max-width: 1000px; font-family: var(--font); }
+.dg-box { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1; }
+.dg-start { fill: var(--accent-wash); stroke: var(--accent-line); }
+.dg-decision { fill: var(--surface); stroke: var(--accent); stroke-width: 1.25; }
+.dg-c { text-anchor: middle; } .dg-s { text-anchor: start; } .dg-e { text-anchor: end; }
+.dg-title { fill: var(--ink); font-size: 13.5px; font-weight: 600; }
+.dg-sub { fill: var(--ink-2); font-size: 12px; }
+.dg-q { fill: var(--ink); font-size: 13px; font-weight: 500; }
+.dg-edge { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; }
+.dg-dash { stroke-dasharray: 5 4; }
+.dg-head { fill: var(--muted); }
+.dg-label { fill: var(--accent-ink); font-size: 12px; font-weight: 600; }
 .rule-group { border-top: 1px solid var(--line-soft); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .rule-group ul, .card.warn ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.55; }
 

@@ -25,7 +25,9 @@ TO_LIGHT = {dark: light for light, dark in TO_DARK.items()}
 assert len(TO_LIGHT) == len(TO_DARK), "each dark step must come from one light color"
 PAGE = {"light": "#f3f3f0", "dark": "#0d0d0d"}  # the page plane, also the window's color while it loads
 
-PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "EURJPY"]
+# Display order and colours of the pairs we know. Any other pair with a candle file comes after them, in name order,
+# and takes one of the colours these leave free (pair_color).
+PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"]
 CCY_ORDER = ["USD", "EUR", "GBP", "AUD", "CAD", "JPY"]
 STRATEGY_COLOR = {"sma": SERIES[0], "macd": SERIES[1], "carry": SERIES[2]}
 FONT = '"Segoe UI", system-ui, -apple-system, sans-serif'
@@ -47,7 +49,25 @@ def mode() -> str:
 
 
 def pair_color(p: str) -> str:
-    return SERIES[PAIR_ORDER.index(p) % len(SERIES)] if p in PAIR_ORDER else MUTED
+    if p in PAIR_ORDER:
+        return SERIES[PAIR_ORDER.index(p) % len(SERIES)]
+    free = SERIES[len(PAIR_ORDER):] or SERIES
+    return free[sum(map(ord, p)) % len(free)]  # a new pair keeps the same colour from run to run
+
+
+def pair_sort_key(p: str) -> tuple:
+    """Known pairs in PAIR_ORDER, then any others by name."""
+    return (PAIR_ORDER.index(p), "") if p in PAIR_ORDER else (len(PAIR_ORDER), p)
+
+
+def strategy_color(key: str) -> str:
+    """SMA, MACD and Carry keep their colours; any other registered strategy takes the next one they leave free."""
+    if key in STRATEGY_COLOR:
+        return STRATEGY_COLOR[key]
+    from fxsim.strategies import STRATEGIES  # here, so the registry is complete when this runs
+    others = [k for k in STRATEGIES if k not in STRATEGY_COLOR]
+    free = [c for c in SERIES if c not in STRATEGY_COLOR.values()]
+    return free[others.index(key) % len(free)] if key in others else MUTED
 
 
 def ccy_color(c: str) -> str:

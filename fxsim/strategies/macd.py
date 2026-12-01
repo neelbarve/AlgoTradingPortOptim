@@ -38,6 +38,7 @@ MACD = register(MACDCrossover(
     param_names=("fast", "slow", "signal"),
     grid=tuple((f, s, g) for f, s, g in product((12, 24, 48), (26, 52, 104), (9, 18)) if f < s),
     default=(12, 26, 9),
+    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
     notes=(("MACD", "Exponential averages computed from closes only (no look-ahead); flat until the "
             "averages have warmed up. Uses the shared trailing stop and costs."),),
     order=15,

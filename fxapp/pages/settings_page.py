@@ -1,5 +1,5 @@
 """Settings: every control, applied when you run."""
-from dash import Input, Output, State, dcc, html, no_update
+from dash import ALL, Input, Output, State, dcc, html, no_update
 
 from .. import compute
 from .. import formulas as F
@@ -55,7 +55,7 @@ def _objective(dropdown_id: str, key: str, ctx: dict, label: str, dropdown) -> h
 
 def form(s: dict) -> list:
     pairs = compute.available_pairs()
-    strategies = [k for k in S.APP_STRATEGIES if k in compute.STRATEGIES]
+    strategies = list(compute.STRATEGIES)
     groups = []
     groups.append(html.Fieldset([
         html.Legend("Strategies and pairs"),
@@ -64,7 +64,8 @@ def form(s: dict) -> list:
                       value=s["strategies"], className="checks"),
         html.Span("Pairs", className="sub"),
         dcc.Checklist(id="set-pairs", options=[{"label": T.pair_name(p), "value": p} for p in pairs], value=s["pairs"], className="checks"),
-        html.Span("Pairs come from the candle files in the data folder.", className="help"),
+        html.Span("Pairs come from the candle files in the data folder. Each strategy trades the pairs its file in "
+                  "fxsim/strategies lists.", className="help"),
     ], className="card group"))
     groups.append(html.Fieldset([html.Legend("Periods")] + [
         html.Div([html.Span(name, className="sub"),
@@ -98,7 +99,7 @@ def form(s: dict) -> list:
                                     className="card group"))
     groups.append(html.Fieldset([html.Legend("Interest rates (placeholders)"),
                                  html.Span("Constant % a year per currency. Not from the dataset; replace with real series.", className="help"),
-                                 html.Div([html.Label([c, dcc.Input(id=f"set-rate-{c}", type="number", value=v, step="any", debounce=True,
+                                 html.Div([html.Label([c, dcc.Input(id={"type": "set-rate", "ccy": c}, type="number", value=v, step="any", debounce=True,
                                                                     className="input")], className="field small")
                                            for c, v in s["rates"].items()], className="rates")], className="card group"))
     return groups
@@ -121,7 +122,6 @@ def _fields():
 
 
 def register(app):
-    rates = list(S.DEFAULTS["rates"])
     fields = _fields()
 
     @app.callback(Output("set-measure-formula", "children"), Input("set-measure", "value"), State("active", "data"),
@@ -138,14 +138,16 @@ def register(app):
 
     @app.callback(Output("active", "data", allow_duplicate=True), Output("url", "pathname", allow_duplicate=True),
                   Input("set-run", "n_clicks"), [State(f"set-{f}", "value") for f in fields] +
-                  [State(f"set-rate-{c}", "value") for c in rates] + [State("active", "data")], prevent_initial_call=True)
+                  [State({"type": "set-rate", "ccy": ALL}, "value"), State({"type": "set-rate", "ccy": ALL}, "id"),
+                   State("active", "data")], prevent_initial_call=True)
     def run(n, *values):
         if not n:
             return no_update, no_update
         active = values[-1] or {}
         vals = dict(zip(fields, values[:len(fields)]))
         vals["enter_between"] = "on" in (vals.get("enter_between") or [])
-        vals["rates"] = {c: v for c, v in zip(rates, values[len(fields):len(fields) + len(rates)]) if v is not None}
+        rate_values, rate_ids = values[len(fields)], values[len(fields) + 1]
+        vals["rates"] = {i["ccy"]: v for i, v in zip(rate_ids, rate_values) if v is not None}
         new = {**active, **{k: v for k, v in vals.items() if v is not None}}
         new["frozen"] = active.get("frozen", {})
         compute.ensure(new)

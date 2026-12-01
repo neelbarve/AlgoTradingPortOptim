@@ -7,16 +7,23 @@ import numpy as np
 from dash import dcc, html
 
 from .. import compute
+from .. import diagrams as D
 from .. import formulas as F
 from .. import theme as T
 from ..components import formula
 from fxsim.config import AFFILIATION, FOUNDERS, HOUR_VOL_DAYS, PLACEHOLDER_RATES, VOL_WINDOW
+from fxsim.data import currencies
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
 
 
 def _section(id_, title, *children):
     return html.Section([html.H2(title), *children], id=id_, className="card")
+
+
+def _diagram(svg: str) -> dcc.Markdown:
+    """An SVG from diagrams.py, inline so the page's theme colours reach it."""
+    return dcc.Markdown(svg, dangerously_allow_html=True, className="diagram")
 
 
 def layout(run, s):
@@ -31,6 +38,7 @@ def layout(run, s):
     measure = MEASURES[s["measure"]][0]
     stop = f"{s['trail_pct']:g}% trailing stop on every trade" if s["trail_pct"] > 0 else "no stop-loss"
     ctx = F.context(s)
+    quotes = sorted({currencies(p)[1] for p in s["pairs"]} - {"USD"})  # profits earned in these convert to USD
 
     def frozen(k):
         return r["frozen"][k][0] if r and k in r["frozen"] else "frozen after tuning"
@@ -48,22 +56,6 @@ def layout(run, s):
         ("Validation", f"walk-forward's pick on the last {s['train_months']} months of tuning ({s['tune_from']} to {s['tune_to']}), "
                        f"estimates from {s['est_from']} to {s['est_to']}, simulation {s['sim_from']} to {s['sim_to']}"),
     ]
-    setup = ["Hourly candles: one clock for all pairs", "Strategies: long, short or flat signals", "Tune: walk-forward's pick",
-             "Estimate: return after costs, and risk", "Trade: the hourly loop below"]
-    loop = [
-        ("The bar closes and every strategy updates its signals.", []),
-        ("An open position with an exit signal or a stop hit is closed at once.",
-         [("Exit signal", "fills at the next bar's open."),
-          ("Stop-loss", "fills inside the bar, at the stop or at the open if the bar gaps past it.")]),
-        (f"Is a rebalance check due? Checks run every {T.hours(s['rebalance_hours'])} of clock time.",
-         [("Yes", f"If a signal opened or closed, or leverage drifted above the cap, the optimizer sets every open signal's weight: "
-                  f"leverage ≤ {s['leverage_cap']:g}× equity, each currency ≤ {s['expo_cap']:g}×.")]
-         + ([("No", "If a new signal is waiting and an exit since the last check freed capital, the new signal takes that "
-                    "capital. Held positions wait for the check.")] if s["enter_between"] else [])),
-        (f"One net order per pair is filled at the bar's open, paying {s['commission_pct']:g}% plus slippage for that hour.", []),
-        ("Positions are held to the next bar: carry accrues, the trailing stop follows the best price, and idle equity earns the cash rate.", []),
-        ("Equity, drawdown, trades and fills are recorded.", []),
-    ]
     signals = []
     for k in s["strategies"]:
         st = compute.STRATEGIES.get(k)
@@ -77,7 +69,7 @@ def layout(run, s):
                   "There are no bars on weekends or holidays (Christmas, New Year's Day), so nothing is signalled or traded then.",
                   "Across a gap, the next return runs from the last close; carry and cash interest accrue for the hours the market was shut."]),
         ("Signals", signals),
-        ("Tuning", [[f"A fixed grid per strategy is backtested over {s['tune_from']} to {s['tune_to']} on the selected pairs, pooled at "
+        ("Tuning", [[f"A fixed grid per strategy is backtested over {s['tune_from']} to {s['tune_to']} on the pairs it trades, pooled at "
                      f"equal notional, with costs and the trailing stop, and scored by {measure} ",
                      formula("tuning_score", F.context(s, "tuning")), "."],
                     f"The frozen set is walk-forward's next pick: the best over the last {s['train_months']} months of the tuning "
@@ -117,7 +109,8 @@ def layout(run, s):
         ("The account", [f"It starts with {T.money(s['capital'])}; margin = 1 ÷ the leverage cap. The caps are checked at rebalances "
                          "only, and there are no margin calls.",
                          f"Idle equity earns {s['cash_pct']:g}% a year. Carry accrues on notional for the time held, weekends included. "
-                         "CAD and JPY profits convert to USD at the current rate.",
+                         + (f"{' and '.join(quotes)} profits convert to USD at the current rate." if quotes else
+                            "Every pair is quoted in USD, so profits need no conversion."),
                          ["Equity = capital + price P&L + carry + interest − slippage − transaction costs, every hour. Drawdown runs "
                           "from the highest equity so far, with the starting capital as the first high ", formula("drawdown", ctx), "."]]),
     ]
@@ -139,10 +132,11 @@ def layout(run, s):
                      dcc.Link("Change in Settings", href="/settings")),
             _section("how", "How it works",
                      html.H3("1. Before trading, done once"),
-                     html.Ol([html.Li(x) for x in setup], className="chain"),
+                     _diagram(D.setup(s, [compute.STRATEGIES[k].short for k in s["strategies"] if k in compute.STRATEGIES])),
                      html.H3("2. While trading, on every hourly bar"),
-                     html.Ol([html.Li([html.Span(text), *[html.Div([html.Strong(w), " ", t], className="branch") for w, t in br]])
-                              for text, br in loop], className="loop")),
+                     _diagram(D.loop(s)),
+                     html.P("Diamonds are questions; follow yes or no. Exits and stop-losses never wait for a rebalance check.",
+                            className="note")),
             _section("rules", "The rules, in the order a trade lives",
                      html.P("Each rule is stated once. Numbers follow your current settings.", className="note"),
                      *[html.Div([html.H3(t), html.Ul([html.Li(x) for x in items])], className="rule-group") for t, items in rules]),

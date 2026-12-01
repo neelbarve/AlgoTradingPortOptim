@@ -2,8 +2,5 @@ numpy
 pandas
 scipy
 plotly
-streamlit
-numba
-statsmodels
 dash
 pywebview

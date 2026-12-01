@@ -198,7 +198,7 @@ Correlation between the payrolls-hour move and the move over the following hours
 
 | Risk | Item | Why it matters for us | What to do |
 | --- | --- | --- | --- |
-| High | **Intervention in USD/JPY** | Japan sold dollars for yen on 22 Sep 2022 (¥2.8tn), 21–24 Oct 2022 (¥6.35tn), 29 Apr and 1 May 2024 (¥9.79tn) and 11–12 Jul 2024 (about ¥5.5tn). The 2024 episodes fall inside our holdout. | Flag these days in backtests; check Nelstein1's USD/JPY losses around them. |
+| High | **Intervention in USD/JPY** | Japan sold dollars for yen on 22 Sep 2022 (¥2.8tn), 21–24 Oct 2022 (¥6.35tn), 29 Apr and 1 May 2024 (¥9.79tn) and 11–12 Jul 2024 (about ¥5.5tn). The 2024 episodes fall inside our holdout. | Flag these days in backtests; check the USD/JPY trades around them. |
 | High | **Costs jump at releases** | Volume spikes even on in-line releases and stops slip. Our slippage scales with the past 24 hours, so it reacts after the event. | Add an event-hour cost bump. |
 | High | **Hourly bars miss the jump** | The move is over before our next-open fill. | Use news as an entry filter, not a signal. |
 | Medium | **One dollar factor** | Our five pairs are partly one USD bet, so diversification is weaker than it looks. | Keep the per-currency cap; consider a dollar-neutral overlay. |
@@ -212,7 +212,7 @@ Correlation between the payrolls-hour move and the move over the following hours
 
 | Step | What | Data |
 | --- | --- | --- |
-| News calendar block | Flag high-impact release windows; block new entries and raise costs around them; test on SMA, MACD, carry and Nelstein1. | Payrolls from the BLS rule, Fed dates, BLS CPI dates, ECB/BoE/BoJ/BoC/RBA decision dates |
+| News calendar block | Flag high-impact release windows; block new entries and raise costs around them; test on SMA, MACD and carry. | Payrolls from the BLS rule, Fed dates, BLS CPI dates, ECB/BoE/BoJ/BoC/RBA decision dates |
 | Surprise proxy | Label each release beat or miss from the yield move, for research without paid consensus data. | US Treasury bond file already in the dataset |
 | Risk regime | Risk-off switch for carry and AUD; safe-haven tilt toward JPY. | VIX and S&P 500 (FRED) |
 | Commodity features | Oil for CAD; commodity prices for AUD and NZD. | WTI and commodity indices (FRED) |

@@ -1,0 +1,94 @@
+# Handback: what changed since the handover
+
+For Neel, 30 Nov 2026. Your handover of 25 Nov (commit `bca0cdc`) is in
+`docs/Team_Handover.pdf`. This is the short version of what changed since. `docs/CHANGES.md` has
+every change in depth, entries 1–24.
+
+The next step is yours: building strategies on top of this. Start with
+[`docs/STRATEGY_GUIDE.md`](STRATEGY_GUIDE.md).
+
+## In short
+
+- **The app is a desktop app** on Plotly Dash (`fxapp/`), not Streamlit.
+  - Run it with `python run_fxapp.py`, or build `dist/FXPortfolio/FXPortfolio.exe`.
+  - The Streamlit page is gone. So are Nelstein1, its robustness study and the seasonality
+    models. All of it is in the git history (last in commit `1d6c8f1`).
+- **The default run** is SMA, MACD and Carry on the five pairs:
+  - $99,839.92 (−0.16%), Sharpe −0.31, max drawdown 16.30%;
+  - 128 trades, 549 fills, $7,451.24 in costs.
+  - Only Carry on EUR/USD and USD/JPY get money. Every other strategy–pair's expected return,
+    after costs and the cash its margin gives up, is below zero.
+- **Your handover's default** (all four strategies) ended at $79,706 (−20.3%). The app can't
+  reproduce that number, because Nelstein1 is gone and the rules below changed. To compare
+  against your code, run commit `bca0cdc`.
+
+## Rule changes that moved the results
+
+These are in order. Each row is the default run once that change was in, still with all four
+strategies; the last row is the desktop app's default (three strategies).
+
+| Change | Default run after it |
+|---|---|
+| Your handover | $79,706 (−20.29%) |
+| The 30-minute check interval removed: on hourly data it checks the same bars as 1 hour (entry 4) | unchanged |
+| New signals can enter between checks, taking capital an exit freed, at the next bar's open; on by default (entry 5) | $77,104 (−22.90%) |
+| Expected returns are measured after costs (they were before costs). The two other objectives charge the cost of resizing only on positions already held (entry 6) | $78,150 (−21.85%) |
+| Slippage follows the hour of the day: 0.05 × the last 24 hours' volatility × an hour-of-day factor (entry 7) | $77,919 (−22.08%) |
+| Tuning freezes walk-forward's next pick, the best over the last 12 months of tuning. It was the best mean K-fold score, which was the in-sample best. MACD now freezes 24/26/18, and its expected return is below zero on every pair (entry 8) | $99,799 (−0.20%) |
+| The desktop app's default: SMA, MACD and Carry (entries 9–23) | $99,839.92 (−0.16%) |
+
+## Code changes that matter when building strategies
+
+- **Pairs.** There is no list of pairs.
+  - Every `<PAIR>_1h_*.csv` file in `currencydata_raw/` is a pair, and its currencies are read
+    from its six-letter name (`fxsim.data.currencies`).
+  - `config.PAIRS` is gone, and EUR/JPY was dropped.
+  - `load_available()` now returns just the frames.
+- **Strategies list their pairs.** `pairs=` is a required field of `register(...)`. The app runs
+  a strategy on the pairs it lists that have data and are selected in Settings.
+- **One frozen parameter set per strategy,** shared by its pairs. Per-pair tuning went with
+  Nelstein1, and `tune_stage` returns its report as `"report"`.
+- **The fields `per_pair`, `own_stops` and `stop_note` are gone.** A strategy with its own stops
+  writes its own `backtest()`; the strategy guide has an example.
+- **Packages.** `streamlit`, `numba` and `statsmodels` are no longer needed. `requirements.txt`
+  is numpy, pandas, scipy, plotly, dash and pywebview.
+- **Files moved.**
+  - Your handover is in `docs/`.
+  - What Moves FX (HTML and PDF) and the news sources are in `research/`.
+  - The October plan is in `docs/`, kept local.
+
+## The app
+
+- **Pages:** Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy trades, Tuning,
+  Estimation, Data and Studies, plus Settings and About.
+- **Settings** apply when you press "Run with these settings". A run takes about half a minute
+  and is kept, so moving between pages is instant.
+- **About** has two diagrams of how a run works and states every rule once.
+- **Formulas.** The ƒx button beside every metric opens the formula behind it, filled in with
+  this run's numbers.
+- **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).
+- **Light | Dark** switch in the header.
+- **Data.** Not in the repo. Your five candle files go in `currencydata_raw/` as before.
+
+## Open items worth knowing
+
+The full list is in `docs/OPEN_ITEMS.md`.
+- **The currency cap does nothing on these pairs (P4).** Every pair has USD on one side, so each
+  other currency is in a single pair. At 2× the cap equals the leverage cap, and the dollar
+  itself is exempt. What to do with it is under discussion.
+- **Per-trade estimates mix holding times (P6).** MACD trades last hours and Carry trades last
+  days. The most-reward and least-risk objectives add their per-trade numbers as if they were
+  comparable.
+- **Interest rates are constant placeholders,** so carry numbers are only indicative.
+- **The October plan's open decisions,** D4–D8 and D10–D12, each have a working rule in the
+  code, listed there.
+
+## Working in parallel
+
+We are still editing the app and the engine after this push. To keep merges easy:
+- **Pull before you start,** and work on a branch of your own.
+- **Put each strategy in a new file** under `fxsim/strategies/`; that is all a strategy needs. For
+  the exe it also takes one line in `FXPortfolio.spec` and one in `fxapp/compute.py` (see the
+  guide).
+- **Ask Austin before changing anything outside `fxsim/strategies/`** (the engine, tuning, the
+  optimizer, the app or the docs), since those files are still changing.

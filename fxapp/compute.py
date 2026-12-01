@@ -14,13 +14,14 @@ import fxsim.strategies.macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
 from fxsim.data import align, build_market, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
-from fxsim.pipeline import estimate_stage, portfolio_stage, rebalance_sweep, tune_stage
+from fxsim.pipeline import estimate_stage, portfolio_stage, rebalance_sweep, strategy_pairs, tune_stage
 from fxsim.portfolio import clock_schedule
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
 
 from . import settings as S
+from . import theme as T
 from .paths import data_dir
 
 # The registry is filled as strategy modules are imported; make the shared lookup complete.
@@ -31,11 +32,12 @@ _MARKET_LOCK = threading.Lock()
 
 
 def market() -> dict:
-    """The candle files, aligned onto one clock (loaded once)."""
+    """The candle files, aligned onto one clock (loaded once). Every file in the folder is a pair; there is no fixed list."""
     global _MARKET
     with _MARKET_LOCK:
         if _MARKET is None:
-            raw, _ = load_available(data_dir())
+            found = load_available(data_dir())
+            raw = {p: found[p] for p in sorted(found, key=T.pair_sort_key)}
             frames = align(raw) if raw else {}
             _MARKET = {"raw": raw, "frames": frames, "market": build_market(frames) if frames else None,
                        "quality": quality_table(raw, frames) if raw else None, "dir": data_dir()}
@@ -99,10 +101,13 @@ def _compute(s: dict, progress) -> dict:
     mk, frames = md["market"], md["frames"]
     if mk is None:
         raise RuntimeError(f"No candle files were found in {md['dir']}.")
-    pairs = tuple(p for p in s["pairs"] if p in frames)
-    keys = tuple(k for k in s["strategies"] if k in STRATEGIES)
-    if not pairs or not keys:
-        raise ValueError("Select at least one strategy and one pair in Settings.")
+    chosen = tuple(p for p in s["pairs"] if p in frames)
+    # Each strategy runs on the chosen pairs that its file lists.
+    pairs_of = {k: strategy_pairs(k, chosen) for k in s["strategies"] if k in STRATEGIES}
+    keys = tuple(k for k, ps in pairs_of.items() if ps)
+    pairs = tuple(p for p in chosen if any(p in pairs_of[k] for k in keys))
+    if not keys:
+        raise ValueError("Select at least one strategy and one of the pairs it trades in Settings.")
     rates = tuple(sorted(s["rates"].items()))
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
     ranges = {"tune": (s["tune_from"], s["tune_to"]), "est": (s["est_from"], s["est_to"]),
@@ -110,13 +115,13 @@ def _compute(s: dict, progress) -> dict:
     tuned, frozen = {}, {}
     for k in keys:
         progress(f"Tuning {STRATEGIES[k].name}")
-        rep = tune_stage(mk, frames, k, pairs, rates, ranges["tune"], ex, ts)["reports"]["*"]
+        rep = tune_stage(mk, frames, k, pairs_of[k], rates, ranges["tune"], ex, ts)["report"]
         label = s["frozen"].get(k)
         if label not in rep["labels"]:
             label = rep["suggested"]
         tuned[k] = rep
         frozen[k] = (label, STRATEGIES[k].grid[rep["labels"].index(label)])
-    specs = tuple((k, p, frozen[k][1]) for k in keys for p in pairs)
+    specs = tuple((k, p, frozen[k][1]) for k in keys for p in pairs_of[k])
     progress("Estimating each strategy–pair's return and risk")
     assets, est = estimate_stage(mk, frames, specs, rates, ranges["est"], ranges["sim"], ex, ps.cash_rate,
                                  ps.leverage_cap)
@@ -124,7 +129,7 @@ def _compute(s: dict, progress) -> dict:
     sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
     progress("Comparing check intervals")
     sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps)
-    return {"pairs": pairs, "keys": keys, "rates": rates, "ex": ex, "ps": ps, "ranges": ranges,
+    return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "ex": ex, "ps": ps, "ranges": ranges,
             "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep}
 
 
@@ -280,5 +285,5 @@ def strategy_runs(run: Run, key: str, period: str) -> dict:
         i0, i1 = mk.window(*r["ranges"][period])
         params = r["frozen"][key][1]
         return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex"].kwargs())
-                for p in r["pairs"]}
+                for p in r["pairs_of"][key]}
     return _cached(run, f"strategy:{key}:{period}", make)

@@ -3,17 +3,12 @@
 A running list of questions and problems found while reading the project (started 28 Nov 2026).
 When an item is settled, it moves to **Resolved** with its answer.
 
+Brought up to date on 30 Nov against the desktop app and its default run: SMA, MACD and Carry on
+the five pairs with data, $99,839.92 (−0.16%), Sharpe −0.31, 128 trades and 549 fills.
+
 ## Questions
 
-- **Q1 Push target.** Changes go up in one batch near the end. Where to: Neel's repo (needs write
-  access) or a repo under ajd295-byte? Is Neel still pushing? Decide before the push.
-- **Q2 EUR/JPY.** No file exists. Download it (the dataset looks like Dukascopy's), build it from
-  EUR/USD × USD/JPY (highs and lows only approximate), or drop it from `config.PAIRS`.
-  Kept open (28 Nov): the README, `config.py` and the Assumptions tab already say the pair is
-  waiting for its data file, so every result so far uses the other five pairs.
-  29 Nov: the final app keeps no expected-pair list. It takes whatever data files exist, and each
-  strategy file lists its pairs (`APP_MAP.md` section 11). So EUR/JPY is no longer "missing";
-  the only question left is whether to add a file for it.
+None open.
 
 ## Directions (Austin guides)
 
@@ -25,65 +20,111 @@ for reference.
      clock and optimize with its covariance matrix. This also puts hour-long and week-long trades
      on one time scale.
   2. Choose tuned parameters by walk-forward instead of the K-fold mean (P5). Done 29 Nov.
-  3. Real interest rates for carry (needs a source of historical policy rates).
+  3. Real interest rates for carry (needs a source of historical policy rates). The rates are
+     still constant placeholders, and Carry is the only strategy that gets money on defaults.
   4. Look for a strategy that makes money, after 1–3, since they change every number.
-  5. Report and talk in the last 3–4 days before 8 Dec. Split `app.py` only if it gets in the way.
 - **Q5 Open decisions.** D4–D8 and D10–D12 from the October plan
   (`Simulated FX Strategy Portfolio Implementation Plan.pdf`, in `docs/`, git-ignored).
-  What the code does now:
+  What the code does now, and how often it comes up in the default run:
   - D4 Opposite signals on one pair: only the side with the higher estimated return may be held;
-    the account nets to one position per pair. In the default run, all 382 trades the optimizer
-    closed ("rebalanced out") were closed by this rule, each switched to the other side of the
-    same pair.
+    the account nets to one position per pair. It never comes up on defaults: only Carry on
+    EUR/USD and USD/JPY get money, one strategy per pair, and all 128 trades close by their own
+    signal (124) or the trailing stop (4). Under Neel's four-strategy default, all 382 trades the
+    optimizer closed were closed by this rule.
   - D5 Drawdown in the optimizer: not used; drawdown and CVaR are only for tuning and reports.
   - D6 Slippage in the optimizer: since 29 Nov (`CHANGES.md` entry 6), every objective works
     from each trade's expected return *after* costs, so a trade's entry and exit costs are in
     the estimate. Max-reward and min-risk also subtract the cost of resizing a position already
     held (not of opening a new one), so the horizon is one trade. Resizes under the minimum trade
     size are skipped. Before that change the estimate was before costs: 4 of the 9 strategy–pairs
-    that got money were negative after costs. Now 5 of 20 qualify.
-  - D7 Unreachable objective: keep current positions and flag the rebalance.
+    that got money were negative after costs. On today's defaults 2 of 15 qualify (Carry on
+    EUR/USD and USD/JPY).
+  - D7 Unreachable objective: keep current positions and flag the rebalance. None of the default
+    run's rebalances is flagged.
   - D8 Size under a ratio objective: hold at the leverage cap (or the currency cap if it binds
-    first).
+    first, which it can't at the default 2×: P4).
   - D10 Margin and stops: requirement = 1 ÷ leverage cap; the cap is checked at rebalances only;
     no margin calls and no margin-breach report; stops are left to strategy design (no portfolio
     constraint); a gapped stop fills at the open; if one bar hits both stop and target, the stop
     fills.
-  - D11 Tuning mechanics: fixed grid per strategy; pairs pooled at equal notional; fixed notional
-    per trade; the app warns when periods overlap. (How the winner is picked is P5.)
-  - D12 Launch scope: all four strategies and all three objectives are built and selected by
-    default. The handover suggests dropping MACD from the default selection. Austin, 29 Nov: the
-    final app has no Nelstein1 (`APP_MAP.md`, "No Nelstein1 in the final app").
+  - D11 Tuning mechanics: fixed grid per strategy; one parameter set per strategy, shared by the
+    pairs it trades, which are pooled at equal notional; fixed notional per trade. The Streamlit
+    page warned when the periods overlap; the desktop app doesn't (P12).
+  - D12 Launch scope: SMA, MACD and Carry, all selected by default, and the three objectives, best
+    Sharpe by default. Nelstein1 is gone (removed 30 Nov, `CHANGES.md` entry 20). The handover
+    suggested dropping MACD from the default selection; on today's defaults its estimate is below
+    zero on every pair, so it gets no money anyway.
 
   Claude's notes: D4, D7, D8, D10, D11 and D12 look workable as built; a covariance on a daily
   clock (Q4 item 1) would change D5 and D6. Nothing reports a margin breach today.
 
 ## Problems
 
-### Setup
-
-- **P3** No EUR/JPY file exists (see Q2).
-
-### Docs
-
-- **P8** The handover's Rebalancing row doesn't match the code it shipped with. It says costs run
-  $16.1k at 1 h to $5.9k at 48 h, the best interval is 48 h at −7.4%, the worst is 12 h at −20.6%,
-  and returns don't trend with the interval. Neel's code at `bca0cdc` gives $17.6k to $9.3k, best
-  48 h at −13.04%, worst 2 h at −25.61%, and returns rising with the interval (rank correlation
-  +0.82). The headline result does match. Full table in `CHANGES.md`, entry 4.
-
 ### Code
 
-- **P4** The currency exposure cap never binds at default settings. A currency's net exposure
-  can't exceed total notional, which the leverage cap already holds to 2×, so a 2× currency cap
-  adds nothing (`fxsim/optimizer.py`, `_scale_to_limits` and the solver constraints). Because the
-  optimizer treats trades as independent, long EUR/USD plus long GBP/USD count as two unrelated
-  bets. D3 relied on this cap to handle co-movement.
+- **P4 The currency exposure cap does nothing (Austin: "let's discuss further").**
+  - **What it's for.** The plan's D3 asked how to handle co-movement between assets: long EUR/USD
+    and long GBP/USD are largely one bet, while long EUR/USD and long USD/CAD partly offset. Its
+    options ran from no correlations to correlations from the pairs' hourly returns. Neel's
+    handover decided "net exposure per currency is tracked and capped" instead (section 5), and
+    `fxsim/optimizer.py` says the cap handles co-movement. The idea: stop the portfolio piling
+    into one currency through several pairs.
+  - **Why it does nothing here.**
+    - Every pair has USD on one side (EUR/JPY was dropped, Q2), so each other currency is in
+      exactly one pair, and its net exposure is that pair's position. In the default run they
+      are identical in every hour. The cap is only a per-pair size limit.
+    - At its default of 2× it equals the leverage cap, so even that limit can't be reached at a
+      rebalance: one position can't be larger than all of them together.
+    - The dollar, the one currency in every position, is exempt. In the default run every
+      position was on the same side of the dollar in all 6,088 hours that held anything (short
+      EUR/USD and long USD/JPY are both long USD), so the whole book was one dollar bet, at 1.99×
+      equity on average.
+    - The "hours above the cap" on Portfolio (EUR 461, JPY 606) are price drift between checks,
+      the same drift that takes leverage above 2×. The cap never changed an order.
+  - **Options raised.** A cap on net dollar exposure (in the default run it would bind whenever
+    anything is held, since every position leans the same way on the dollar); a per-pair cap
+    below the leverage cap (at 1× it would bind in 6,056 of the 6,088 hours); co-movement in the
+    optimizer instead (Q4 item 1); or removing the setting.
 - **P6** Per-trade estimates mix holding times of hours (MACD) and weeks (carry). The max-reward
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
+- **P13 A strategy that can't get money still moves the portfolio (found 30 Nov).**
+  - A check re-optimizes whenever a signal opened or closed. That includes signals of
+    strategy–pairs whose estimate is below zero, which can never be held.
+  - Each re-optimization can resize held positions that have drifted from their target weight.
+  - Two throwaway strategies that never qualified (`CHANGES.md` entry 24) made these changes:
+    - the rebalance log grew from 1,590 to 1,759 entries;
+    - there were 8 more resizing fills;
+    - final equity went from $99,839.92 to $99,831.56.
+  - It matters more as strategies are added. Triggering only on signals that can get money
+    would remove it.
+
+### App
+
+- **P11 The header doesn't stay at the top.** It is meant to (`position: sticky`), but it scrolls
+  away because its wrapper `div` is exactly its own height. It has been so since the app was
+  built. Making it stay would change how the app scrolls, so it was offered to Austin (30 Nov).
+- **P12 Overlapping periods aren't flagged.** The Streamlit page warned when the tuning,
+  estimation and simulation periods overlap ("results are not out-of-sample"). The desktop app's
+  Settings only says "Keep the periods apart", and nothing warns when they do overlap.
 
 ## Resolved
+
+- **Push target (was Q1), 30 Nov.** Neel's repo, `neelbarve/AlgoTradingPortOptim` (Austin: "push
+  to Neel's repo"). Still one batch near the end. The push needs write access there for the
+  GitHub account git signs in with; check that before pushing (Neel can add it as a collaborator).
+- **EUR/JPY (was Q2, P3), 30 Nov.** Dropped (Austin: "we don't care about that pair anymore"). It is
+  out of the code and the README (`CHANGES.md` entry 18), and since entry 21 there is no list of
+  expected pairs at all: the pairs are the candle files in the data folder.
+- **The handover's Rebalancing row (was P8), 30 Nov.** Explained: that row is for SMA, Carry and
+  Nelstein1, the default before MACD was added on 25 Nov, while the rest of the handover's
+  results are for all four strategies. Neel's final code run without MACD reproduces it exactly
+  ($16.1k of costs at 1 hour to $5.9k at 48 hours, best 48 hours at −7.41%, worst 12 hours at
+  −20.60%). The handover is kept as he wrote it; the README says what each of its results covers,
+  and `CHANGES.md` entry 19 has both tables.
+- **Finalize items done, 30 Nov.** The Streamlit page and Nelstein1 removed, with the code and
+  packages only they used (`CHANGES.md` entry 20); pairs from the data folder, each strategy file
+  listing its pairs (entry 21); the About page's two diagrams drawn as SVG (entry 22).
 
 - **Rebalancing's nine blues were too close to tell apart (was P9), 30 Nov.** The equity chart now
   draws your setting in orange on top. The other eight intervals are faint blue lines with one

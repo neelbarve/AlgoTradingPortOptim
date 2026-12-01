@@ -14,12 +14,13 @@ def layout(run):
     est["se"] = est["std_ret"] / np.sqrt(est["n_trades"].clip(lower=1))
     fig = go.Figure()
     for k in r["keys"]:
-        name = compute.STRATEGIES[k].name
-        sub = est[est["Asset"].str.startswith(name.split(" ")[0] if k != "carry" else "Carry") & (est["n_trades"] > 1)]
+        st = compute.STRATEGIES[k]
+        name = st.name
+        sub = est[est["Asset"].str.startswith(f"{st.short} · ") & (est["n_trades"] > 1)]  # assets are named "short · PAIR"
         if sub.empty:
             continue
         q = sub["excess_ret"] > 0
-        color = T.STRATEGY_COLOR.get(k, T.MUTED)
+        color = T.strategy_color(k)
         for flag, symbol in ((True, "circle"), (False, "circle-open")):
             d = sub[q == flag]
             if d.empty:

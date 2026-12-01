@@ -29,8 +29,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .config import PAIRS, REBALANCE_HOURS
+from .config import REBALANCE_HOURS
 from .data import Market
+from .data import currencies as pair_currencies
 from .measures import drawdown_series
 from .optimizer import frontier, optimize_weights
 from .strategies import carry_diff
@@ -106,9 +107,9 @@ def simulate(
     mu = np.array([a.mu for a in assets], dtype=float)
     sigma = np.array([a.sigma for a in assets], dtype=float)
     mu = np.where(np.isfinite(mu), mu, -1.0)  # no estimate -> never held
-    currencies = sorted({c for a in assets for c in PAIRS[a.pair]} - {"USD"})
-    base = [PAIRS[a.pair][0] for a in assets]
-    quote = [PAIRS[a.pair][1] for a in assets]
+    currencies = sorted({c for a in assets for c in pair_currencies(a.pair)} - {"USD"})
+    base = [pair_currencies(a.pair)[0] for a in assets]
+    quote = [pair_currencies(a.pair)[1] for a in assets]
 
     # Index each asset's signal events by bar.
     entries: dict[int, list] = {}

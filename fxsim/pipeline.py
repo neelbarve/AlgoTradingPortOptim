@@ -8,8 +8,9 @@ Each stage is a plain function with a fixed signature, and each replaceable piec
   optimizer   fxsim.optimizer.optimize_weights by default
   schedule    fxsim.portfolio.clock_schedule by default (when the portfolio checks for rebalancing)
 
-Swapping one piece never requires editing another. The Streamlit page calls these same stage
-functions (adding caching around them); run_pipeline chains them for scripts and notebooks.
+Swapping one piece never requires editing another. The desktop app (fxapp/compute.py) calls these same
+stage functions; run_pipeline chains them for scripts and notebooks. A strategy runs only on the pairs
+its file lists (strategy_pairs).
 """
 from dataclasses import asdict, dataclass, field, replace
 
@@ -80,22 +81,23 @@ class PipelineConfig:
     overrides: tuple = ()   # (key, pair, params): parameters that replace the tuned ones
 
 
+def strategy_pairs(key: str, pairs) -> tuple[str, ...]:
+    """The pairs among `pairs` that a strategy trades (the ones its file lists), in the order given."""
+    return tuple(p for p in pairs if p in STRATEGIES[key].pairs)
+
+
 # ---- Stage 1: tuning ------------------------------------------------------
 def tune_stage(market: Market, frames, key: str, pairs, rates, tune_range, execution: Execution,
                tuning: TuningSettings, tuner=tune) -> dict:
-    """Frozen parameters for one strategy, per pair or shared, depending on the block."""
+    """One frozen parameter set per strategy, shared by its pairs: the tuner's pick with those pairs pooled."""
     strat = STRATEGIES[key]
+    pairs = strategy_pairs(key, pairs)
+    if not pairs:
+        raise ValueError(f"{strat.name} trades none of the pairs given")
     i0, i1 = market.window(*tune_range)
-    args = dict(**tuning.kwargs(), **execution.kwargs())
-    if strat.per_pair:
-        reports = {p: tuner(market, frames, key, [p], dict(rates), i0, i1, **args) for p in pairs}
-        frozen = {p: strat.grid[r["labels"].index(r["suggested"])] for p, r in reports.items()}
-    else:
-        r = tuner(market, frames, key, list(pairs), dict(rates), i0, i1, **args)
-        reports = {"*": r}
-        shared = strat.grid[r["labels"].index(r["suggested"])]
-        frozen = {p: shared for p in pairs}
-    return {"frozen": frozen, "reports": reports}
+    report = tuner(market, frames, key, list(pairs), dict(rates), i0, i1, **tuning.kwargs(), **execution.kwargs())
+    params = strat.grid[report["labels"].index(report["suggested"])]
+    return {"frozen": {p: params for p in pairs}, "report": report}
 
 
 # ---- Stage 2: estimation --------------------------------------------------
@@ -140,13 +142,15 @@ def rebalance_sweep(market: Market, assets, sim_range, rates, execution: Executi
 # ---- The whole chain ------------------------------------------------------
 def run_pipeline(market: Market, frames, cfg: PipelineConfig, *, tuner=tune, estimator=estimate_asset,
                  optimizer=optimize_weights, schedule=clock_schedule) -> dict:
+    keys = tuple(k for k in cfg.strategies if strategy_pairs(k, cfg.pairs))
     frozen, reports = {}, {}
-    for key in cfg.strategies:
+    for key in keys:
         t = tune_stage(market, frames, key, cfg.pairs, cfg.rates, cfg.tune_range, cfg.execution, cfg.tuning, tuner)
-        frozen[key], reports[key] = t["frozen"], t["reports"]
+        frozen[key], reports[key] = t["frozen"], t["report"]
     for key, pair, params in cfg.overrides:
-        frozen[key][pair] = params
-    specs = tuple((k, p, frozen[k][p]) for k in cfg.strategies for p in cfg.pairs)
+        if pair in frozen.get(key, {}):
+            frozen[key][pair] = params
+    specs = tuple((k, p, frozen[k][p]) for k in keys for p in frozen[k])
     assets, estimates = estimate_stage(market, frames, specs, cfg.rates, cfg.est_range, cfg.sim_range,
                                        cfg.execution, cfg.portfolio.cash_rate, cfg.portfolio.leverage_cap, estimator)
     sim = portfolio_stage(market, assets, cfg.sim_range, cfg.rates, cfg.execution, cfg.portfolio, optimizer, schedule)

@@ -133,7 +133,8 @@ these numbers as they are.
   −20.6%", "returns do not trend with the interval"). On the shipped code, costs run $17.6k at
   1 hour to $9.3k at 48 hours, the best is 48 hours at −13.04%, the worst is 2 hours at −25.61%,
   and the app's own caption reports returns rising with the interval (rank correlation +0.82).
-  The handover row looks out of date. Logged as P8 in `OPEN_ITEMS.md`.
+  The handover row looks out of date. Logged as P8 in `OPEN_ITEMS.md`. Explained on 30 Nov
+  (entry 19): the row is for SMA, Carry and Nelstein1, the default before MACD was added.
 
 ## 29 Nov 2026
 
@@ -1141,3 +1142,296 @@ these numbers as they are.
     tick labels ($115,000.00) fit beside the plots.
   - **The rebuilt exe** (1 min 10 s), run with `--no-window`: all 34 HTTP checks, and the same
     browser pass on every page as above (58 checks, none failed).
+
+### 18. EUR/JPY dropped
+
+- **Why.** Austin, on open item Q2: "we don't care about that pair anymore". There was never a
+  data file for it; the code, the README and the Streamlit page all said it was waiting for one.
+- **Changes.**
+  - `fxsim/config.py`: `EURJPY` out of `PAIRS`, with the comment saying it would join once its
+    file was added. (Entry 21 then removed `PAIRS` altogether.)
+  - `fxapp/theme.py`: `EURJPY` out of `PAIR_ORDER`. It was last, so no pair's colour changed.
+  - `README.md`: the Data section no longer lists it.
+  - `app.py`, the Streamlit page: its "Not built: EUR/JPY" Assumptions row. With the pair gone
+    from `PAIRS`, the page's "Not loaded yet: EURJPY…" notice no longer showed either. (The page
+    itself went in entry 20.)
+- **A consequence worth knowing.** Every remaining pair has USD on one side, so each other
+  currency now appears in exactly one pair. That is why the currency cap can only ever act as a
+  per-pair limit (open item P4).
+- **Effect.** None on results: no run ever had EUR/JPY data. `load_available` found the five
+  pairs and nothing missing, and the default run was unchanged ($99,839.92).
+- **Not changed.** `docs/APP_MAP.md`'s review of the Streamlit page, which records how the page
+  was, EUR/JPY notices included.
+
+### 19. The handover's Rebalancing row explained (was P8)
+
+- **Why.** Austin: "fix P8 however you deem needed". P8 (found in entry 4): the handover's
+  "Rebalance interval" row doesn't match Neel's code at `bca0cdc`, though its headline does.
+- **Found.** The row is for a different set of strategies. Neel's code run with SMA, Carry and
+  Nelstein1, that is, without MACD, reproduces every figure in it. His final commit (`bca0cdc`)
+  run without MACD and his previous one (`7250846`, from before MACD was added, on its own
+  defaults) give the same table:
+
+  | Every | Final equity | Total return | Costs |
+  |---|---|---|---|
+  | 1 hour | $86,478 | −13.52% | $16,072 |
+  | 2 hours | $87,860 | −12.14% | $13,457 |
+  | 4 hours | $88,479 | −11.52% | $11,405 |
+  | 6 hours | $86,568 | −13.43% | $9,976 |
+  | 8 hours | $91,505 | −8.50% | $9,872 |
+  | 12 hours | $79,397 | −20.60% | $8,556 |
+  | 24 hours | $84,232 | −15.77% | $7,365 |
+  | 30 hours | $82,826 | −17.17% | $6,258 |
+  | 48 hours | $92,589 | −7.41% | $5,900 |
+
+  This is the handover's row: costs "$16.1k at 1 h to $5.9k at 48 h", "best 48 h −7.4%, worst
+  12 h −20.6%", and returns that don't trend with the interval (rank correlation −0.07). Its
+  4-hour line is the handover's "Without MACD: $88,479 (−11.5%)". So the row was measured before
+  MACD joined the default on 25 Nov and wasn't re-run with it; everything else in the handover's
+  results is for all four strategies. Nothing in the code is wrong.
+- **With MACD the row reads differently** (entry 4's table): costs $17,581 at 1 hour to $9,299
+  at 48 hours, best 48 hours at −13.04%, worst 2 hours at −25.61%, and returns rising with the
+  interval (+0.82). Neither table is today's: the defaults changed in entries 5–8.
+- **The fix.**
+  - `docs/Team_Handover.pdf` is kept as Neel wrote it, since it is his dated record.
+  - `README.md` now says, under the working documents, what each of the handover's results is
+    for, and points here and to entry 4.
+  - Entry 4's "Found while checking" now points here.
+  - `docs/OPEN_ITEMS.md`: P8 is resolved with this answer.
+- **How it was checked.** Each commit was exported with `git archive` into a scratch folder,
+  leaving the project untouched, and run headless on the project's candle files with that
+  version's own defaults.
+
+### 20. The Streamlit page and Nelstein1 removed, with what only they used
+
+- **Why.** Austin, from the finalize list: "Remove the Streamlit page and Nelstein1, plus the code
+  and packages only they use." The desktop app replaced the Streamlit page, and the final app has
+  no Nelstein1 (decided 29 Nov).
+- **Removed files.**
+  - `app.py`: the Streamlit page, 1,890 lines (sidebar and 12 tabs).
+  - `fxsim/strategies/nelstein.py`: Nelstein1, 464 lines, with its compiled numba loops.
+  - `fxsim/study.py`: the Nelstein1 robustness study, 343 lines.
+  - `fxsim/seasonality.py`: the seasonal models behind the Streamlit page's Seasonality tab,
+    173 lines. Nothing in the desktop app used it; its findings live on as the Seasonality
+    write-up on the Studies page.
+  - The git-ignored leftovers: numba's compiled-code cache files for Nelstein1 and the removed
+    modules' `.pyc` files.
+- **Code that only they used.**
+  - `fxsim/strategies/base.py`: the `per_pair` field (Nelstein1 was tuned for each pair
+    separately) and the `own_stops` and `stop_note` fields (its own stops).
+  - `fxsim/pipeline.py`, `tune_stage`: the per-pair branch. Each strategy now has one frozen set,
+    shared by its pairs, and the function returns its report as `"report"` (was `"reports"`
+    keyed `"*"`). The docstring no longer mentions the Streamlit page.
+  - `fxsim/measures.py`: `PERCENT_MEASURES`, read only by the Streamlit page.
+  - `fxsim/runner.py`: the docstring's list of Nelstein1 options.
+  - `fxapp/settings.py`: `APP_STRATEGIES`, which existed to leave Nelstein1 out of the app. The
+    Settings page now offers every registered strategy, and the default (`None`) selects them
+    all.
+- **Packages.** `streamlit`, `numba` (only Nelstein1) and `statsmodels` (only the seasonal
+  models) are out of `requirements.txt`. `FXPortfolio.spec` still excludes them, so an install
+  that has them doesn't bundle them, but its three excludes for the removed `fxsim` modules
+  went.
+- **Text that named them.**
+  - `README.md`: the Streamlit run command, its lines in the layout and code tables, the pointer
+    to `nelstein.py` as the example of a strategy with its own stops, and the no-app example
+    (now SMA, MACD and Carry; checked to run).
+  - `fxapp/studies/seasonality.md`: its Method section now says where the code went (removed
+    30 Nov; in the git history at commit `1d6c8f1` and earlier).
+  - `fxapp/studies/what-moves-fx.md`: two suggestions that named Nelstein1 now name the
+    remaining strategies. `research/` (Neel's report) is unchanged.
+- **Not changed.** `docs/APP_MAP.md`'s review of the Streamlit page, kept as the record of what
+  it was, and the history in this file.
+- **Effect.** None on results. The default run's fingerprint was taken before the removal and
+  after entry 21 and is identical: final equity $99,839.92, 128 trades, 549 fills, the hourly
+  equity, the fills, the positions, the currency exposure, the 15 strategy–pairs' estimates, the
+  tuning picks, and the final equity and fills at every interval of the rebalance sweep.
+- **Checked.** No Streamlit process was running when the page was removed.
+
+### 21. Pairs come from the data folder; each strategy file lists its pairs
+
+- **Why.** Austin, from the finalize list: "Take the pairs from the data folder instead of a
+  fixed list, with each strategy file listing its pairs." It was decided on 29 Nov ("just take
+  what data is given, expect no list, strategies are built per pair and strat files will list
+  what pairs they have strats for"; `APP_MAP.md` section 11).
+- **The engine.**
+  - `fxsim/data.py`:
+    - `find_pairs` lists every pair with a `<PAIR>_1h_*.csv` file in the folder.
+    - `currencies` reads a pair's two currencies from its six-letter name.
+    - `load_available` loads the pairs `find_pairs` finds and returns them; there is no
+      "missing" list any more.
+    - `quote_to_usd` takes the quote currency from the name.
+  - `fxsim/config.py`: `PAIRS` and the unused `CURRENCIES` are gone. A comment says where the
+    pairs come from, and that a currency with no placeholder rate starts at 0% in Settings.
+  - `fxsim/strategies/base.py`: a strategy must now list its pairs (a `pairs` field with no
+    default). `carry_diff` reads the currencies from the name. SMA, MACD and Carry each list all
+    five pairs.
+  - `fxsim/pipeline.py`:
+    - `strategy_pairs` picks the pairs a strategy trades.
+    - `tune_stage` tunes each strategy on its own pairs.
+    - `run_pipeline` skips a strategy that trades none of the pairs given and builds each
+      strategy's assets on its own pairs.
+  - `fxsim/portfolio.py`: the currencies come from the name.
+- **The app.**
+  - `fxapp/compute.py`:
+    - `market` loads every file. It puts the five familiar pairs first and any others after them
+      by name, so the order of everything shown, and of the assets, is as before.
+    - A run tunes and estimates each strategy on the selected pairs its file lists, and keeps
+      that list (`pairs_of`).
+    - The run's pairs are the ones some strategy trades.
+    - The Strategy trades page backtests a strategy on its own pairs.
+  - `fxapp/theme.py`: a new pair gets one of the colours the five leave free, the same one from
+    run to run, and `pair_sort_key` gives the order above.
+  - `fxapp/settings.py`: the rates cover every currency the pairs use; a new one starts at 0%.
+  - `fxapp/pages/settings_page.py`: the interest-rate boxes use pattern-matching ids, so Run
+    reads whatever currencies there are. Before, it read a fixed list of six set when the app
+    started. The Pairs help line says each strategy trades the pairs its file lists.
+  - `fxapp/pages/strategy.py`: the pair list follows the chosen strategy (a new callback,
+    `pairs_for`).
+  - `fxapp/pages/data.py`: the file-check table has a "Strategies that trade it" column, and its
+    note says every file is a pair and a strategy trades the pairs its file lists.
+  - `fxapp/pages/tuning.py` and `about.py`: tuning is described as running "on the pairs it
+    trades". About's account rule takes the currencies whose profits convert to USD from the
+    pairs (CAD and JPY today).
+  - `README.md`: the Data section, the strategy example (with `pairs=`), and how to add a
+    strategy to the built app.
+- **Effect.** None on results; see the fingerprint in entry 20. The README's no-app example,
+  which keeps the pairs in name order, also ends at $99,839.92.
+- **Checked in headless Edge.**
+  - Data shows "SMA, MACD, Carry" for every pair.
+  - Settings has six rate boxes. Typing a JPY rate of 0.85 and pressing Run carried it into the
+    settings the new run uses: About listed "JPY 0.85". This was checked on the source server
+    and on the exe.
+  - On Strategy trades, picking SMA crossover redrew the page for it, and the pair list held its
+    five pairs.
+  - All 192 formula overlays passed (97 on fresh loads, 95 moving with the tabs), as did the
+    dollar-format check on all 12 pages. There were no JavaScript errors.
+
+### 22. The About page's two diagrams drawn as pictures
+
+- **Why.** Austin, from the finalize list: "Draw the About page's two diagrams as pictures;
+  they're numbered lists right now." `APP_MAP.md` section 4 specified them as SVG.
+- **New: `fxapp/diagrams.py`.** It builds both diagrams as SVG from the current settings.
+  - **"Before trading, done once":** five steps with arrows.
+    - Hourly candles: the number of pairs, on one clock, gaps not filled.
+    - Strategies: the selected ones.
+    - Tune: walk-forward's pick, with the tuning period.
+    - Estimate: return after costs, and risk, with the estimation period.
+    - Trade: the hourly loop below, with the simulation period.
+  - **"While trading, on every hourly bar":** a flowchart.
+    - The bar closes.
+    - "Exit signal or stop hit?" If yes, close it now: an exit fills at the next open, a stop
+      inside the bar.
+    - "Rebalance check due?" (every N hours). If yes: "A signal opened or closed, or leverage
+      above the cap?" If yes, the optimizer sets the weights, within the leverage and currency
+      caps.
+    - One net order per pair, at the open, with its costs.
+    - Hold to the next bar: carry, the trailing stop, the cash rate.
+    - Record, then back to the top for the next bar.
+    - When no check is due and entries between checks are on: "New signal waiting, and an exit
+      freed capital?" If yes, it takes the freed capital, shared by return ÷ variance. Every
+      "no" leads to hold.
+    - The numbers are this run's: 4 hours, 2×, 0.01% and 4% on defaults.
+  - **How it's drawn.** The SVG goes into the page inline, through
+    `dcc.Markdown(dangerously_allow_html=True)`, so its colours come from the page's CSS
+    variables and follow the Light | Dark switch without a redraw. Arrowheads are plain
+    triangles rather than SVG markers, so nothing depends on element ids.
+  - **Read aloud.** Each diagram is `role="img"`, with an `aria-label` and a `<title>` that give
+    its whole flow in words.
+- **Changed.**
+  - `fxapp/pages/about.py`: the two lists are replaced by the diagrams, with a caption ("Diamonds
+    are questions; follow yes or no. …").
+  - `fxapp/assets/style.css`: the `.dg-*` rules are added, and the lists' `.chain`, `.loop` and
+    `.branch` rules are removed.
+- **Checked in headless Edge,** on the source server and on the exe, in both themes:
+  - both diagrams are drawn, each inside its card, with every label inside the picture;
+  - the setup diagram has 5 steps and the loop 4 questions;
+  - the old lists are gone;
+  - the colours follow the theme (box fill and ink were read back in each);
+  - there were no JavaScript errors.
+
+  Screenshots were looked over in both themes.
+
+### 23. Open items brought up to date (no code change)
+
+- **Why.** Austin answered Q1, Q2, P4 and P8, and asked for the list "updated to the current
+  project".
+- **`docs/OPEN_ITEMS.md`.**
+  - **Q1 resolved.** The push goes to Neel's repo, still as one batch near the end. It needs
+    write access there for the account git signs in with.
+  - **Q2 and P3 resolved.** EUR/JPY is dropped (entry 18).
+  - **P8 resolved** (entry 19).
+  - **P4 kept open** for discussion, with what the cap is for, why it can't act on these pairs,
+    and numbers from the default run.
+  - **The plan-decision notes (D4–D12) restated for the app as it is:**
+    - D4 never comes up on defaults;
+    - 2 of 15 strategy–pairs qualify;
+    - no rebalance is flagged unreachable;
+    - the desktop app has no period-overlap warning;
+    - Nelstein1 is gone.
+  - **Q4's item 5 dropped.** Its report timing was settled as not a concern (Q6), and its note on
+    splitting the Streamlit `app.py` no longer applies.
+  - **Two new problems.** P11: the header isn't pinned. P12: the desktop app doesn't flag
+    overlapping periods, though the Streamlit page did.
+- **`docs/APP_MAP.md`.** The three finalize items done in entries 20–22 moved to "Finalize items
+  done"; section 11's decision is marked done.
+- **The rebuilt exe** (1 min 21 s) passed all 34 HTTP checks and every browser check in entries
+  21 and 22, plus the 97 formula overlays on fresh loads. None of numba, streamlit or
+  statsmodels is in its `_internal` folder.
+
+### 24. Documentation for Neel, and two fixes so new strategies show properly
+
+- **Why.** Austin: "update documentation for partner, we're pushing for them to build strategies
+  on top of what we have, we will continue making edits after". Written for Neel. He knows his
+  own code as of the handover but not the changes since.
+- **New: `docs/STRATEGY_GUIDE.md`,** how to build a strategy on the current code:
+  - **The steps:** a module in `fxsim/strategies/`, its `pairs`, the app, and the two lines the
+    exe needs.
+  - **A signal strategy,** with a worked example: what `signal()` receives and must return, the
+    look-ahead rule, and what the engine does with the signal.
+  - **Every field of `register(...)`,** noting that `default` is read by nothing at present.
+  - **A strategy with its own `backtest()`,** with a worked example that has its own stop, and
+    which shared options to pass on.
+  - **How a strategy is judged:** tuning, estimation and the portfolio, with the bar to clear.
+    That is the round-trip cost by pair (2.80–3.26 bp), the cash hurdle (about 0.55 bp per day
+    held), and a table of the current strategies' 2023 estimates.
+  - **That a strategy which never gets money still changes the portfolio** (P13).
+  - **How to try it,** from Python and in the app; checks before sharing; and where the code is.
+- **New: `docs/HANDBACK.md`,** the short version of `CHANGES.md` for Neel:
+  - the app and its default result;
+  - each rule change, with the default run after it, from $79,706 to $99,799;
+  - the code changes that matter when building strategies;
+  - the open items worth knowing;
+  - how to work alongside our edits: pull, a branch of his own, strategies in new files, and
+    asking Austin before touching shared files.
+- **`README.md`:** a pointer to both at the top, both in the working-documents table, and a link
+  from "Adding a strategy" to the guide.
+- **Fixed, found by running a new strategy through the app:**
+  - **Estimation page, matching rows to a strategy.** Each strategy's points were picked by the
+    first word of its name (with Carry special-cased). They are now picked by its short label,
+    which is how its assets are named ("Mom · EURUSD"). A strategy called "Momentum
+    (time-series)" with the short label "Mom" would have had no points on the chart. The three
+    current strategies match exactly as before.
+  - **Colours.** A strategy other than SMA, MACD and Carry was drawn grey on the Estimation
+    chart. `theme.strategy_color` now gives it the next colour those three leave free, in
+    registry order, so it doesn't change with what is selected.
+- **How it was checked.**
+  - **A scratch copy** of the code and data, with two throwaway strategies added:
+    - Momentum: a signal strategy on EUR/USD, GBP/USD and USD/JPY only;
+    - Range breakout: its own `backtest()`, replacing the shared trailing stop with its own.
+  - **The pipeline:** 23 strategy–pairs. Momentum was tuned and estimated on its three pairs
+    only, and the breakout tuned its stop. Neither qualified for money.
+  - **The app, in headless Edge:**
+    - both strategies were in Settings, selected, and named in Home's subtitle;
+    - the Estimation chart and table had both, each strategy in its own colour, with 3 + 5 rows;
+    - Tuning had a section for each;
+    - on Strategy trades, Momentum's pair list held exactly its three pairs, and the breakout
+      page drew;
+    - Data listed which strategies trade each pair;
+    - About carried Momentum's notes, and the setup diagram said "5 strategies";
+    - there were no JavaScript errors.
+  - **HTTP:** the 31 route and theme checks that ran all passed. The run then stopped at the
+    saved-theme check, which looks for its file in another test folder.
+  - **The guide's two Python snippets** ran: the one-pair backtest, and the pipeline with "mom"
+    added.
+  - **The real project:** the default run is unchanged. The fixes only change how a strategy
+    other than the three is drawn.

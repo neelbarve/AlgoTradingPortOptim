@@ -21,8 +21,9 @@ a = Analysis(
     datas=datas,
     hiddenimports=["fxsim.strategies.sma", "fxsim.strategies.macd", "fxsim.strategies.carry",
                    "webview.platforms.edgechromium", "webview.platforms.winforms"],
-    excludes=["numba", "llvmlite", "streamlit", "statsmodels", "fxsim.strategies.nelstein", "fxsim.study",
-              "fxsim.seasonality", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5", "PyQt6", "PySide2", "PySide6"],
+    # Nothing in the app imports these; excluded so an install that has them doesn't bundle them.
+    excludes=["numba", "llvmlite", "streamlit", "statsmodels", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5",
+              "PyQt6", "PySide2", "PySide6"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

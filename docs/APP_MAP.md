@@ -43,13 +43,15 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 - The order blotter is now called **Orders sent to market**, and every dollar figure shows cents
   ($50.00, not $50): tiles, text, tables, chart axes and hovers (`CHANGES.md` entry 17).
 
+**Finalize items done (30 Nov, `CHANGES.md` entries 20 to 22):**
+- The Streamlit page (`app.py`) is removed, along with what went with Nelstein1 (`nelstein.py`,
+  `study.py`, per-pair tuning, own stops, numba, the study tab) and what only the Streamlit page
+  used (`fxsim/seasonality.py`, statsmodels, streamlit). They are in the git history.
+- The pairs come from the data folder; `config.PAIRS` is gone, and each strategy file lists its
+  pairs (section 11). EUR/JPY was dropped first (entry 18).
+- The About page's two diagrams are drawn as SVG (`fxapp/diagrams.py`).
+
 **Still to do when finalizing:**
-- Remove the Streamlit page (`app.py`) along with what goes with Nelstein1: `nelstein.py`,
-  `study.py`, per-pair tuning, own stops, numba, and the study tab. Also remove what only the
-  Streamlit page used: `fxsim/seasonality.py`, statsmodels and streamlit.
-- Pairs from the data folder instead of `config.PAIRS`, and each strategy file listing its pairs
-  (section 11).
-- The About page's two diagrams, now numbered lists, drawn as SVG.
 - Improve the Home equity chart (Austin's note on section 1).
 - Austin's finishing touches.
 
@@ -1033,6 +1035,8 @@ sits on the Portfolio page under the positions-by-pair chart.
   - `config.PAIRS` (a fixed list that expects EUR/JPY) and the "Not built: EUR/JPY" Assumptions
     row go. `config.PAIRS` also maps each pair to its two currencies, which exposure and
     conversion to USD need; that can come from the pair's six-letter name instead.
+  - **Done 30 Nov** (`CHANGES.md` entries 18 and 21): EUR/JPY is dropped, `config.PAIRS` is gone,
+    the currencies come from the name, and the Data page shows which strategies trade each pair.
 
 ## 12. Assumptions
 

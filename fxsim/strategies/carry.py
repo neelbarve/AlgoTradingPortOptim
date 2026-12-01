@@ -33,6 +33,7 @@ CARRY = register(CarryTrade(
     param_names=("trend",),
     grid=((50,), (100,), (200,), (400,)),
     default=(200,),
+    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
     no_trade_hint=f"the interest-rate gap is under {CARRY_MIN_DIFF} percentage points",
     notes=(("Carry trade", "The trend filter that splits carry into separate trades is a placeholder rule."),),
     order=20,

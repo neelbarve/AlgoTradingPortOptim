@@ -16,7 +16,7 @@ def backtest(market: Market, frames: dict[str, pd.DataFrame], key: str, pair: st
     """Backtest one strategy on one pair over bars [i0, i1).
 
     Shared execution options: notional, trail_pct, target_pct, commission_pct, slip_vol_mult.
-    A block may accept more (Nelstein1: mode, s1_mode, delay, trend_k).
+    A block may accept options of its own; the ones it doesn't use are ignored.
     """
     return STRATEGIES[key].backtest(market, frames, pair, params, dict(rates), i0, i1, **options)
 

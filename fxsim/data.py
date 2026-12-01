@@ -1,13 +1,25 @@
 """Load the hourly candle files and put the pairs on one shared time grid."""
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .config import DATA_DIR, HOUR_VOL_DAYS, PAIRS, SECONDS_PER_YEAR, VOL_WINDOW
+from .config import DATA_DIR, HOUR_VOL_DAYS, SECONDS_PER_YEAR, VOL_WINDOW
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
+FILE_NAME = re.compile(r"^([A-Z]{6})_1h_.*\.csv$")  # e.g. EURUSD_1h_2020-07-01_to_2025-06-30_UTC.csv
+
+
+def currencies(pair: str) -> tuple[str, str]:
+    """'USDJPY' -> ('USD', 'JPY'): the base and quote currency, read from the pair's six-letter name."""
+    return pair[:3], pair[3:]
+
+
+def find_pairs(data_dir: Path = DATA_DIR) -> list[str]:
+    """Every pair with a 1-hour candle file in the folder, in name order. There is no fixed list: a new file adds a pair."""
+    return sorted({m.group(1) for f in Path(data_dir).glob("*_1h_*.csv") if (m := FILE_NAME.match(f.name))})
 
 
 def load_pair(pair: str, data_dir: Path = DATA_DIR) -> pd.DataFrame | None:
@@ -22,16 +34,9 @@ def load_pair(pair: str, data_dir: Path = DATA_DIR) -> pd.DataFrame | None:
     return df[COLUMNS].astype(float)
 
 
-def load_available(data_dir: Path = DATA_DIR) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """Load every configured pair that has a file. Returns (frames, missing pairs)."""
-    frames, missing = {}, []
-    for pair in PAIRS:
-        df = load_pair(pair, data_dir)
-        if df is None:
-            missing.append(pair)
-        else:
-            frames[pair] = df
-    return frames, missing
+def load_available(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:
+    """Load every pair that has a candle file in the folder."""
+    return {pair: load_pair(pair, data_dir) for pair in find_pairs(data_dir)}
 
 
 def align(frames: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
@@ -67,7 +72,7 @@ def quality_table(raw: dict[str, pd.DataFrame], aligned: dict[str, pd.DataFrame]
 
 def quote_to_usd(pair: str, frames: dict[str, pd.DataFrame]) -> np.ndarray:
     """USD value of one unit of the pair's quote currency at each bar's close."""
-    quote = PAIRS[pair][1]
+    quote = currencies(pair)[1]
     n = len(frames[pair])
     if quote == "USD":
         return np.ones(n)

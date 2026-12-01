@@ -26,5 +26,6 @@ SMA = register(SMACrossover(
     param_names=("fast", "slow"),
     grid=tuple((f, s) for f in (10, 20, 40) for s in (80, 120, 200)),
     default=(20, 120),
+    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
     order=10,
 ))

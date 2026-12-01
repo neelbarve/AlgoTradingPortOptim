@@ -1,6 +1,6 @@
 """Strategy trades: each strategy on its own, outside the portfolio."""
 import plotly.graph_objects as go
-from dash import Input, Output, State, dcc, html
+from dash import Input, Output, State, dcc, html, no_update
 
 from .. import compute
 from .. import formulas as F
@@ -15,14 +15,15 @@ def layout(run):
     r = run.result
     keys = list(r["keys"])
     first = "carry" if "carry" in keys else keys[0]
-    pair = "USDJPY" if "USDJPY" in r["pairs"] else r["pairs"][0]
+    pairs = r["pairs_of"][first]
+    pair = "USDJPY" if "USDJPY" in pairs else pairs[0]
     controls = html.Div(className="controls", children=[
         html.Label(["Strategy", dcc.Dropdown(id="st-key", options=[{"label": compute.STRATEGIES[k].name, "value": k} for k in keys],
                                              value=first, clearable=False)], className="control"),
         html.Label(["Period", dcc.Dropdown(id="st-period", options=[{"label": n, "value": k} for k, n in PERIODS],
                                            value="sim", clearable=False)], className="control"),
         html.Label(["Pair, for the trade-by-trade view", dcc.Dropdown(
-            id="st-pair", options=[{"label": T.pair_name(p), "value": p} for p in r["pairs"]], value=pair, clearable=False)],
+            id="st-pair", options=_pair_options(pairs), value=pair, clearable=False)],
             className="control"),
     ])
     return page(
@@ -33,6 +34,10 @@ def layout(run):
         controls,
         dcc.Loading(html.Div(id="st-body", children=body(run, first, "sim", pair)), type="dot", color="var(--accent)"),
     )
+
+
+def _pair_options(pairs):
+    return [{"label": T.pair_name(p), "value": p} for p in pairs]
 
 
 def body(run, key, period, pair):
@@ -148,6 +153,16 @@ def one_pair(run, key, period, pair, res):
 
 
 def register(app):
+    @app.callback(Output("st-pair", "options"), Output("st-pair", "value"), Input("st-key", "value"),
+                  State("st-pair", "value"), State("active", "data"), prevent_initial_call=True)
+    def pairs_for(key, pair, active):
+        """The pair list holds the pairs the chosen strategy trades."""
+        run = compute.ensure(active)
+        if not run.done or key not in run.result["pairs_of"]:
+            return no_update, no_update
+        pairs = run.result["pairs_of"][key]
+        return _pair_options(pairs), (pair if pair in pairs else pairs[0])
+
     @app.callback(Output("st-body", "children"), Input("st-key", "value"), Input("st-period", "value"),
                   Input("st-pair", "value"), State("active", "data"), State("theme", "data"), prevent_initial_call=True)
     def update(key, period, pair, active, mode):

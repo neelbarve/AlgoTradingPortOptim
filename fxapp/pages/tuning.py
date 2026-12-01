@@ -61,7 +61,7 @@ def layout(run):
     return page(
         "Strategy tuning",
         f"Each parameter set is backtested over the tuning period ({r['ranges']['tune'][0]} to {r['ranges']['tune'][1]}) on the "
-        f"selected pairs, pooled at equal notional, with all costs and the trailing stop, and scored by {measure}. The frozen set "
+        f"pairs each strategy trades, pooled at equal notional, with all costs and the trailing stop, and scored by {measure}. The frozen set "
         f"is walk-forward's next pick: the best set over the last {s['train_months']} months of the tuning period. The earlier "
         f"walk-forward windows and {s['folds']}-fold cross-validation show how that way of choosing holds up out of sample. "
         "Picking another set re-runs the portfolio with it.",

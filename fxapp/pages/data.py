@@ -22,8 +22,11 @@ def layout(run, settings):
         v = mk.pairs[p].vol * 1e4
         cost.append([T.pair_name(p), T.num(v.mean()), T.num(v.mean() * slip), T.num(np.quantile(v, 0.95) * slip),
                      T.num(comm * 100), T.num(2 * (v.mean() * slip + comm * 100))])
+    def listed_by(p):
+        return ", ".join(st.short for st in compute.STRATEGIES.values() if p in st.pairs) or "none"
+
     checks = [[T.pair_name(x["Pair"]), f"{x['Bars in file']:,}", x["First bar (UTC)"], x["Last bar (UTC)"], f"{x['Missing values']:,}",
-               f"{x['High/low errors']:,}", f"{x['Gaps inside the week']:,}", f"{x['Bars dropped to align']:,}"]
+               f"{x['High/low errors']:,}", f"{x['Gaps inside the week']:,}", f"{x['Bars dropped to align']:,}", listed_by(x["Pair"])]
               for x in q.to_dict("records")]
     return page(
         "Hourly candles",
@@ -37,6 +40,7 @@ def layout(run, settings):
                   "follows the hour of the day, so busy London and New York hours cost more."),
         card("File checks",
              simple_table(["Pair", "Bars in file", "First bar (UTC)", "Last bar (UTC)", "Missing values", "High/low errors",
-                           "Gaps inside the week", "Bars dropped to align"], checks, right=[1, 4, 5, 6, 7]),
-             note="An hour missing from any pair is dropped from every pair, so all pairs share one clock. Nothing is filled in."),
+                           "Gaps inside the week", "Bars dropped to align", "Strategies that trade it"], checks, right=[1, 4, 5, 6, 7]),
+             note="Every candle file in the folder is a pair; a new file adds one. A strategy trades the pairs its file lists. "
+                  "An hour missing from any pair is dropped from every pair, so all pairs share one clock. Nothing is filled in."),
     )

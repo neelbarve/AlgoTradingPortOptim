@@ -16,8 +16,6 @@ MEASURES = {
     "calmar": ("Calmar", "Ratio", True),
 }
 
-PERCENT_MEASURES = {"total_return", "annual_return", "std", "downside_dev", "max_drawdown", "cvar"}
-
 
 def compute_measures(
     returns: np.ndarray,

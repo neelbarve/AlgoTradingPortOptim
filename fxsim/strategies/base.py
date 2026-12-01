@@ -8,13 +8,14 @@ Two ways to write a block:
                   The shared engine trades it (next-open fills, trailing stop, costs, carry).
   Strategy        implement backtest() (and optionally returns()) yourself, for strategies that
                   manage their own state or stops. Return a BacktestResult like the engine does.
+Each block lists the pairs it trades (`pairs`); the app runs it on those of them that have a candle file.
 Call register() on an instance in the block's module; the package finds modules on its own.
 """
 from dataclasses import dataclass
 
 import numpy as np
 
-from ..config import PAIRS
+from ..data import currencies
 from ..engine import BacktestResult, run_backtest
 
 REGISTRY: dict[str, "Strategy"] = {}
@@ -25,7 +26,7 @@ ENGINE_OPTIONS = ("notional", "trail_pct", "target_pct", "commission_pct", "slip
 
 def carry_diff(pair: str, rates: dict[str, float]) -> float:
     """Base rate minus quote rate, in percent a year. What a long earns."""
-    base, quote = PAIRS[pair]
+    base, quote = currencies(pair)
     return rates[base] - rates[quote]
 
 
@@ -42,11 +43,9 @@ class Strategy:
     param_names: tuple[str, ...]
     grid: tuple[tuple, ...]           # parameter sets the tuner searches
     default: tuple
-    per_pair: bool = False            # tuned and frozen separately for each pair
-    own_stops: bool = False           # ignores the shared trailing stop and take-profit
-    stop_note: str = ""               # how its own stops work (shown when own_stops)
+    pairs: tuple[str, ...]            # the pairs it trades, e.g. ("EURUSD", "USDJPY")
     no_trade_hint: str = ""           # why a pair can show no trades
-    notes: tuple[tuple[str, str], ...] = ()   # (topic, rule) rows for the Assumptions tab
+    notes: tuple[tuple[str, str], ...] = ()   # (topic, rule) lines for the About page
     order: int = 100                  # position in lists
 
     def label(self, params: tuple) -> str:
