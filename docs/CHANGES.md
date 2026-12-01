@@ -953,3 +953,191 @@ these numbers as they are.
     - Run with `--no-window`, it passed all 34 HTTP checks.
     - In headless Edge, its Rebalancing page showed the five tiles above, all on one row at the
       window's default width. The screenshot was looked over.
+
+### 16. ƒx formula buttons on every metric
+
+- **Why.** Austin: "for the metrics like sharpe, sortino, calmar, profit factor, include a
+  "formula" button that creates a small overlay of the formula used in nice human readable
+  formatting, verify all formulas and the overlays, check everywhere they appear".
+- **What it is.**
+  - A small **ƒx** button beside a metric's name opens an overlay with three parts:
+    - the formula, drawn as math;
+    - its terms in words, with this run's numbers (cash rate, notional, leverage cap, and so on);
+    - a line on what it is measured on.
+  - The math is MathJax, through `dcc.Markdown(mathjax=True)`. MathJax ships inside Dash, so it
+    works offline and in the exe, and it takes the theme's ink.
+  - **One overlay is open at a time.**
+    - It opens under its button, above it when there's no room below, or held inside the window.
+      If it is taller than the window, it scrolls inside itself.
+    - It follows the page as it scrolls.
+    - It closes on a second click, a click outside, Escape (which returns focus to the button) or
+      a resize.
+    - It is placed against the window, so a table that scrolls sideways can't clip it.
+  - The code: the new `fxapp/formulas.py` (every formula), `components.formula`, `metric` and
+    `formula_content`, and the new `fxapp/assets/formula.js`.
+- **Where: 97 buttons.**
+  - **Home (4):** total return, max drawdown, Sharpe, win rate.
+  - **Portfolio (10):** the seven return and risk tiles, the objective in the intro, the Drawdown
+    chart, and average leverage.
+  - **Trades (6):** win rate, profit factor, average win, average loss, net P&L per trade,
+    average hours held.
+  - **Strategy trades (19):**
+    - in the per-pair table: win rate, profit factor, return, max drawdown, Sharpe;
+    - the 13 one-pair tiles that are metrics;
+    - the Drawdown chart.
+  - **Rebalancing (10):**
+    - three chart titles;
+    - the best total return, best Sharpe and smallest max drawdown tiles;
+    - the table's total return, Sharpe, max drawdown and average leverage.
+  - **Estimation (8):** the chart, plus the before costs, after costs, after costs and cash, Std,
+    standard error, win rate and hours held columns.
+  - **Optimizer (3):** the "qualifies" note, the rebalance log's expected return and risk, and the
+    efficient frontier.
+  - **Tuning (10 per strategy, so 30):**
+    - the next-pick, out-of-sample and K-fold tiles;
+    - the walk-forward and K-fold charts;
+    - mean test fold, worst fold, full period, in-sample and out-of-sample.
+  - **Settings (2):** the tuning objective and the portfolio objective. These overlays follow the
+    dropdowns.
+  - **About (5):** the tuning score, the two estimates, the objective, and drawdown.
+- **The formulas, from the code.** Each metric is shown in the version its page uses.
+  - **The three bases:**
+    - **portfolio:** hourly returns compound, $E_t = \prod(1 + r_s)$;
+    - **strategy:** a fixed 100,000 USD notional, so returns add, $E_t = 1 + \sum r_s$;
+    - **tuning:** returns pooled across the pairs at equal notional, at a fixed notional.
+  - **Measures:**
+    - a year is $H$ = 6,240 trading hours;
+    - Sharpe and Sortino take the annualized return less the cash rate;
+    - Calmar takes no cash;
+    - the standard deviation is the sample one ($n - 1$), times $\sqrt{H}$;
+    - downside deviation averages over every hour, with gains counted as zero;
+    - max drawdown counts the start as the first peak.
+  - **Trade statistics:**
+    - a trade at exactly zero P&L is not a win;
+    - it counts among the losses for average loss and profit factor.
+  - **Estimation:**
+    - the cash hurdle is $c \cdot (1/L) \cdot \bar h / 8{,}766$, in clock hours;
+    - the standard deviation is measured before costs;
+    - SE $= s/\sqrt N$.
+  - **Optimizer:** the best Sharpe mix is $w_i \propto \mu_i/\sigma_i^2$, scaled to the caps. The
+    other two objectives and the frontier are written out as their optimization problems.
+  - **Tuning:** each score is defined, and the measure's own formula follows.
+- **Verified.**
+  - **The formulas.** A separate script recomputed every number from raw returns and trades,
+    using only what the overlays state and not `fxsim.measures`. 970 comparisons, all equal:
+    - the portfolio's measures, trade statistics, drawdown series and average leverage;
+    - all 9 rebalancing intervals;
+    - all 45 strategy runs (3 strategies × 3 periods × 5 pairs), including the drawdown chart;
+    - the 13 estimation rows with two or more trades;
+    - all 29 tuning parameter sets: full period, mean test fold and worst fold;
+    - all 18 walk-forward windows, in-sample and out-of-sample;
+    - the 3 stitched out-of-sample scores;
+    - the optimizer's chosen point, rebuilt from $\mu/\sigma^2$ and the caps.
+  - **Found while checking, and written into the overlays:**
+    - **Target versus traded weights.** The rebalance log's expected return and risk, and the
+      frontier's chosen point, are the optimizer's weights. The traded weights can differ where
+      resizing a held position by less than the smallest-resize setting was skipped. At the
+      last rebalance, one weight was left as it was: the traded weights sum to 2.0004 against
+      the target's 2.0000.
+    - **Window start.** The walk-forward windows run from the tuning period's first bar, 04:00
+      UTC, not midnight.
+    - **Before- and after-cost spread.** The Estimation chart's ±2 standard-error bars use the
+      standard deviation before costs, around the mean after costs. After costs it differs by at
+      most 0.2% here (median 0.06%), so the bars are effectively the same.
+  - **About fix:** the Estimation rule now says the risk is measured before costs, as the code
+    does.
+  - **The overlays, in a real browser** (headless Edge, real clicks):
+    - **Every page, loaded fresh:** each of the 97 overlays opened beside its button, or held
+      inside the window, and was not hidden behind anything. Every math piece was drawn exactly
+      once (checked against the formula's count), its title matched its button, and Escape
+      closed it and returned focus.
+    - **Coverage:** every tile, table column and chart title that names a metric has a button.
+      Data tables of per-trade values are left out.
+    - **One at a time:** a click outside closes an overlay, and a second click on its button
+      does too.
+    - **Settings:** after switching to Sortino and to "most reward", each overlay held only the
+      new formula.
+    - **Light theme:** the math takes the light ink.
+    - **Moving between pages with the tabs:** all 95 overlays passed again. Settings is the only
+      page left out, already covered above.
+    - **No JavaScript errors.**
+  - **The rebuilt exe** (1 min 7 s): all 34 HTTP checks, and all 97 overlays with the
+    interaction, Settings and light-theme checks. The 60 charts render in both themes from
+    source.
+- **Fixed on the way.**
+  - **Display equations.** They need `$$` on their own lines to draw full size.
+  - **Overlay placement.** Overlays taller than the room below now move up to stay inside the
+    window.
+  - **Swapped formulas.** On Settings, a swapped formula mixed with the old one until each
+    formula's markup was given a key that changes with its text. The same key protects the
+    overlays when moving between pages.
+  - **Table headers.** In tables whose headers carry buttons, a long header may wrap, so the first
+    column stays on one line.
+- **Noticed, not changed.** The header is meant to stay at the top while scrolling
+  (`position: sticky`), but it scrolls away, because its wrapper `div` is exactly its own height.
+  This has been so since the app was built. Making it stay would change how the app scrolls, so
+  that is left to Austin.
+- **Files.**
+  - New: `fxapp/formulas.py` and `fxapp/assets/formula.js`.
+  - `fxapp/components.py`, `fxapp/assets/style.css`.
+  - The pages: `home`, `portfolio`, `trades`, `strategy`, `rebalancing`, `estimation`,
+    `optimizer`, `tuning`, `settings_page` and `about`.
+  - README and `APP_MAP.md`.
+- **Not changed.** Every number.
+
+### 17. "Orders sent to market" instead of "order blotter"; every dollar figure shows cents
+
+- **Why.** Austin: "rename the blotter to something more understandable, have all displayed dollar
+  figures on pages, in tables, in charts, etc show the full dollar expansion, aka "$50.00" instead
+  of "$50"".
+- **The rename.** The Trades page's second table is now **Orders sent to market**. "Blotter" is
+  trading-desk jargon; the new name says what each row is, one order sent to market (a fill). The
+  page's intro already defines a fill, so the count beside the title still reads "549 fills: …".
+  - Also renamed: the link line on Portfolio ("Trade list and orders sent to market: Trades"), and
+    the expander in the Streamlit page (`app.py`) for as long as it stays.
+- **Cents everywhere.** Every dollar amount the app shows now has two decimals, e.g. $99,839.92
+  instead of $99,840.
+  - **Tiles and text:** `theme.money()` defaults to two decimals. That covers every tile (final
+    equity, P&L, carry, interest, costs, average win and loss, net P&L per trade), the simple
+    tables (Strategy's per-pair table, Rebalancing's interval table, Optimizer's fill causes), and
+    the "Start $100,000.00" line labels.
+  - **Amounts written as "100,000 USD"** are now written as dollars: Home's subtitle ("starting
+    with $100,000.00"), the Strategy intro ("a fixed $100,000.00 notional"), About ("It starts
+    with $100,000.00"), and Portfolio's USD/JPY example ("a $100,000.00 long … books $990.10, not
+    $1,000.00").
+  - **Data tables** (Trades: the trade list and orders sent to market; Strategy: the trade list):
+    the dollar columns use a new `money` column kind in `components.data_table`. Values are kept
+    as numbers, rounded to the cent, and shown as $1,234.56 (negatives as −$1,234.56), so sorting
+    and filtering still work on the number. The "($)" in their headers went, since the cells now
+    carry the sign. Before, some of these columns were rounded to whole dollars and some to 10
+    cents.
+  - **Charts:** every chart with a dollar axis (Home's and Portfolio's equity, Portfolio's P&L by
+    pair, Rebalancing's equity and costs, Strategy's equity curves) shows cents on the axis ticks
+    and in the hover. They use d3's currency format (`$,.2f`), which puts the minus before the
+    dollar sign (−$500.00, not $−500.00).
+  - **Formula overlays:** the strategy and estimation overlays that name the fixed notional now say
+    "$100,000.00 notional" (was "100,000 USD notional"). In those bodies a "$" starts math, so the
+    sign is escaped (`\$`), and the count of math pieces the checks use leaves escaped signs out.
+  - **Not changed:** Settings' "Starting capital (USD)" box, which shows what is typed; and the
+    header's "results in USD".
+- **Files.** `fxapp/theme.py` (`money`, the axis format in `style`, `_hover_fmt` for `lines` and
+  `bars`), `fxapp/components.py` (`data_table`'s `money` kind; the math-piece count),
+  `fxapp/formulas.py` (the notional), the pages `trades`, `portfolio`, `strategy`, `home`, `about`
+  and `rebalancing`, `app.py`, and `docs/APP_MAP.md`.
+- **Not changed.** Every number; only how it is shown.
+- **Checked.**
+  - **Every page in headless Edge** (source server, then the rebuilt exe): the visible text, the
+    table cells, and the chart tick and annotation labels were searched for a dollar amount
+    without cents, and for an amount written as "N USD". There were none on any of the 12 pages.
+    Every chart with a dollar axis formats its ticks as `$,.2f`, and every dollar hover as
+    `$,.2f` (23 hovers).
+  - **Trades:** the table is titled "Orders sent to market", and "blotter" appears nowhere on the
+    page. Cells read like $200,073.15 and −$107.08. Sorting Net P&L orders the rows by the number
+    (−$3,275.86, −$1,528.88, −$1,525.91, …), not as text.
+  - **Formula overlays:** the 9 on Strategy and 2 on Estimation that name the notional read
+    "$100,000.00 notional". All 97 overlays still pass the fresh-load checks, the math-piece
+    count included.
+  - **Screenshots** of Portfolio, Trades, Rebalancing and Strategy were looked over. The wider
+    tick labels ($115,000.00) fit beside the plots.
+  - **The rebuilt exe** (1 min 10 s), run with `--no-window`: all 34 HTTP checks, and the same
+    browser pass on every page as above (58 checks, none failed).

@@ -1,11 +1,48 @@
 """Building blocks every page uses: the header, page frame, tiles, cards and tables."""
+import hashlib
 import itertools
 import time
 
 from dash import dash_table, dcc, get_asset_url, html
+from dash.dash_table import FormatTemplate
 
+from . import formulas as F
 from . import theme as T
 from .theme import FONT, GRAPH_CONFIG
+
+_formula_ids = itertools.count()
+
+
+def formula_content(key: str, ctx: dict) -> list:
+    """The inside of a formula overlay: the metric's name, then its formula and terms. The key changes with the
+    text, so when a callback swaps the formula React mounts a fresh Markdown for MathJax to draw; reusing the
+    old one mixes MathJax's rewritten markup with the new text."""
+    title, body = F.render(key, ctx)
+    tag = hashlib.sha1(body.encode()).hexdigest()[:10]
+    shown = body.count("$$") // 2  # display equations; each inline piece is a pair of single $
+    pieces = shown + (body.replace(r"\$", "").count("$") - 4 * shown) // 2  # an escaped \$ is money, not math
+    return html.Div([html.Div(title, className="formula-title"), dcc.Markdown(body, mathjax=True, className="formula-body")],
+                    key=f"formula-{tag}", **{"data-math": str(pieces)})  # how many pieces MathJax should draw (for checks)
+
+
+def formula(key: str, ctx: dict, popover_id: str | None = None, label: str | None = None) -> html.Span:
+    """A ƒx button that opens a small overlay with the formula behind a metric (fxapp/formulas.py).
+    assets/formula.js opens, places and closes it; the math is drawn by MathJax. popover_id names the
+    overlay's inside, for a callback that redraws it (Settings' objectives); label then names the button."""
+    label = label or F.render(key, ctx)[0]
+    pid = f"formula-{next(_formula_ids)}"
+    return html.Span(className="formula", children=[
+        html.Button("ƒx", className="formula-button", type="button", title=f"Formula: {label}",
+                    **{"aria-label": f"Formula: {label}", "aria-expanded": "false", "aria-controls": pid,
+                       "aria-haspopup": "dialog"}),
+        html.Div(id=pid, className="formula-pop", role="dialog", **{"aria-label": f"Formula: {label}"},
+                 children=html.Div(formula_content(key, ctx), **({"id": popover_id} if popover_id else {}))),
+    ])
+
+
+def metric(label, key: str, ctx: dict) -> html.Span:
+    """A metric's name followed by its ƒx button."""
+    return html.Span([html.Span(label), formula(key, ctx)], className="metric-name")
 
 PAGES = [
     ("/", "Home"), ("/portfolio", "Portfolio"), ("/trades", "Trades"), ("/optimizer", "Optimizer"),
@@ -102,11 +139,14 @@ def simple_table(columns, rows, right=None, total=None) -> html.Div:
 
 
 def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.Div:
-    """A sortable, filterable, paged table. columns: (field, header, kind) with kind text|num."""
+    """A sortable, filterable, paged table. columns: (field, header, kind) with kind text|num|money (dollars with
+    cents, still a number for sorting and filtering)."""
     kw = {"id": id} if id else {}
+    money = FormatTemplate.money(2)
     return html.Div(dash_table.DataTable(
         data=df.to_dict("records"),
-        columns=[{"id": f, "name": h, "type": "numeric" if k == "num" else "text"} for f, h, k in columns],
+        columns=[{"id": f, "name": h, "type": "text"} if k == "text" else
+                 {"id": f, "name": h, "type": "numeric", **({"format": money} if k == "money" else {})} for f, h, k in columns],
         page_size=page_size, sort_action="native", filter_action="native", page_action="native",
         style_as_list_view=True,
         style_table={"overflowX": "auto"},
@@ -117,7 +157,7 @@ def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.
         style_cell={"backgroundColor": "var(--surface)", "color": "var(--ink)", "fontFamily": FONT, "fontSize": 13,
                     "padding": "8px 12px", "border": "none", "borderTop": "1px solid var(--line-soft)",
                     "textAlign": "left", "whiteSpace": "nowrap"},
-        style_cell_conditional=[{"if": {"column_id": f}, "textAlign": "right"} for f, _, k in columns if k == "num"],
+        style_cell_conditional=[{"if": {"column_id": f}, "textAlign": "right"} for f, _, k in columns if k != "text"],
         **kw,
     ), className="table-box datatable")
 

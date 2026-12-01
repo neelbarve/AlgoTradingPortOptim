@@ -37,6 +37,11 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
   exe's and window's icon.
 - Rebalancing's equity chart: your setting in orange, the other intervals as one faint blue group
   (was nine shades of blue too close to tell apart).
+- A ƒx button beside every metric (Sharpe, Sortino, Calmar, profit factor, the estimates, the
+  tuning scores, the objectives, and the rest) opens its formula, drawn as math, with this run's
+  numbers (`CHANGES.md` entry 16). 97 places in all.
+- The order blotter is now called **Orders sent to market**, and every dollar figure shows cents
+  ($50.00, not $50): tiles, text, tables, chart axes and hovers (`CHANGES.md` entry 17).
 
 **Still to do when finalizing:**
 - Remove the Streamlit page (`app.py`) along with what goes with Nelstein1: `nelstein.py`,
@@ -54,7 +59,7 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 |---|---|---|
 | Home | Overview: heading, eight tiles, equity chart (to be improved). Nothing below the chart. | 1 |
 | Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
-| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter, including entries between checks | 2 |
+| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks | 2 |
 | Optimizer (new) | Trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |
 | Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption; tiles for best total return, best Sharpe, lowest costs, smallest max drawdown and your setting | 3 |
 | Strategy trades | As it is now, without Nelstein1 | 5 |

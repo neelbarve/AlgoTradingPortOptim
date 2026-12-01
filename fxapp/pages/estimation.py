@@ -3,8 +3,9 @@ import numpy as np
 import plotly.graph_objects as go
 
 from .. import compute
+from .. import formulas as F
 from .. import theme as T
-from ..components import card, graph, page, simple_table
+from ..components import card, graph, metric, page, simple_table
 
 
 def layout(run):
@@ -47,16 +48,21 @@ def layout(run):
              T.num(x["avg_hours"], 0) if x["avg_hours"] == x["avg_hours"] else "—", f"{int(x['sim_trades']):,}",
              "Yes" if x["excess_ret"] == x["excess_ret"] and x["excess_ret"] > 0 else "—"] for x in est.to_dict("records")]
     ok = int((est["excess_ret"] > 0).sum())
+    ctx = F.context(run.settings)
     return page(
         "Per-trade estimates",
         f"Each asset is one strategy on one pair. Its expected return is the mean of its per-trade returns after costs over the "
         f"estimation period ({r['ranges']['est'][0]} to {r['ranges']['est'][1]}), less the cash interest its margin gives up; its "
         "risk is the standard deviation of its per-trade returns. The estimates stay fixed during the simulation, and only "
         "assets above zero can get money.",
-        card("Expected return against risk, per trade", graph(fig), extra="Bars: ±2 standard errors · filled: gets money"),
+        card(metric("Expected return against risk, per trade", "est_chart", ctx), graph(fig),
+             extra="Bars: ±2 standard errors · filled: gets money"),
         card("Every strategy–pair",
-             simple_table(["Strategy · pair", "Trades", "Before costs", "After costs", "After costs and cash", "Std", "Standard error",
-                           "Win rate", "Hours held", "Signals in simulation", "Gets money"], rows),
+             simple_table(["Strategy · pair", "Trades", metric("Before costs", "est_before", ctx),
+                           metric("After costs", "est_after", ctx), metric("After costs and cash", "est_excess", ctx),
+                           metric("Std", "est_std", ctx), metric("Standard error", "est_se", ctx),
+                           metric("Win rate", "est_win_rate", ctx), metric("Hours held", "est_hours", ctx),
+                           "Signals in simulation", "Gets money"], rows),
              note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades has a rate gap "
                   "under the carry minimum."),
     )

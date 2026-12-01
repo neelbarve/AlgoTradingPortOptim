@@ -75,7 +75,8 @@ def _sign(v: float, signed: bool) -> str:
     return "−" if v < 0 else ("+" if signed and v > 0 else "")
 
 
-def money(v, dec: int = 0, signed: bool = False) -> str:
+def money(v, dec: int = 2, signed: bool = False) -> str:
+    """Dollars with cents: $50.00."""
     if v is None or v != v:
         return "—"
     return f"{_sign(v, signed)}${abs(v):,.{dec}f}"
@@ -109,8 +110,11 @@ def style(fig: go.Figure, height: int = 300, yprefix: str = "", ysuffix: str = "
     )
     fig.update_xaxes(showgrid=False, linecolor=AXIS, tickfont=dict(color=INK2), title=dict(text=xtitle),
                      zeroline=False)
-    fig.update_yaxes(gridcolor=GRID, zerolinecolor=AXIS, tickfont=dict(color=INK2), tickprefix=yprefix,
-                     ticksuffix=ysuffix, separatethousands=True, title=dict(text=ytitle))
+    # A "$" axis shows cents, like every dollar figure in the app; d3's "$" puts the minus before the sign (−$5.00).
+    money_axis = yprefix == "$"
+    fig.update_yaxes(gridcolor=GRID, zerolinecolor=AXIS, tickfont=dict(color=INK2), tickprefix="" if money_axis else yprefix,
+                     tickformat="$,.2f" if money_axis else None, ticksuffix=ysuffix, separatethousands=True,
+                     title=dict(text=ytitle))
     return fig
 
 
@@ -119,7 +123,7 @@ def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", de
     """series: dicts with name, y, color, and optional width, dash, step, area, opacity, group (a legend group)
     and legend (False keeps the series out of the legend; hover still names it)."""
     fig = go.Figure()
-    fmt = f"{yprefix}%{{y:,.{dec}f}}{ysuffix}"
+    fmt = _hover_fmt(yprefix, ysuffix, dec)
     for s in series:
         fig.add_scatter(
             x=x if s.get("x") is None else s["x"], y=s["y"], name=s["name"], mode="lines",
@@ -144,10 +148,17 @@ def bars(categories, series, height: int = 220, yprefix: str = "", ysuffix: str 
     for s in series:
         colors = [ORANGE if (highlight is not None and i == highlight) else s["color"] for i in range(len(categories))]
         fig.add_bar(x=list(categories), y=s["y"], name=s["name"], marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
-                    hovertemplate=f"{yprefix}%{{y:,.{dec}f}}{ysuffix}<extra>" + s["name"] + "</extra>")
+                    hovertemplate=_hover_fmt(yprefix, ysuffix, dec) + "<extra>" + s["name"] + "</extra>")
     fig.update_layout(barmode="group", bargap=0.3)
     fig.update_xaxes(type="category")
     return style(fig, height=height, yprefix=yprefix, ysuffix=ysuffix, legend=len(series) >= 2, hover="x unified")
+
+
+def _hover_fmt(yprefix: str, ysuffix: str, dec: int) -> str:
+    """The hover number: dollars always with cents."""
+    if yprefix == "$":
+        return f"%{{y:$,.2f}}{ysuffix}"
+    return f"{yprefix}%{{y:,.{dec}f}}{ysuffix}"
 
 
 def _rgba(hex_color: str, alpha: float) -> str:

@@ -2,9 +2,10 @@
 from dash import Input, Output, State, dcc, html, no_update
 
 from .. import compute
+from .. import formulas as F
 from .. import settings as S
 from .. import theme as T
-from ..components import page
+from ..components import formula, formula_content, page
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
 
@@ -45,6 +46,13 @@ def _num(field, label, step, help_, value):
     ], className="field")
 
 
+def _objective(dropdown_id: str, key: str, ctx: dict, label: str, dropdown) -> html.Div:
+    """An Objective picker with a ƒx button; its overlay follows the choice (see register)."""
+    return html.Div([html.Div([html.Label("Objective", htmlFor=dropdown_id),
+                               formula(key, ctx, popover_id=f"{dropdown_id}-formula", label=label)], className="metric-name"),
+                     dropdown], className="field")
+
+
 def form(s: dict) -> list:
     pairs = compute.available_pairs()
     strategies = [k for k in S.APP_STRATEGIES if k in compute.STRATEGIES]
@@ -70,12 +78,13 @@ def form(s: dict) -> list:
     for title, fields in GROUPS.items():
         extra = []
         if title == "Tuning":
-            extra = [html.Label(["Objective", dcc.Dropdown(id="set-measure", clearable=False, value=s["measure"],
-                                                           options=[{"label": f"{v[0]} ({v[1].lower()})", "value": k} for k, v in MEASURES.items()])],
-                                className="field")]
+            extra = [_objective("set-measure", s["measure"], F.context(s, "tuning"), "tuning objective", dcc.Dropdown(
+                id="set-measure", clearable=False, value=s["measure"],
+                options=[{"label": f"{v[0]} ({v[1].lower()})", "value": k} for k, v in MEASURES.items()]))]
         if title == "Portfolio":
-            extra = [html.Label(["Objective", dcc.Dropdown(id="set-objective", clearable=False, value=s["objective"],
-                                                           options=[{"label": v, "value": k} for k, v in OBJECTIVES.items()])], className="field"),
+            extra = [_objective("set-objective", "objective", F.context(s), "portfolio objective", dcc.Dropdown(
+                         id="set-objective", clearable=False, value=s["objective"],
+                         options=[{"label": v, "value": k} for k, v in OBJECTIVES.items()])),
                      html.Label(["Check for rebalancing every", dcc.Dropdown(
                          id="set-rebalance_hours", clearable=False, value=s["rebalance_hours"],
                          options=[{"label": T.hours(h), "value": h} for h in S.REBALANCE_CHOICES]),
@@ -114,6 +123,18 @@ def _fields():
 def register(app):
     rates = list(S.DEFAULTS["rates"])
     fields = _fields()
+
+    @app.callback(Output("set-measure-formula", "children"), Input("set-measure", "value"), State("active", "data"),
+                  prevent_initial_call=True)
+    def measure_formula(measure, active):
+        s = S.normalize(active, compute.available_pairs())
+        return formula_content(measure, F.context({**s, "measure": measure}, "tuning"))
+
+    @app.callback(Output("set-objective-formula", "children"), Input("set-objective", "value"), State("active", "data"),
+                  prevent_initial_call=True)
+    def objective_formula(objective, active):
+        s = S.normalize(active, compute.available_pairs())
+        return formula_content("objective", F.context({**s, "objective": objective}))
 
     @app.callback(Output("active", "data", allow_duplicate=True), Output("url", "pathname", allow_duplicate=True),
                   Input("set-run", "n_clicks"), [State(f"set-{f}", "value") for f in fields] +

@@ -4,14 +4,16 @@ import plotly.graph_objects as go
 from dash import dcc, html
 
 from .. import compute
+from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, graph, grid, note, page, simple_table, tiles
+from ..components import card, data_table, formula, graph, grid, metric, note, page, simple_table, tiles
 
 
 def layout(run):
     r = run.result
     sim = r["sim"]
     o = compute.optimizer_stats(run)
+    ctx = F.context(run.settings)
     nv = o["never"]
     never_total = sum(nv.values())
     decided = o["late"] + o["closed"]
@@ -44,7 +46,7 @@ def layout(run):
         T.style(fig, height=300, ysuffix="%", hover="closest").update_xaxes(ticksuffix="%", title=dict(text="Standard deviation per trade"))
         fig.update_yaxes(title=dict(text="Expected return per trade"))
         held = ", ".join(f"{T.asset_name(l)} {w:.2f}×" for l, w in zip(front["labels"], front["weights"]) if w > 0)
-        frontier = card("Efficient frontier at the latest rebalance that held a position", graph(fig),
+        frontier = card(metric("Efficient frontier at the latest rebalance that held a position", "frontier", ctx), graph(fig),
                         note=f"{front['time']:%Y-%m-%d %H:%M} UTC, {len(front['labels'])} open signals. Held: {held}.")
     else:
         frontier = card("Efficient frontier", html.P("No rebalance held a position, so there is no frontier to show.", className="note"))
@@ -73,7 +75,7 @@ def layout(run):
                      ["Closed before any check came (the schedule's effect)", f"{nv['before_ok']:,}", f"{nv['before_no']:,}",
                       f"{nv['before_ok'] + nv['before_no']:,}"]],
                      total=["Total", f"{nv['zero_ok'] + nv['before_ok']:,}", f"{nv['zero_no'] + nv['before_no']:,}", f"{never_total:,}"]),
-                 note='"Qualifies" means a positive estimate after costs and cash.'),
+                 note=['"Qualifies" means a positive estimate after costs and cash ', formula("est_excess", ctx), "."]),
             card("Fills sent at a check, by cause",
                  simple_table(["Cause", "Fills", "Costs"], [[c, f"{n:,}", T.money(cost)] for c, n, cost in o["causes"]],
                               total=["Total at a check", f"{o['at_check'][0]:,}", T.money(o["at_check"][1])]),
@@ -85,6 +87,7 @@ def layout(run):
                               ("old_weights", "Old weights (× equity)", "text"), ("new_weights", "New weights (× equity)", "text"),
                               ("reward", "Expected return (%)", "num"), ("risk", "Risk (%)", "num"),
                               ("unreachable", "Unreachable", "text"), ("note", "Note", "text")], page_size=12),
-             extra=f"{len(reb):,} rebalances, {n_unreach:,} flagged unreachable"),
+             extra=[f"{len(reb):,} rebalances, {n_unreach:,} flagged unreachable · expected return and risk ",
+                    formula("rebalance", ctx)]),
         frontier,
     )

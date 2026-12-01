@@ -162,6 +162,29 @@ details.details[open] > summary { margin-bottom: 10px; }
 .checks label { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 14px; font-weight: 400; }
 .checks input { width: 18px; height: 18px; accent-color: var(--accent-ink); }
 
+/* Formula buttons and their overlays (components.formula, assets/formula.js) */
+.metric-name { display: inline-flex; align-items: center; gap: 6px; }
+/* In a table whose headers carry ƒx buttons, a long header wraps instead of squeezing the first column. */
+.table th .metric-name { white-space: normal; }
+.table:has(th .formula) td:first-child { white-space: nowrap; }
+.formula { display: inline-flex; vertical-align: middle; }
+.formula-button { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 26px; padding: 0 6px;
+                  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--ink-2);
+                  font: italic 600 12px/1 "Cambria Math", "Times New Roman", serif; cursor: pointer; }
+.formula-button:hover, .formula-button[aria-expanded="true"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-wash); }
+.formula-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.formula-pop { display: none; position: fixed; z-index: 50; width: max-content; max-width: min(460px, calc(100vw - 16px));
+               max-height: calc(100vh - 16px); overflow: auto; padding: 14px 16px; border-radius: 10px; background: var(--raised);
+               color: var(--ink); border: 1px solid var(--line-strong); box-shadow: 0 10px 30px var(--shadow-menu);
+               font-family: var(--font); font-size: 13px; font-weight: 400; font-style: normal; line-height: 1.5; text-align: left;
+               white-space: normal; letter-spacing: normal; text-transform: none; }
+.formula-pop.open { display: block; }
+.formula-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.formula-body p { margin: 8px 0; }
+.formula-body ul { margin: 8px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.formula-body mjx-container[display="true"] { margin: 10px 0 !important; overflow-x: auto; overflow-y: hidden; }
+.formula-body mjx-container[display="true"] svg { max-width: none; }
+
 /* Progress */
 .progress .bar { height: 6px; border-radius: 3px; background: var(--accent-wash); overflow: hidden; }
 .progress .bar-fill { height: 100%; width: 40%; background: var(--accent); border-radius: 3px; animation: slide 1.4s ease-in-out infinite; }

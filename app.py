@@ -631,7 +631,7 @@ with tab_port:
             "unreachable": "Unreachable", "note": "Note",
         },
     )
-    with st.expander(f"Order blotter: every fill sent to market ({len(sim['fills']):,})"):
+    with st.expander(f"Orders sent to market: every fill ({len(sim['fills']):,})"):
         st.dataframe(
             sim["fills"], hide_index=True, width="stretch", height=300,
             column_config={

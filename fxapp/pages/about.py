@@ -7,7 +7,9 @@ import numpy as np
 from dash import dcc, html
 
 from .. import compute
+from .. import formulas as F
 from .. import theme as T
+from ..components import formula
 from fxsim.config import AFFILIATION, FOUNDERS, HOUR_VOL_DAYS, PLACEHOLDER_RATES, VOL_WINDOW
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
@@ -28,6 +30,7 @@ def layout(run, s):
     objective = OBJECTIVES[s["objective"]]
     measure = MEASURES[s["measure"]][0]
     stop = f"{s['trail_pct']:g}% trailing stop on every trade" if s["trail_pct"] > 0 else "no stop-loss"
+    ctx = F.context(s)
 
     def frozen(k):
         return r["frozen"][k][0] if r and k in r["frozen"] else "frozen after tuning"
@@ -74,23 +77,25 @@ def layout(run, s):
                   "There are no bars on weekends or holidays (Christmas, New Year's Day), so nothing is signalled or traded then.",
                   "Across a gap, the next return runs from the last close; carry and cash interest accrue for the hours the market was shut."]),
         ("Signals", signals),
-        ("Tuning", [f"A fixed grid per strategy is backtested over {s['tune_from']} to {s['tune_to']} on the selected pairs, pooled at "
-                    f"equal notional, with costs and the trailing stop, and scored by {measure}.",
+        ("Tuning", [[f"A fixed grid per strategy is backtested over {s['tune_from']} to {s['tune_to']} on the selected pairs, pooled at "
+                     f"equal notional, with costs and the trailing stop, and scored by {measure} ",
+                     formula("tuning_score", F.context(s, "tuning")), "."],
                     f"The frozen set is walk-forward's next pick: the best over the last {s['train_months']} months of the tuning "
                     "period. It never changes afterwards, unless you pick another set on the Tuning page.",
                     f"The earlier walk-forward windows ({s['train_months']}-month training, {s['test_months']}-month test) and "
                     f"{s['folds']}-fold cross-validation ({s['embargo']}-bar embargo) show how that choice holds up out of sample."]),
-        ("Estimation", [f"For each strategy–pair over {s['est_from']} to {s['est_to']}, the expected return is the mean per-trade "
-                        "return after costs, minus the cash interest its margin gives up; the risk is the standard deviation of "
-                        "per-trade returns.", "Both stay fixed through the simulation, and trades are treated as independent."]),
+        ("Estimation", [[f"For each strategy–pair over {s['est_from']} to {s['est_to']}, the expected return is the mean per-trade "
+                         "return after costs, minus the cash interest its margin gives up ", formula("est_excess", ctx),
+                         "; the risk is the standard deviation of per-trade returns before costs ", formula("est_std", ctx), "."],
+                        "Both stay fixed through the simulation, and trades are treated as independent."]),
         ("Getting money", ["Only signals with a positive estimate qualify.",
                            ("A new signal is bought at the next check, or earlier, at the next bar's open, when exits since the last "
                             "check have freed capital. Several new signals share it by return ÷ variance.") if s["enter_between"] else
                            "A new signal is bought at the next check, at that bar's open. If it has closed by then, it is never traded.",
                            "On one pair, only the side with the higher estimate may be held.",
-                           f"Size = the objective's weight × equity ({objective[0].lower() + objective[1:]}). Best Sharpe holds at the leverage cap; the "
-                           "other two objectives also charge the cost of resizing held positions. If an objective can't be met, "
-                           "positions are kept and the rebalance is flagged."]),
+                           [f"Size = the objective's weight × equity ({objective[0].lower() + objective[1:]} ", formula("objective", ctx),
+                            "). Best Sharpe holds at the leverage cap; the other two objectives also charge the cost of resizing held "
+                            "positions. If an objective can't be met, positions are kept and the rebalance is flagged."]]),
         ("Rebalancing", [f"A check runs every {T.hours(s['rebalance_hours'])} of clock time from midnight UTC, at the first bar at or "
                          "after each time.",
                          f"It acts when a signal opened or closed, or leverage drifted more than {s['min_trade_pct']:g}% of equity above "
@@ -109,12 +114,12 @@ def layout(run, s):
                                  f"the previous {VOL_WINDOW} hourly returns × an hour-of-day factor from that hour's last "
                                  f"{HOUR_VOL_DAYS} occurrences)."]
          + ([f"A round trip costs about {rt:.1f} basis points on average."] if rt is not None else [])),
-        ("The account", [f"It starts with {s['capital']:,.0f} USD; margin = 1 ÷ the leverage cap. The caps are checked at rebalances "
+        ("The account", [f"It starts with {T.money(s['capital'])}; margin = 1 ÷ the leverage cap. The caps are checked at rebalances "
                          "only, and there are no margin calls.",
                          f"Idle equity earns {s['cash_pct']:g}% a year. Carry accrues on notional for the time held, weekends included. "
                          "CAD and JPY profits convert to USD at the current rate.",
-                         "Equity = capital + price P&L + carry + interest − slippage − transaction costs, every hour. Drawdown runs "
-                         "from the highest equity so far, with the starting capital as the first high."]),
+                         ["Equity = capital + price P&L + carry + interest − slippage − transaction costs, every hour. Drawdown runs "
+                          "from the highest equity so far, with the starting capital as the first high ", formula("drawdown", ctx), "."]]),
     ]
     rate_text = ", ".join(f"{c} {v:.2f}" for c, v in s["rates"].items())
     usd = s["rates"].get("USD", PLACEHOLDER_RATES["USD"])

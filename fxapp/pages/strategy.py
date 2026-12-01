@@ -3,8 +3,9 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html
 
 from .. import compute
+from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, graph, grid, page, simple_table, tiles
+from ..components import card, data_table, graph, grid, metric, page, simple_table, tiles
 from fxsim.measures import compute_measures, drawdown_series, longest_underwater, trade_stats
 
 PERIODS = [("tune", "Tuning"), ("est", "Estimation"), ("sim", "Simulation")]
@@ -26,7 +27,7 @@ def layout(run):
     ])
     return page(
         "Strategy trades",
-        f"Each strategy on its own, outside the portfolio: every trade at a fixed {r['ex'].notional:,.0f} USD notional, with "
+        f"Each strategy on its own, outside the portfolio: every trade at a fixed {T.money(r['ex'].notional)} notional, with "
         f"{'a ' + format(r['ex'].trail_pct, 'g') + '% trailing stop' if r['ex'].trail_pct > 0 else 'no trailing stop'}, "
         f"{r['ex'].commission_pct:g}% transaction cost per fill and slippage that follows the hour.",
         controls,
@@ -40,6 +41,7 @@ def body(run, key, period, pair):
     runs = compute.strategy_runs(run, key, period)
     cash = r["ps"].cash_rate
     notional = r["ex"].notional
+    ctx = F.context(run.settings, "strategy")
     series, rows = [], []
     for p, res in runs.items():
         tr, hr = res.trades, res.hourly
@@ -54,8 +56,9 @@ def body(run, key, period, pair):
                      T.money(tr["slippage"].sum() + tr["commission"].sum()), f"{int((tr['exit_reason'] == 'trailing stop').sum())}"])
     over = card(f"Equity curve by pair, {s.name}",
                 graph(T.lines(None, series, height=300, yprefix="$", refs=[(notional, f"Start {T.money(notional)}")])),
-                simple_table(["Pair", "Trades", "Win rate", "Profit factor", "Net P&L", "Return", "Max drawdown", "Sharpe", "Costs",
-                              "Stopped out"], rows),
+                simple_table(["Pair", "Trades", metric("Win rate", "win_rate", ctx), metric("Profit factor", "profit_factor", ctx),
+                              "Net P&L", metric("Return", "total_return", ctx), metric("Max drawdown", "max_drawdown", ctx),
+                              metric("Sharpe", "sharpe", ctx), "Costs", "Stopped out"], rows),
                 extra=f"{s.description} Frozen parameters: {r['frozen'][key][0]}.")
     return html.Div([over, one_pair(run, key, period, pair, runs[pair])], className="stack")
 
@@ -64,6 +67,7 @@ def one_pair(run, key, period, pair, res):
     r = run.result
     s = compute.STRATEGIES[key]
     tr, hr = res.trades, res.hourly
+    ctx = F.context(run.settings, "strategy")
     title = f"One pair, trade by trade: {s.name} on {T.pair_name(pair)}"
     if tr.empty:
         return card(title, html.P("No trades in this period" + (f": {s.no_trade_hint}." if s.no_trade_hint else "."), className="note"))
@@ -103,25 +107,29 @@ def one_pair(run, key, period, pair, res):
         view[c] = view[c].dt.strftime("%Y-%m-%d %H:%M")
     for c in ("ret_gross", "ret_net"):
         view[c] = (view[c] * 100).round(3)
-    for c in ("hours_held", "price_pnl", "net_pnl"):
-        view[c] = view[c].round(0)
-    for c in ("carry", "slippage", "commission"):
-        view[c] = view[c].round(1)
+    view["hours_held"] = view["hours_held"].round(0)
+    for c in ("price_pnl", "carry", "slippage", "commission", "net_pnl"):
+        view[c] = view[c].round(2)
     return card(title,
                 html.P("Drag across the chart to zoom; double-click to reset.", className="note"),
                 graph(fig),
-                tiles([("Total return", T.pct(m["total_return"] * 100, signed=True)),
-                       ("Annualized return", T.pct(m["annual_return"] * 100, signed=True)), ("Std deviation", T.pct(m["std"] * 100)),
-                       ("Max drawdown", T.pct(m["max_drawdown"] * 100)), ("Sharpe", T.num(m["sharpe"], signed=True)),
-                       ("Sortino", T.num(m["sortino"], signed=True)), ("Calmar", T.num(m["calmar"], signed=True))], min_width=140),
-                tiles([("Trades", f"{st['trades']:,}"), ("Win rate", f"{st['win_rate'] * 100:.0f}%"),
-                       ("Profit factor", T.num(st["profit_factor"])), ("Average win", T.money(st["avg_win"])),
-                       ("Average loss", T.money(st["avg_loss"])), ("Net P&L per trade", T.money(st["expectancy"], signed=True)),
-                       ("Average hours held", T.num(st["avg_hours"], 0))], min_width=140),
+                tiles([(metric("Total return", "total_return", ctx), T.pct(m["total_return"] * 100, signed=True)),
+                       (metric("Annualized return", "annual_return", ctx), T.pct(m["annual_return"] * 100, signed=True)),
+                       (metric("Std deviation", "std", ctx), T.pct(m["std"] * 100)),
+                       (metric("Max drawdown", "max_drawdown", ctx), T.pct(m["max_drawdown"] * 100)),
+                       (metric("Sharpe", "sharpe", ctx), T.num(m["sharpe"], signed=True)),
+                       (metric("Sortino", "sortino", ctx), T.num(m["sortino"], signed=True)),
+                       (metric("Calmar", "calmar", ctx), T.num(m["calmar"], signed=True))], min_width=140),
+                tiles([("Trades", f"{st['trades']:,}"), (metric("Win rate", "win_rate", ctx), f"{st['win_rate'] * 100:.0f}%"),
+                       (metric("Profit factor", "profit_factor", ctx), T.num(st["profit_factor"])),
+                       (metric("Average win", "avg_win", ctx), T.money(st["avg_win"])),
+                       (metric("Average loss", "avg_loss", ctx), T.money(st["avg_loss"])),
+                       (metric("Net P&L per trade", "expectancy", ctx), T.money(st["expectancy"], signed=True)),
+                       (metric("Average hours held", "avg_hours", ctx), T.num(st["avg_hours"], 0))], min_width=140),
                 grid(html.Div([html.H3(f"Equity curve, {s.name} on {T.pair_name(pair)}"),
                                graph(T.lines(eq.index, [{"name": "Equity", "y": eq.values, "color": color}], height=240, yprefix="$",
                                              refs=[(r["ex"].notional, None)]))]),
-                     html.Div([html.H3("Drawdown"),
+                     html.Div([html.H3(metric("Drawdown", "drawdown", ctx)),
                                graph(T.lines(ddd.index, [{"name": "Drawdown", "y": ddd.values, "color": color, "area": True}],
                                              height=240, ysuffix="%", dec=1)),
                                html.P(f"Deepest drawdown {abs(dd[w]) * 100:.2f}% on {hr.index[w]:%Y-%m-%d}. Longest stretch below a "
@@ -133,9 +141,9 @@ def one_pair(run, key, period, pair, res):
                 html.H3("Trade list"),
                 data_table(view, [("entry_time", "Entry", "text"), ("exit_time", "Exit", "text"), ("direction", "Side", "text"),
                                   ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"), ("exit_price", "Exit price", "num"),
-                                  ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L ($)", "num"), ("carry", "Carry ($)", "num"),
-                                  ("slippage", "Slippage ($)", "num"), ("commission", "Transaction cost ($)", "num"),
-                                  ("net_pnl", "Net P&L ($)", "num"), ("ret_gross", "Return before costs (%)", "num"),
+                                  ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L", "money"), ("carry", "Carry", "money"),
+                                  ("slippage", "Slippage", "money"), ("commission", "Transaction cost", "money"),
+                                  ("net_pnl", "Net P&L", "money"), ("ret_gross", "Return before costs (%)", "num"),
                                   ("ret_net", "Net return (%)", "num")], page_size=10))
 
 

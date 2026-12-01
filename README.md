@@ -53,7 +53,8 @@ is kept, so switching pages is instant. The study write-ups are the markdown
 files in `fxapp/studies/`. The Light | Dark switch in the header sets the theme
 (dark until you pick one); the choice is kept in `%APPDATA%\FXPortfolio\prefs.json`.
 Settings' number boxes take any typed value; their − and + move by each field's
-step.
+step. The ƒx button beside a metric opens the formula behind it; the formulas are
+in `fxapp/formulas.py`, written from the code that computes each number.
 
 ## Data
 
