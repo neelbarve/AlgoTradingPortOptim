@@ -114,6 +114,15 @@ def layout(run, s):
                             "Every pair is quoted in USD, so profits need no conversion."),
                          ["Equity = capital + price P&L + carry + interest − slippage − transaction costs, every hour. Drawdown runs "
                           "from the highest equity so far, with the starting capital as the first high ", formula("drawdown", ctx), "."]]),
+        ("Positions and the optimizer's worth", [
+            ["A position is one signal's life, however often it is resized, dropped or bought back. Its average cost is the "
+             "break-even price: what was paid, plus adds, minus what sales took out, with costs and carry, per unit held ",
+             formula("avg_cost", ctx), "."],
+            ["A sale, a cut or a close, realizes the sold units' share of the position's P&L so far, less its own cost ",
+             formula("sale_pnl", ctx), ". A signal's sales add up to its P&L."],
+            ["The Optimizer page compares the portfolio with a blind book: the same signals in the same account, each bought "
+             "at its own fill, with the leverage cap split equally among the signals open and reset whenever one opens or "
+             "closes ", formula("blind_book", ctx), "."]]),
     ]
     rate_text = ", ".join(f"{c} {v:.2f}" for c, v in s["rates"].items())
     usd = s["rates"].get("USD", PLACEHOLDER_RATES["USD"])

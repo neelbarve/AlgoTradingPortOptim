@@ -168,15 +168,15 @@ The code:
 | File | What it does |
 |---|---|
 | `fxsim/data.py` | Finds the pairs from the candle files' names, loads them and aligns them on one time grid |
-| `fxsim/pipeline.py` | The stages and their replaceable pieces; `run_pipeline` chains them |
+| `fxsim/pipeline.py` | The stages and their replaceable pieces; `run_pipeline` chains them; `optimizer_steps` compares the portfolio with a blind book that follows the same signals without the optimizer |
 | `fxsim/strategies/` | Strategy blocks (SMA crossover, MACD crossover, trend-filtered carry), registered automatically; each lists the pairs it trades |
 | `fxsim/runner.py` | Backtests any registered block by key |
 | `fxsim/engine.py` | Backtest engine: next-open fills, trailing stop, transaction cost, volatility-scaled slippage, carry, USD conversion |
 | `fxsim/measures.py` | Return, risk and ratio measures, drawdown, trade statistics |
 | `fxsim/tuning.py` | Grid search with walk-forward optimization and K-fold cross-validation |
 | `fxsim/estimation.py` | Per-trade expected return and risk for each asset |
-| `fxsim/optimizer.py` | Portfolio weights over open signals; efficient frontier |
-| `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, entries between checks into freed capital, one net position per pair, trade and fill logs |
+| `fxsim/optimizer.py` | Portfolio weights over open signals; efficient frontier; the blind book's equal split |
+| `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, entries between checks into freed capital, one net position per pair, trade and fill logs, each position's average cost and what each sale realized |
 | `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, `formulas.py` (the ƒx overlays), `diagrams.py` (the About page's diagrams), one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
 | `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
 | `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |

@@ -2,7 +2,7 @@
 
 For Neel, 30 Nov 2026. Your handover of 25 Nov (commit `bca0cdc`) is in
 `docs/Team_Handover.pdf`. This is the short version of what changed since. `docs/CHANGES.md` has
-every change in depth, entries 1–25.
+every change in depth, entries 1–26.
 
 The next step is yours: building strategies on top of this. Start with
 [`docs/STRATEGY_GUIDE.md`](STRATEGY_GUIDE.md).
@@ -54,6 +54,12 @@ strategies; the last row is the desktop app's default (three strategies).
   writes its own `backtest()`; the strategy guide has an example.
 - **Packages.** `streamlit`, `numba` and `statsmodels` are no longer needed. `requirements.txt`
   is numpy, pandas, scipy, plotly, dash and pywebview.
+- **What the simulation returns (entry 26).** Besides equity, trades and fills, `simulate` now
+  returns `signals` (one row per signal of a qualifying strategy–pair: how the account took it,
+  its average cost and its P&L), `positions_log` (every buy and sale of each position, with what
+  a sale realized) and `position_paths` (each position's average cost and size, hour by hour).
+  Trades have an `avg_cost` column. `fxsim.pipeline.optimizer_steps` runs the blind book and the
+  steps from it to the portfolio.
 - **Files moved.**
   - Your handover is in `docs/`.
   - What Moves FX (HTML and PDF) and the news sources are in `research/`.
@@ -66,6 +72,9 @@ strategies; the last row is the desktop app's default (three strategies).
 - **Settings** apply when you press "Run with these settings". A run takes about half a minute
   and is kept, so moving between pages is instant.
 - **About** has two diagrams of how a run works and states every rule once.
+- **Optimizer** starts with what the optimizer was worth: the portfolio against a blind book that
+  follows the same signals with the leverage cap split equally ($99,665.06 against $92,328.62 on
+  the default run), split by cause, with every signal's P&L in both books.
 - **Formulas.** The ƒx button beside every metric opens the formula behind it, filled in with
   this run's numbers.
 - **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).

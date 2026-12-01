@@ -1512,3 +1512,185 @@ these numbers as they are.
   - **The rebuilt exe** passed all 34 HTTP checks, the 192 formula overlays, and the 21 About,
     Strategy, Settings and Data browser checks (both diagrams inside their cards with no text
     outside, in both themes). The Optimizer and About pages were checked in screenshots.
+
+### 26. The optimizer against a blind book, and an average cost for every position
+
+- **Why.** Austin: "positions should have a running cost if not already, including hypothetical
+  positions, that way the optimizer tab can show how the optimizer effected P&L over just
+  following strats blindly". Decided with him, in this order:
+  - **The blind book follows the qualifying signals only,** the same ones the portfolio gets
+    ("qualifying only but expand on it for approval before implementing"; the expanded design
+    was approved with "yes and all extras").
+  - **Its sizing is the leverage cap split equally among the signals open,** reset whenever one
+    opens or closes.
+  - **The Optimizer page shows all four views** offered: P&L tiles and both equity curves, the gap
+    by cause, a table by strategy–pair, and a table of every signal.
+  - **"Running cost" means a position's average cost:** "price paid at entry in total for the
+    position − P&L + reentries etc". Fees and carry are in it, so it is the true break-even.
+  - **Extras:** an average cost column on the Trades page, and a chart of one signal's life.
+  - **"I want charts to show P&L from trades as it happens when hovered over exits and sells."**
+- **What existed before.**
+  - A held position already paid transaction cost and slippage at every fill, and carry built up
+    every hour.
+  - But its costs were only totalled per trade, and nothing tracked an average cost.
+  - A signal the portfolio didn't hold had costs only in its strategy's standalone backtest, at a
+    fixed $100,000, with no account around it.
+- **Average cost (`fxsim/portfolio.py`, `simulate`).**
+  - **A position is one signal's life,** however often the account resizes it, drops it or buys
+    it back.
+  - **Two numbers are kept for it:**
+    - $U$, the P&L of the units held that no sale has taken out yet: price moves and carry since
+      they were bought, less the cost of buying them;
+    - $R$, what its sales have realized so far.
+  - **A sale** (a cut or a close) realizes the sold units' share of $U$, less the sale's own cost:
+    $P = (s / n) \, U - c$.
+  - **The average cost** is the price at which closing the rest leaves the signal's whole P&L at
+    zero: $\bar{p} = p - (U + R) / (d \cdot n \cdot q)$. It is what was paid, plus adds, minus
+    what sales took out, with costs and carry, per unit held.
+    - $p$: the price now; $n$: units held; $d$: +1 long, −1 short;
+    - $q$: USD per unit of the pair's second currency.
+  - **A worked example** (long EUR/USD, no fees), also checked in code:
+
+    | Event | Units held | Price | Running cost | Average cost |
+    |---|---|---|---|---|
+    | Buy at entry | 100,000 | 1.1000 | $110,000 | 1.1000 |
+    | Add 50,000 at a check | 150,000 | 1.1100 | $165,500 | 1.1033 |
+    | Cut 30,000 | 120,000 | 1.1200 | $131,900 | 1.0992 |
+    | Exit | 0 | 1.1150 | | P&L $1,900 |
+
+    The cut realizes $500 and lowers the average. The exit's P&L, $1,900, includes the $500.
+  - **New outputs of `simulate`.** None of them changes a number the app already showed.
+    - `signals`: one row per signal of a qualifying strategy–pair, held or not. It gives how the
+      account took it (first check, later check, between checks, never), the first fill's price,
+      the average cost before the final sale, the largest size × equity, adds and cuts, and the P&L
+      split.
+    - `positions_log`: every buy and sale of each position, with the units, price, cost, what a
+      sale realized, the signal's running total, and the average cost after.
+    - `position_paths`: each qualifying position's average cost and USD size, hour by hour.
+    - Trades gain `avg_cost`, the break-even just before the exit.
+  - **Bookkeeping.** The entries index now carries each signal's row in its trades table. The
+    open-of-bar bookkeeping hands a position from one signal to the next when a strategy exits
+    and re-enters at the same bar. Stops and end-of-window closes record their sales too.
+  - **Empty runs.** The fills and rebalance logs now keep their columns when empty (`FILL_COLS`,
+    `REBALANCE_COLS`). See "Also fixed" below.
+- **The blind book.**
+  - `fxsim/optimizer.py`, `equal_split`: weights = the cap ÷ the number of open signals. It uses
+    no estimates, and opposite signals on one pair are both kept and net out.
+  - `fxsim/portfolio.py`, `every_bar`: a check on every bar, so each signal is acted on at its
+    own fill.
+  - `simulate(resize_on_drift=False)` and `portfolio_stage(resize_on_drift=...)`: a check only
+    acts when a signal opened or closed. The default (True) is the portfolio's rule.
+  - `fxsim/pipeline.py`, `optimizer_steps`: the blind book, then one full run per added rule —
+    wait for the checks, entries between checks, resizing on drift — and last the optimizer's
+    weights, which is the portfolio itself (reused when passed in). `OPTIMIZER_STEPS` names the
+    steps.
+- **What it shows on the default run.**
+
+  | Step | Final equity | Effect | Fills | Costs |
+  |---|---|---|---|---|
+  | Blind book | $92,328.62 (−7.67%) | | 490 | $11,139.67 |
+  | Wait for the rebalance checks | $93,202.31 | +$873.69 | 323 | $7,193.33 |
+  | Enter between checks into freed capital | $92,941.27 | −$261.05 | 336 | $7,475.86 |
+  | Resize at checks when leverage drifts above the cap | $93,007.05 | +$65.79 | 356 | $7,478.08 |
+  | The optimizer's weights (the portfolio) | $99,665.06 (−0.33%) | +$6,658.01 | 356 | $7,388.14 |
+
+  - **The optimizer is worth +$7,336.44, most of it its weights.** With both carry signals open,
+    it holds USD/JPY at 1.62× and EUR/USD at 0.38×, where the equal split holds 1× each.
+  - **Waiting for checks saves $3,946 in costs:** the blind book resizes whenever a signal opens
+    or closes.
+  - **The order of the steps matters a little.** Adding the weights first makes them +$6,063.45,
+    then the checks +$1,546.63, entries between checks −$353.84 and drift +$80.20. The page uses
+    checks first and weights last, as approved, and says the effects depend on the order.
+  - **Positions on the default run:**
+    - Portfolio: 173 signals, 128 held, with 128 entries, 45 adds, 55 cuts, 124 strategy exits and
+      4 trailing stops.
+    - Blind book: all 173 held, with 73 adds and 71 cuts.
+- **The app.**
+  - **`fxapp/compute.py`:** `versus_blind` makes the steps the first time the Optimizer page
+    opens: four runs, about 0.3 s each, and the page builds in about 2.4 s the first time, 0.6 s
+    after that. `versus_signals` sets both books' signal tables side by side.
+  - **`fxapp/pages/optimizer.py`:** a new first section, "The optimizer against following the
+    signals blindly":
+    - **Tiles:** each book's P&L, the optimizer's effect, each book's costs.
+    - **Equity of both books,** hour by hour, with a dot at every sale. Hovering near a dot lists
+      that hour's sales: the units, the price, what each realized and the signal's total so far.
+      Hover goes by time, so when both books sold at about the same time both are listed. The lines
+      don't answer hover: a dot sits on its line, and a tie went to the line.
+    - **The gap, day by day.**
+    - **The gap by cause:** a waterfall and the table above, full width.
+    - **Costs by what the position did,** for both books; the resizing costs are the added-to and
+      cut-back rows.
+    - **By strategy–pair:** signals, held, P&L, gap, costs and carry in each book. Its note
+      reconciles the signals' total plus interest with each book's P&L.
+    - **Every signal:** a sortable, filterable table; click a row for its chart.
+    - **One signal's chart:** the price, both books' average cost lines, every buy (circle) and
+      sale (diamond) with hover, and both sizes underneath.
+      - The paths are per strategy–pair, so the chart shows only this signal's life.
+      - The padding around it stops at a market gap, so no weekend shows.
+      - It starts on the signal with the largest gap.
+    - **The callout** for a run where nothing opened late now says the optimizer "still decides
+      how much of each to hold".
+    - **The existing content** follows under "What the rebalance checks decided".
+  - **`fxapp/pages/trades.py`:** an Average cost column, and its formula beside the exits count.
+  - **`fxapp/pages/about.py`:** a rules group, "Positions and the optimizer's worth", with three
+    rules and their formulas.
+  - **`fxapp/formulas.py`:** four overlays: Average cost, Realized on a sale, Blind book, and
+    Optimizer's effect.
+  - **`fxapp/app.py`:** registers the Optimizer page's callback for clicking a signal.
+  - **`fxapp/assets/style.css`:** `.section-title` for a page in two parts.
+- **Also fixed.** A run where no strategy–pair qualifies (SMA alone, say) crashed the Optimizer
+  page: with no fills, the fills table had no columns. That has been possible since nothing
+  qualified, and entry 25 makes such runs likelier. The logs now keep their columns, and the
+  signal table handles being empty. Every run page builds for such a run; its equity is idle
+  cash at 4%, $106,162.12.
+- **Docs.**
+  - `APP_MAP.md`: the pages table, and a new section, "Optimizer against the blind book".
+  - `STRATEGY_GUIDE.md`: what the Trades and Optimizer pages show for a new strategy.
+  - `HANDBACK.md`: the new outputs and the Optimizer page.
+  - `README.md`: the code table.
+- **How it was checked.**
+  - **The default run's fingerprint is identical** before and after on all 14 keys: equity, fills,
+    positions, exposure, estimates, tuning picks and the interval sweep.
+  - **The blind book and the steps reproduce the scratch prototype to the cent.** The last step
+    rerun equals the portfolio.
+  - **Reconciliations, in both books:**
+    - each signal's sales add up to its P&L, and the running total after its last sale equals it;
+    - the signals' P&L plus interest equals the book's P&L;
+    - every fill's cost is in the position log;
+    - trades and signals agree by asset;
+    - every position ends flat;
+    - at every final sale, P&L = $d \cdot n \cdot q \cdot (p - \bar{p}) - c$, worst miss 2e-11.
+  - **The portfolio's entry classes match the Optimizer page's existing counts:** 100 at the
+    first check, 28 between checks, 0 late, 45 never held.
+  - **The worked example** gives 1.10333, then $500 and 1.09917, then $1,900.
+  - **In headless Edge, with real mouse moves:**
+    - the section comes first, with the tiles' numbers;
+    - hovering sale dots on both books gives what they realized;
+    - clicking a row shows that signal's chart;
+    - its sale hover lists both books when they sold at the same bar, and its buy hover gives the
+      new average cost;
+    - the charts recolor in the dark theme;
+    - Trades has the column, and About has the three rules with their formulas;
+    - there were no JavaScript errors.
+  - **The rebuilt exe** passed the 34 HTTP checks, the 216 formula overlays (24 more than
+    before), those browser checks, and the 21 About, Strategy, Settings and Data checks.
+
+### 27. Missed P&L of the signals never held
+
+- **Why.** Austin: "record the missed P&L from signals never held".
+- **What it is.** What the blind book (entry 26) made on each signal the portfolio never held,
+  after costs: what holding it would have earned, or cost, at the blind book's size.
+- **The default run.** All 45 were Carry signals lasting 1 to 3 hours, and each closed before a check came. All 45
+  lost in the blind book: −$10,500.95, $2,418.47 of it costs. None was given zero weight at a
+  check. Recorded as `OPEN_ITEMS.md` P14, Carry's trend filter flickering.
+- **Code.**
+  - `fxapp/compute.py`, `optimizer_stats`: keeps which signals fall in each never-held group
+    (`never_ids`).
+  - `fxapp/pages/optimizer.py`: the "Signals never held" table has a Missed P&L column and total,
+    and its tile's note gives the total. The card's note says what the column is, with the blind
+    book's formula.
+- **Effect on results.** None; it only reports them.
+- **How it was checked.** The 45 signals found this way are exactly those the signal table marks
+  never held, and both total −$10,500.95. In headless Edge the table reads $0.00 (zero weight),
+  −$10,500.95 (closed before a check) and −$10,500.95 in total, and the tile matches. The formula
+  overlays pass (218), with no JavaScript errors.

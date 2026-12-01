@@ -88,6 +88,16 @@ for reference.
 - **P6** Per-trade estimates mix holding times of hours (MACD) and weeks (carry). The max-reward
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
+- **P14 Carry's trend filter flickers (found 1 Dec).**
+  - The 45 signals the portfolio never held were all Carry signals of 1 to 3 hours: 22 short
+    EUR/USD and 23 long USD/JPY. Each closed on the strategy's own exit before the next 4-hour check.
+  - The blind book bought every one, and every one lost: −$10,500.95 in total, $2,418.47 of it
+    costs. The Optimizer page records this as their missed P&L (`CHANGES.md` entry 27).
+  - They cluster in the same sessions: four on USD/JPY on 18 Mar 2024, and more on 19 Sep 2024,
+    13 Feb, 17 Mar and 25 Apr 2025. The filter switches on and off around its threshold.
+  - The portfolio avoids them only because they close before a check. A minimum time held, or a
+    band the trend must clear before the signal switches, would stop Carry sending them. Not
+    measured yet.
 
 ### App
 

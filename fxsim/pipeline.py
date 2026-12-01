@@ -8,6 +8,9 @@ Each stage is a plain function with a fixed signature, and each replaceable piec
   optimizer   fxsim.optimizer.optimize_weights by default
   schedule    fxsim.portfolio.clock_schedule by default (when the portfolio checks for rebalancing)
 
+optimizer_steps compares the portfolio with a blind book (the same signals, the leverage cap split equally,
+no estimates) through a chain of runs that adds the portfolio's rules one at a time.
+
 Swapping one piece never requires editing another. The desktop app (fxapp/compute.py) calls these same
 stage functions; run_pipeline chains them for scripts and notebooks. A strategy runs only on the pairs
 its file lists (strategy_pairs).
@@ -19,8 +22,8 @@ import pandas as pd
 from .config import COMMISSION_PCT, REBALANCE_HOURS, SLIP_VOL_MULT, TRAIL_STOP_PCT
 from .data import Market
 from .estimation import estimate_asset
-from .optimizer import optimize_weights
-from .portfolio import Asset, clock_schedule, simulate
+from .optimizer import equal_split, optimize_weights
+from .portfolio import Asset, clock_schedule, every_bar, simulate
 from .runner import backtest
 from .strategies import STRATEGIES
 from .tuning import tune
@@ -119,7 +122,7 @@ def estimate_stage(market: Market, frames, specs, rates, est_range, sim_range, e
 
 # ---- Stage 3: portfolio ---------------------------------------------------
 def portfolio_stage(market: Market, assets, sim_range, rates, execution: Execution, settings: PortfolioSettings,
-                    optimizer=optimize_weights, schedule=clock_schedule) -> dict:
+                    optimizer=optimize_weights, schedule=clock_schedule, resize_on_drift: bool = True) -> dict:
     s0, s1 = market.window(*sim_range)
     return simulate(
         market, assets, s0, s1, capital=settings.capital, leverage_cap=settings.leverage_cap,
@@ -128,7 +131,37 @@ def portfolio_stage(market: Market, assets, sim_range, rates, execution: Executi
         slip_vol_mult=execution.slip_vol_mult, min_trade_frac=settings.min_trade_frac,
         cash_rate=settings.cash_rate, rates=dict(rates), rebalance_hours=settings.rebalance_hours,
         enter_between_checks=settings.enter_between_checks, optimizer=optimizer, schedule=schedule,
+        resize_on_drift=resize_on_drift,
     )
+
+
+# The steps from the blind book to the portfolio, each adding one of the portfolio's rules (optimizer_steps).
+OPTIMIZER_STEPS = (
+    ("blind", "Blind book"),
+    ("checks", "Wait for the rebalance checks"),
+    ("between", "Enter between checks into freed capital"),
+    ("drift", "Resize at checks when leverage drifts above the cap"),
+    ("weights", "The optimizer's weights (the portfolio)"),
+)
+
+
+def optimizer_steps(market: Market, assets, sim_range, rates, execution: Execution, settings: PortfolioSettings,
+                    optimizer=optimize_weights, schedule=clock_schedule, portfolio: dict | None = None) -> list[dict]:
+    """What the optimizer did, against following the signals blindly, one rule at a time. Each step is a full run of
+    the same qualifying signals with the same account, costs, carry and interest, and adds one rule to the step
+    before it. The first is the blind book: every signal bought at its own fill, the leverage cap split equally
+    among the signals open and reset whenever one opens or closes, no estimate used and no resizing for drift. The
+    last is the portfolio itself; pass its run as `portfolio` to reuse it. The steps' effects add up to the gap."""
+    off = replace(settings, enter_between_checks=False)
+    runs = [
+        portfolio_stage(market, assets, sim_range, rates, execution, off, equal_split, every_bar, resize_on_drift=False),
+        portfolio_stage(market, assets, sim_range, rates, execution, off, equal_split, schedule, resize_on_drift=False),
+        portfolio_stage(market, assets, sim_range, rates, execution, settings, equal_split, schedule, resize_on_drift=False),
+        portfolio_stage(market, assets, sim_range, rates, execution, settings, equal_split, schedule),
+        portfolio if portfolio is not None else
+        portfolio_stage(market, assets, sim_range, rates, execution, settings, optimizer, schedule),
+    ]
+    return [{"key": key, "name": name, "sim": sim} for (key, name), sim in zip(OPTIMIZER_STEPS, runs)]
 
 
 def rebalance_sweep(market: Market, assets, sim_range, rates, execution: Execution, settings: PortfolioSettings,

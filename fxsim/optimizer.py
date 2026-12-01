@@ -136,6 +136,13 @@ def optimize_weights(
     return w, info
 
 
+def equal_split(mu, sigma, w_cur, E, *, cap: float, **_) -> tuple[np.ndarray, dict]:
+    """The blind book's sizing: the leverage cap shared equally among the open signals. No estimate is used, and
+    opposite signals on one pair are both kept (they net out in the account)."""
+    n = len(mu)
+    return np.full(n, cap / n) if n else np.zeros(0), {"unreachable": False, "note": "equal split", "reward": 0.0, "risk": 0.0}
+
+
 def frontier(mu, sigma, E, *, cap, expo_cap, points: int = 25) -> tuple[np.ndarray, np.ndarray]:
     """Efficient frontier (risk, reward) for one set of open signals: after-cost expected
     returns, with no charge for changing weights."""

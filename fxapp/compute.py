@@ -14,7 +14,8 @@ import fxsim.strategies.macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
 from fxsim.data import align, build_market, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
-from fxsim.pipeline import estimate_stage, portfolio_stage, rebalance_sweep, strategy_pairs, tune_stage
+from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
+                            tune_stage)
 from fxsim.portfolio import clock_schedule
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
@@ -215,6 +216,7 @@ def optimizer_stats(run: Run) -> dict:
                           & (trips["exit_reason"] == "rebalanced out")).any()) for x in late.itertuples())
         # Only qualifying strategy-pairs send signals; the others' are counted as not sent.
         never = {"zero": 0, "before": 0}
+        never_ids = {"zero": [], "before": []}  # (asset, signal row): to look up what the blind book made on them
         n_sig = not_sent = 0
         for a in assets:
             tr = a.trades[(a.trades["entry_i"] >= s0) & (a.trades["entry_i"] < s1)]
@@ -222,12 +224,13 @@ def optimizer_stats(run: Run) -> dict:
                 not_sent += len(tr)
                 continue
             n_sig += len(tr)
-            for e, x, why in zip(tr["entry_i"], tr["exit_i"], tr["exit_reason"]):
+            for k, e, x, why in zip(tr.index, tr["entry_i"], tr["exit_i"], tr["exit_reason"]):
                 if (a.key, int(e)) in used:
                     continue
                 j = np.searchsorted(ci, int(e))
                 before = j >= len(ci) or (ci[j] >= int(x) if why == "signal" else ci[j] > int(x))
                 never["before" if before else "zero"] += 1
+                never_ids["before" if before else "zero"].append((a.key, int(k)))
         fills["cost"] = fills["slippage"] + fills["commission"]
         at_check = fills["time"].isin(set(mk.index[ci])) & (fills["reason"] == "rebalance")
         keyset = lambda mask, col: set(zip(trips.loc[mask, col], trips.loc[mask, "pair"]))  # noqa: E731
@@ -258,7 +261,7 @@ def optimizer_stats(run: Run) -> dict:
             "trips": trips, "late": len(late), "rebuy": int(rebuy),
             "on_time": int((trips["opened"] == "first").sum()), "between": int((trips["opened"] == "between").sum()),
             "closed": int((trips["exit_reason"] == "rebalanced out").sum()),
-            "signals": n_sig, "held": len(used), "never": never, "not_sent": not_sent,
+            "signals": n_sig, "held": len(used), "never": never, "never_ids": never_ids, "not_sent": not_sent,
             "n_ok": sum(a.qualifies for a in assets), "n_assets": len(assets),
             "causes": [(c, int(g.loc[c, "size"]) if c in g.index else 0, float(g.loc[c, "sum"]) if c in g.index else 0.0)
                        for c in CAUSES],
@@ -267,6 +270,32 @@ def optimizer_stats(run: Run) -> dict:
                      int(((~fills["time"].isin(set(mk.index[ci]))) & (fills["reason"] == "rebalance")).sum())),
         }
     return _cached(run, "optimizer", make)
+
+
+def versus_blind(run: Run) -> dict:
+    """The blind book, and the chain of runs from it to the portfolio (fxsim.pipeline.optimizer_steps). Made the
+    first time the Optimizer page opens: four more runs of the simulation, about a third of a second each."""
+    def make():
+        r = run.result
+        steps = optimizer_steps(market()["market"], r["assets"], r["ranges"]["sim"], r["rates"], r["ex"], r["ps"],
+                                portfolio=r["sim"])
+        rows = []
+        for st in steps:
+            sim, f = st["sim"], st["sim"]["fills"]
+            rows.append({"key": st["key"], "name": st["name"], "final": float(sim["hourly"]["equity"].iloc[-1]),
+                         "fills": len(f), "costs": float((f["slippage"] + f["commission"]).sum()) if len(f) else 0.0,
+                         "carry": sim["totals"]["carry"], "interest": sim["totals"]["interest"]})
+        return {"blind": steps[0]["sim"], "steps": rows}
+    return _cached(run, "versus_blind", make)
+
+
+def versus_signals(run: Run):
+    """Every signal of the qualifying strategy–pairs in both books, side by side: columns end _p for the portfolio
+    and _b for the blind book."""
+    def make():
+        p, b = run.result["sim"]["signals"], versus_blind(run)["blind"]["signals"]
+        return p.merge(b, on=["asset", "signal"], suffixes=("_p", "_b"))
+    return _cached(run, "versus_signals", make)
 
 
 CAUSES = [

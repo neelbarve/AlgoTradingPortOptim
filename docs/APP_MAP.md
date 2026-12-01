@@ -63,8 +63,8 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 |---|---|---|
 | Home | Overview: heading, eight tiles, equity chart (to be improved). Nothing below the chart. | 1 |
 | Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
-| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks | 2 |
-| Optimizer (new) | Trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |
+| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks; each trade's average cost (1 Dec) | 2 |
+| Optimizer (new) | First, the portfolio against a blind book that follows the same signals without the optimizer (added 1 Dec, below). Then trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |
 | Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption; tiles for best total return, best Sharpe, lowest costs, smallest max drawdown and your setting | 3 |
 | Strategy trades | As it is now, without Nelstein1 | 5 |
 | Tuning | As it is now (walk-forward picks), plus each strategy's walk-forward out-of-sample Sharpe | 8 |
@@ -132,6 +132,34 @@ Found while counting: the optimizer never closes a trade for portfolio reasons. 
 382 "rebalanced out" closings is a switch to the other side of the same pair, in the same order,
 under the opposite-signal rule (D4 in `OPEN_ITEMS.md`): only the side with the higher estimated
 return may be held. The 382 closings appear in 371 fills.
+
+## Optimizer against the blind book (decided 1 Dec)
+
+Austin: positions should have a running cost, "including hypothetical positions, that way the
+optimizer tab can show how the optimizer effected P&L over just following strats blindly". By
+running cost he means a position's average cost: "price paid at entry in total for the position −
+P&L + reentries etc". Decided with him (`CHANGES.md` entry 26):
+
+- **The blind book** trades only the signals the portfolio gets (the qualifying strategy–pairs), in
+  the same account with the same costs, carry and interest. Each signal is bought at its own fill;
+  the leverage cap is split equally among the signals open and reset whenever one opens or closes.
+  No checks, no estimates, no resizing for drift.
+- **Average cost** is the break-even price: what was paid, plus adds, minus what sales took out,
+  with costs and carry, per unit held. A position is one signal's life, however often it is resized,
+  dropped or bought back. A sale realizes the sold units' share of the position's P&L so far.
+- **The section, at the top of the Optimizer page:** tiles for each book's P&L, the optimizer's
+  effect and each book's costs; both books' equity with a dot at every sale, whose hover gives what
+  it realized ("I want charts to show P&L from trades as it happens when hovered over exits and
+  sells"); the gap day by day; the gap by cause as a waterfall of runs from the blind book to the
+  portfolio, one rule at a time (checks first, weights last); costs by what the position did; a
+  table by strategy–pair; a table of every signal; and a chart of one signal (click a row): the
+  price, both books' average costs, every buy and sale, and both sizes.
+- **Extras:** an average cost column on the Trades page, and the signal chart.
+
+On the default run the blind book ends at $92,328.62 (−7.67%) and the portfolio at $99,665.06, so
+the optimizer is worth +$7,336.44: +$873.69 from waiting for checks, −$261.05 from entries between
+checks, +$65.79 from resizing on drift and +$6,658.01 from its weights. Adding the weights first
+instead makes them +$6,063.45.
 
 ## Rebalancing design (settled 29 Nov)
 

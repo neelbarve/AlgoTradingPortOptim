@@ -2,7 +2,7 @@
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, metric, page, tiles
+from ..components import card, data_table, formula, metric, page, tiles
 
 
 def layout(run):
@@ -21,6 +21,7 @@ def layout(run):
         trips["hours_held"] = trips["hours_held"].round(0)
         for c in ("entry_price", "exit_price"):
             trips[c] = trips[c].round(4)
+        trips["avg_cost"] = trips["avg_cost"].round(5)
         for c in ("peak_notional", "price_pnl", "carry", "costs", "net_pnl"):
             trips[c] = trips[c].round(2)
     if len(fills):
@@ -43,10 +44,12 @@ def layout(run):
         card("Trade list",
              data_table(trips, [("asset", "Strategy · pair", "text"), ("side", "Side", "text"), ("entry_time", "Entry", "text"),
                                 ("exit_time", "Exit", "text"), ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"),
-                                ("exit_price", "Exit price", "num"), ("exit_reason", "Exit reason", "text"),
+                                ("exit_price", "Exit price", "num"), ("avg_cost", "Average cost", "num"),
+                                ("exit_reason", "Exit reason", "text"),
                                 ("peak_notional", "Largest size", "money"), ("price_pnl", "Price P&L", "money"),
                                 ("carry", "Carry", "money"), ("costs", "Costs", "money"), ("net_pnl", "Net P&L", "money")]),
-             extra="Exits: " + ", ".join(f"{n:,} by {k}" for k, n in exits.items())),
+             extra=["Exits: " + ", ".join(f"{n:,} by {k}" for k, n in exits.items())
+                    + " · Average cost is the break-even price just before the exit ", formula("avg_cost", ctx)]),
         card("Orders sent to market",
              data_table(fills, [("time", "Time (UTC)", "text"), ("pair", "Pair", "text"), ("side", "Side", "text"),
                                 ("notional", "Notional", "money"), ("price", "Price", "num"), ("slippage", "Slippage", "money"),

@@ -256,7 +256,12 @@ res.hourly   # one row per bar
   or simulation period, with every trade.
 - **Tuning:** every parameter set's score, the walk-forward windows and the folds.
 - **Estimation:** where each of its pairs lands against the zero line, and why.
-- **Portfolio and Trades:** whether it was held, and what it did there.
+- **Portfolio and Trades:** whether it was held, and what it did there. Each trade shows its
+  average cost (its break-even price).
+- **Optimizer:** once it qualifies, its signals in the portfolio against a blind book that follows
+  them without the optimizer (the leverage cap split equally among the signals open). The table of
+  every signal gives each one's P&L in both books; click a row for its chart, with each book's
+  buys, sales and average cost.
 - **Data:** which strategies trade each pair.
 
 ## Before you share it

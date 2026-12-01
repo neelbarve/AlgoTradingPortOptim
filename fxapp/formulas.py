@@ -3,7 +3,8 @@
 Each one is written from the code that computes the number, and checked against it:
 fxsim/measures.py (return, risk and ratio measures; trade statistics), fxsim/estimation.py (per-trade
 estimates), fxsim/optimizer.py (objectives, frontier), fxsim/tuning.py (scores), fxsim/portfolio.py
-(equity, leverage) and fxapp/pages/estimation.py (standard error). The math is LaTeX, drawn by MathJax
+(equity, leverage, average cost and what a sale realizes), fxsim/pipeline.py (the blind book and the steps
+from it to the portfolio) and fxapp/pages/estimation.py (standard error). The math is LaTeX, drawn by MathJax
 through dcc.Markdown(mathjax=True); MathJax ships inside Dash, so it works offline. Bodies use <<name>>
 placeholders, filled from the run's settings, since LaTeX braces and f-strings don't mix. A "$" starts math
 in these bodies, so money is written with the dollar sign escaped by a backslash (the notional, from context()).
@@ -267,6 +268,43 @@ REBALANCE_BODY = ("Expected return and risk of a rebalance", r"""$$\text{Expecte
 
 Per trade, in % of equity, with trades treated as independent. The New weights column shows what was traded: resizing a held position by less than <<min_trade>>% of equity is skipped, so it can differ slightly from the $w_i$ here.""")
 
+# ---- Positions and the blind book (fxsim/portfolio.py simulate; fxsim/pipeline.py optimizer_steps) ----------
+HELD_LINE = ("- $U$: the P&L of the units held that no sale has taken out yet: price moves and carry since they were "
+             "bought, less the cost of buying them")
+POSITION_BODIES = {
+    "avg_cost": ("Average cost", r"""$$\bar{p} = p - \frac{U + R}{d \cdot n \cdot q}$$
+
+- $n$: units held, in the pair's first currency; $d$: +1 for a long, −1 for a short
+- $p$: the price now; $q$: USD per unit of the pair's second currency (1 for a pair quoted in USD)
+<<held_line>>
+- $R$: what the signal's sales have realized so far
+
+The break-even price: closing the rest at $\bar{p}$ leaves the signal's whole P&L at zero. It is what was paid, plus adds, minus what sales took out, with costs and carry, per unit held. A position is one signal's life, however often it is resized, dropped or bought back. A sale at a profit lowers a long's average cost and raises a short's."""),
+    "sale_pnl": ("Realized on a sale", r"""$$P = \frac{s}{n} \, U - c$$
+
+- $s$: units sold (cut back or closed); $n$: units held before the sale
+<<held_line>>
+- $c$: the sale's own cost, its share of the order's transaction cost and slippage
+
+A signal's sales add up to its whole P&L; the last one takes whatever is left."""),
+    "blind_book": ("Blind book", r"""$$w_{i,t} = \frac{L}{n_t}$$
+
+- $w_{i,t}$: the size of open signal $i$ at hour $t$, notional ÷ equity
+- $n_t$: the number of signals open at hour $t$; $L$ = <<cap>>×: the leverage cap
+- the signals: the ones the portfolio gets, from the strategy–pairs with an expected return above zero after costs and cash
+
+Each signal is bought at its own fill, the next bar's open, and closed on the strategy's exit or stop. Whenever a signal opens or closes, every open position is reset to the equal split at that bar's open (after a stop, at the next one). Nothing else trades: no rebalance checks, no estimates and no resizing for drift. A resize under <<min_trade>>% of equity is skipped. The account, costs, carry and interest are the portfolio's."""),
+    "optimizer_effect": ("Optimizer's effect", r"""$$\Delta = E^{\text{portfolio}}_T - E^{\text{blind}}_T$$
+
+- $E_T$: each book's equity at the end of the simulation; both start with the same capital, so $\Delta$ is also the difference in P&L
+
+Split by cause, it is a chain of full runs from the blind book to the portfolio, each adding one of the portfolio's rules:
+
+$$\Delta = \sum_{k=1}^{4} \left( E^{(k)}_T - E^{(k-1)}_T \right)$$
+
+with $E^{(0)}$ the blind book and $E^{(4)}$ the portfolio. Each effect is measured with the rules before it in place, so another order would split the gap a little differently."""),
+}
+
 # ---- Tuning scores (fxsim/tuning.py) ------------------------------------------------------------------
 TUNING_BODIES = {
     "score": ("Tuning score", "Each parameter set's score is its <<measure>> over a window of the tuning period, on the "
@@ -309,7 +347,7 @@ def _fill(text: str, ctx: dict, basis: str) -> str:
     for _ in range(3):  # placeholders can hold placeholders
         for name, value in {"r_def": b["r_def"], "E_def": b["E_def"], "span": b["span"], "R_def": R_DEFS.get(basis, ""),
                             "H_line": H_LINE, "P_line": P_LINE, "scope": TRADE_SCOPES.get(basis, TRADE_SCOPES["portfolio"]),
-                            "est_trades": EST_TRADES, "W_lines": W_LINES, **ctx}.items():
+                            "est_trades": EST_TRADES, "W_lines": W_LINES, "held_line": HELD_LINE, **ctx}.items():
             text = text.replace(f"<<{name}>>", str(value))
     return text
 
@@ -351,6 +389,9 @@ def _render(key: str, ctx: dict) -> tuple[str, str]:
         return FRONTIER_BODY[0], _fill(FRONTIER_BODY[1], ctx, basis)
     if key == "rebalance":
         return REBALANCE_BODY[0], _fill(REBALANCE_BODY[1], ctx, basis)
+    if key in POSITION_BODIES:
+        title, body = POSITION_BODIES[key]
+        return title, _fill(body, ctx, basis)
     if key.startswith("tuning_"):
         title, body = TUNING_BODIES[key[len("tuning_"):]]
         m = ctx["measure"]

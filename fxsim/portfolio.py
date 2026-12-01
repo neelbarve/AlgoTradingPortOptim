@@ -25,6 +25,14 @@ The account holds one net position per pair. When several strategies trade the
 same pair, only the net change is sent to market, so moving weight between
 them costs nothing unless the pair's net position changes. Every fill pays a
 transaction cost and volatility-scaled slippage.
+
+Average cost: every position (one signal's life, however often it is resized,
+dropped or bought back) keeps the P&L of the units it holds that no sale has
+taken out yet (price moves, carry and the cost of buying them) and what its
+sales have realized. A sale realizes the sold units' share of the first, less
+the sale's own cost. The average cost is the break-even price: what was paid,
+plus adds, minus what sales took out, with costs and carry, per unit held, so
+closing the rest there leaves the signal's whole P&L at zero.
 """
 from dataclasses import dataclass
 
@@ -55,6 +63,26 @@ def clock_schedule(index: pd.DatetimeIndex, i0: int, i1: int, hours: float) -> n
     new[1:] = slot[1:] != slot[:-1]
     flags[i0:i1] = new
     return flags
+
+
+def every_bar(index: pd.DatetimeIndex, i0: int, i1: int, hours: float = 1.0) -> np.ndarray:
+    """A check on every bar, so each signal is acted on at its own fill (the blind book's schedule)."""
+    flags = np.zeros(len(index), dtype=bool)
+    flags[i0:i1] = True
+    return flags
+
+
+# What a position's log records for each buy and sale (positions_log), and the sales among them.
+EVENT_COLS = ["time", "asset", "signal", "kind", "side", "units", "price", "cost", "realized", "signal_total",
+              "units_after", "avg_cost"]
+SALE_KINDS = ("trim", "signal", "rebalanced out", "trailing stop", "target", "end of simulation")
+# The fills and rebalance logs keep their columns when empty (a run where nothing qualifies trades nothing).
+FILL_COLS = ["time", "pair", "side", "notional", "price", "slippage", "commission", "reason"]
+REBALANCE_COLS = ["time", "trigger", "open_signals", "old_weights", "new_weights", "reward", "risk", "unreachable", "note"]
+# One row per signal (signals): how the account took it ("entered": first check, later check, between checks or
+# never) and what it made.
+SIGNAL_COLS = ["asset", "pair", "signal", "side", "signal_entry", "signal_exit", "exit_reason", "entered", "first_held",
+               "entry_price", "avg_cost", "peak_weight", "adds", "trims", "price_pnl", "carry", "costs", "net_pnl"]
 
 
 @dataclass
@@ -95,12 +123,15 @@ def simulate(
     enter_between_checks: bool = True,
     optimizer=optimize_weights,
     schedule=None,
+    resize_on_drift: bool = True,
 ) -> dict:
     """optimizer and schedule are replaceable stages: optimizer(mu, sigma, w_cur, E, **settings) returns
     (weights, info) like optimizer.optimize_weights; schedule(index, i0, i1, hours) returns a boolean
     array marking the bars where a rebalance check happens (default: clock_schedule).
     enter_between_checks: let new signals take capital freed by exits before the next check
-    (see the module docstring); False gives the original check-only behaviour."""
+    (see the module docstring); False gives the original check-only behaviour.
+    resize_on_drift: a check also re-optimizes when leverage has drifted above the cap (False: only when
+    a signal opened or closed, as the blind book does)."""
     A = len(assets)
     is_check = (schedule or clock_schedule)(market.index, i0, i1, rebalance_hours)
     comm = commission_pct / 100.0
@@ -127,8 +158,8 @@ def simulate(
     for a, asset in enumerate(assets):
         if not asset.qualifies:
             continue
-        for t in asset.trades.itertuples(index=False):
-            entries.setdefault(int(t.entry_i), []).append((a, int(t.direction)))
+        for k, t in enumerate(asset.trades.itertuples(index=False)):  # k: the signal's row in the asset's trades
+            entries.setdefault(int(t.entry_i), []).append((a, int(t.direction), k))
             if t.exit_reason == "signal":
                 exits_open.setdefault(int(t.exit_i), []).append(a)
             elif t.exit_reason == "end":
@@ -159,7 +190,21 @@ def simulate(
     freed = 0.0                    # USD notional closed by exits since the last check and not yet re-used
     since_check: set[int] = set()  # assets whose signal appeared after the last check
 
-    # Per-bar P&L by asset, also credited to the asset's open round trip.
+    # Average cost (module docstring). Per asset: the P&L of the units held that no sale has taken out yet, what
+    # the current signal's sales have realized, the signal (its row in the asset's trades), and whether it has been
+    # held. Per signal: its P&L split and counts. Per qualifying asset and hour: average cost and USD size.
+    unreal = np.zeros(A)
+    realized = np.zeros(A)
+    sig = np.full(A, -1)
+    bought = np.zeros(A, dtype=bool)
+    last_avg = np.full(A, np.nan)              # average cost just before the latest sale
+    per_signal: dict[tuple[int, int], dict] = {}
+    events: list[dict] = []
+    tracked = [a for a in range(A) if assets[a].qualifies]
+    avg_path = {a: np.full(i1 - i0, np.nan) for a in tracked}
+    size_path = {a: np.zeros(i1 - i0) for a in tracked}
+
+    # Per-bar P&L by asset, also credited to the asset's open round trip and its signal.
     b_price, b_carry, b_cost = np.zeros(A), np.zeros(A), np.zeros(A)
 
     def credit(a: int, price: float = 0.0, carry_: float = 0.0, cost: float = 0.0) -> None:
@@ -171,6 +216,51 @@ def simulate(
             r["price_pnl"] += price
             r["carry"] += carry_
             r["costs"] += cost
+        unreal[a] += price + carry_  # a fill's cost goes in through buy() or sell()
+        if sig[a] >= 0:
+            st = per_signal[(a, int(sig[a]))]
+            st["price_pnl"] += price
+            st["carry"] += carry_
+            st["costs"] += cost
+
+    def begin(a: int, k: int) -> None:
+        """A new signal for asset a: its position starts empty."""
+        sig[a], unreal[a], realized[a], bought[a] = k, 0.0, 0.0, False
+        per_signal[(a, k)] = {"price_pnl": 0.0, "carry": 0.0, "costs": 0.0, "first_i": None,
+                              "entry_price": np.nan, "avg_cost": np.nan, "adds": 0, "trims": 0}
+
+    def avg_cost(a: int, d: int, held: float, price: float, qv: float) -> float:
+        """The price at which closing `held` units leaves the signal's whole P&L at zero."""
+        return price - (unreal[a] + realized[a]) / (d * held * qv) if held > 0 else np.nan
+
+    def log(i: int, a: int, kind: str, d: int, change: float, price: float, cost: float, pnl: float,
+            after: float, avg: float) -> None:
+        events.append({"time": index[i], "asset": assets[a].key, "signal": int(sig[a]), "kind": kind,
+                       "side": "long" if d > 0 else "short", "units": change, "price": price, "cost": cost,
+                       "realized": pnl, "signal_total": realized[a], "units_after": after, "avg_cost": avg})
+
+    def buy(i: int, a: int, d: int, held: float, added: float, price: float, qv: float, cost: float) -> None:
+        """Units added to a position: their cost joins the P&L still held."""
+        kind = "add" if held > 0 else ("re-entry" if bought[a] else "entry")
+        bought[a] = True
+        unreal[a] -= cost
+        st = per_signal[(a, int(sig[a]))]
+        if st["first_i"] is None:
+            st["first_i"], st["entry_price"] = i, price
+        st["adds"] += kind == "add"
+        log(i, a, kind, d, added, price, cost, np.nan, held + added, avg_cost(a, d, held + added, price, qv))
+
+    def sell(i: int, a: int, d: int, held: float, sold: float, price: float, qv: float, cost: float, kind: str) -> None:
+        """A sale realizes the sold units' share of the P&L still held, less its own cost."""
+        last_avg[a] = avg_cost(a, d, held, price, qv)
+        f = min(sold / held, 1.0)
+        pnl = f * unreal[a] - cost
+        unreal[a] -= f * unreal[a]
+        realized[a] += pnl
+        st = per_signal[(a, int(sig[a]))]
+        st["avg_cost"] = last_avg[a]
+        st["trims"] += kind == "trim"
+        log(i, a, kind, d, -sold, price, cost, pnl, held - sold, avg_cost(a, d, held - sold, price, qv))
 
     def start_rt(a: int, i: int, notional: float) -> None:
         open_rt[a] = {"asset": assets[a].key, "pair": assets[a].pair,
@@ -183,6 +273,7 @@ def simulate(
         if r is None:
             return
         r["exit_time"], r["exit_price"], r["exit_reason"] = index[i], price, reason
+        r["avg_cost"] = last_avg[a]  # sell() runs just before
         r["hours_held"] = (r["exit_time"] - r["entry_time"]).total_seconds() / 3600.0
         r["net_pnl"] = r["price_pnl"] + r["carry"] - r["costs"]
         round_trips.append(r)
@@ -268,7 +359,7 @@ def simulate(
         # A rebalance check happens only on the schedule, and only acts when the
         # open signals changed since the last check or leverage drifted past the cap.
         # Drift smaller than the smallest trade worth making is left alone.
-        drifted = (bool(is_check[i]) and equity > 0
+        drifted = (resize_on_drift and bool(is_check[i]) and equity > 0
                    and gross / equity > leverage_cap + max(min_trade_frac, 1e-4))
         if drifted:
             triggers.append("leverage above cap")
@@ -286,7 +377,9 @@ def simulate(
                 mark[a] = op
             px = np.array([p.open[i] * p.q_usd[i] for p in arr])  # USD per base unit
             before = units * dirn * px                            # signed notional per asset
+            units0, dirn0 = units.copy(), dirn.copy()             # for the positions' log
             closing: dict[int, str] = {}
+            starting: dict[int, int] = {}                         # asset -> the signal starting now
 
             for a in exiting:
                 if units[a] > 0:
@@ -294,9 +387,10 @@ def simulate(
                     freed += abs(before[a])
                 units[a], active[a] = 0.0, False
                 triggers.append(f"exit {assets[a].key}")
-            for a, d in entering:
+            for a, d, k in entering:
                 active[a], dirn[a] = True, d
                 since_check.add(a)
+                starting[a] = k
                 triggers.append(f"entry {assets[a].key}")
 
             eq_now = equity + b_price.sum() + b_carry.sum() + interest
@@ -369,22 +463,35 @@ def simulate(
                 moved = np.abs(change[mem])
                 share[mem] = cost * moved / moved.sum()
 
-            # Round-trip bookkeeping.
+            # Round-trip bookkeeping, and each position's buys and sales (a signal ending hands over to the next here).
             for a in range(A):
                 size_before, size_after = abs(before[a]), units[a] * px[a]
+                op, qv = arr[a].open[i], arr[a].q_usd[i]
                 if a in closing:
                     part = share[a] * size_before / (size_before + size_after) if size_before + size_after > 0 else 0.0
                     credit(a, cost=part)
-                    end_rt(a, i, arr[a].open[i], closing[a])
+                    sell(i, a, int(dirn0[a]), units0[a], units0[a], op, qv, part, closing[a])
+                    end_rt(a, i, op, closing[a])
+                    if a in starting:
+                        begin(a, starting[a])
                     if size_after > 0:
                         start_rt(a, i, size_after)
                         credit(a, cost=share[a] - part)
+                        buy(i, a, int(dirn[a]), 0.0, units[a], op, qv, share[a] - part)
                 elif size_after > 0 or share[a] > 0:
+                    if a in starting:
+                        begin(a, starting[a])
                     if open_rt[a] is None and size_after > 0:
                         start_rt(a, i, size_after)
                     credit(a, cost=share[a])
+                    if units[a] > units0[a]:
+                        buy(i, a, int(dirn[a]), units0[a], units[a] - units0[a], op, qv, share[a])
+                    elif units[a] < units0[a]:
+                        sell(i, a, int(dirn[a]), units0[a], units0[a] - units[a], op, qv, share[a], "trim")
                     if open_rt[a] is not None:
                         open_rt[a]["peak_notional"] = max(open_rt[a]["peak_notional"], size_after)
+                elif a in starting:
+                    begin(a, starting[a])  # a signal waiting for capital
 
         # Between checks, entries and exits wait in the queue for the next one.
         if not do_rebalance:
@@ -400,7 +507,9 @@ def simulate(
             if units[a] > 0:
                 freed += units[a] * px_exit * qv
                 credit(a, price=units[a] * dirn[a] * (px_exit - mark[a]) * qv)
-                credit(a, cost=market_fill(i, a, -dirn[a] * units[a] * px_exit * qv, px_exit, reason))
+                cost = market_fill(i, a, -dirn[a] * units[a] * px_exit * qv, px_exit, reason)
+                credit(a, cost=cost)
+                sell(i, a, int(dirn[a]), units[a], units[a], px_exit, qv, cost, reason)
                 end_rt(a, i, px_exit, reason)
             units[a], active[a] = 0.0, False
             pending.append(f"{reason} {assets[a].key}")
@@ -413,6 +522,9 @@ def simulate(
             mark[a] = cl
             notional = units[a] * cl * qv
             gross_close += notional
+            if a in avg_path:
+                avg_path[a][i - i0] = avg_cost(a, int(dirn[a]), units[a], cl, qv)
+                size_path[a][i - i0] = notional
             pos_path[i - i0, pair_of[a]] += notional * dirn[a]
             if base[a] != "USD":
                 expo_path[i - i0, currencies.index(base[a])] += notional * dirn[a]
@@ -423,7 +535,9 @@ def simulate(
         for a in exits_end.get(i, ()):
             if units[a] > 0:
                 cl, qv = arr[a].close[i], arr[a].q_usd[i]
-                credit(a, cost=market_fill(i, a, -dirn[a] * units[a] * cl * qv, cl, "end of simulation"))
+                cost = market_fill(i, a, -dirn[a] * units[a] * cl * qv, cl, "end of simulation")
+                credit(a, cost=cost)
+                sell(i, a, int(dirn[a]), units[a], units[a], cl, qv, cost, "end of simulation")
                 end_rt(a, i, cl, "end of simulation")
             units[a], active[a] = 0.0, False
 
@@ -452,17 +566,45 @@ def simulate(
         risks, rewards = frontier(m, last_solved["sigma"], last_solved["E"], cap=leverage_cap, expo_cap=expo_cap)
         front = {**last_solved, "risks": risks, "rewards": rewards}
 
+    # One row per signal of the qualifying strategy-pairs, held or not: how the account took it and what it made.
+    check_bars = np.nonzero(is_check[i0:i1])[0] + i0
+    signal_rows = []
+    for a in tracked:
+        for k, t in enumerate(assets[a].trades.itertuples(index=False)):
+            st = per_signal.get((a, k)) or {"price_pnl": 0.0, "carry": 0.0, "costs": 0.0, "first_i": None,
+                                            "entry_price": np.nan, "avg_cost": np.nan, "adds": 0, "trims": 0}
+            e, x, first = int(t.entry_i), int(t.exit_i), st["first_i"]
+            if first is None:
+                entered = "never"
+            else:
+                j = np.searchsorted(check_bars, e)
+                first_check = int(check_bars[j]) if j < len(check_bars) else -1
+                entered = "first check" if first == first_check else ("later check" if is_check[first] else "between checks")
+            w = slice(max(e, i0) - i0, min(x, i1 - 1) - i0 + 1)
+            peak = float(np.max(size_path[a][w] / eq_path[w])) if w.stop > w.start else 0.0
+            signal_rows.append({
+                "asset": assets[a].key, "pair": assets[a].pair, "signal": k, "side": "long" if t.direction > 0 else "short",
+                "signal_entry": index[e], "signal_exit": index[x], "exit_reason": t.exit_reason, "entered": entered,
+                "first_held": index[first] if first is not None else pd.NaT, "entry_price": st["entry_price"],
+                "avg_cost": st["avg_cost"], "peak_weight": peak, "adds": st["adds"], "trims": st["trims"],
+                "price_pnl": st["price_pnl"], "carry": st["carry"], "costs": st["costs"],
+                "net_pnl": st["price_pnl"] + st["carry"] - st["costs"]})
+
     rt_cols = ["asset", "pair", "side", "entry_time", "exit_time", "hours_held", "entry_price",
-               "exit_price", "exit_reason", "peak_notional", "price_pnl", "carry", "costs", "net_pnl"]
+               "exit_price", "exit_reason", "avg_cost", "peak_notional", "price_pnl", "carry", "costs", "net_pnl"]
     return {
         "hourly": hourly,
         "exposure": pd.DataFrame(expo_path, index=idx, columns=currencies),
         "positions": pd.DataFrame(pos_path, index=idx, columns=pair_list),
         "pair_pnl": pd.DataFrame(pair_pnl, index=idx, columns=pair_list).cumsum(),
-        "rebalances": pd.DataFrame(rebalances),
+        "rebalances": pd.DataFrame(rebalances, columns=REBALANCE_COLS),
         "between_entries": pd.DataFrame(between, columns=["time", "asset", "pair", "side", "weight", "room"]),
-        "fills": pd.DataFrame(fills),
+        "fills": pd.DataFrame(fills, columns=FILL_COLS),
         "round_trips": pd.DataFrame(round_trips, columns=rt_cols),
+        "signals": pd.DataFrame(signal_rows, columns=SIGNAL_COLS),
+        "positions_log": pd.DataFrame(events, columns=EVENT_COLS),
+        "position_paths": {assets[a].key: pd.DataFrame({"avg_cost": avg_path[a], "notional": size_path[a]}, index=idx)
+                           for a in tracked},
         "totals": {k: float(v) for k, v in totals.items()},
         "frontier": front,
         "hours_over_cap": int((hourly["leverage"] > leverage_cap * 1.0001).sum()),
