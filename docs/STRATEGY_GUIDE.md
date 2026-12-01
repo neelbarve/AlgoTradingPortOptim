@@ -144,7 +144,8 @@ register(Breakout(
 
 - `backtest()` returns a `BacktestResult`, which `run_backtest` builds. If you build one
   yourself, match its columns (`TRADE_COLUMNS` in `fxsim/engine.py`, and the hourly frame
-  below).
+  below). The break-even columns (`avg_cost` per trade, `breakeven` per bar) are optional: the
+  Strategy trades chart leaves the break-even line out without them.
 - `options` carries the shared settings: `notional`, `trail_pct`, `target_pct`, `commission_pct`
   and `slip_vol_mult`. Pass on the ones you honour. Always pass notional and the two costs, so
   your strategy is charged like the others.
@@ -168,14 +169,18 @@ register(Breakout(
      interest its margin gives up. That is the cash rate × 1 ÷ the leverage cap × the average
      clock hours held ÷ 8,766.
    - **Risk:** the standard deviation of the per-trade returns before costs.
-   - Both stay fixed for the simulation. **Only strategy–pairs with an expected return above
+   - **Downside:** the downside deviation of the per-trade returns after costs and cash, which the
+     best-Sortino objective uses in place of the standard deviation.
+   - They stay fixed for the simulation. **Only strategy–pairs with an expected return above
      zero send signals to the portfolio.** The others' signals never reach it: they get no money
      and can't trigger a rebalance, so they don't change the results at all.
 3. **The portfolio** (the Portfolio, Trades, Optimizer and Rebalancing pages). The simulation
    runs from 2024-01-01 to 2025-06-30.
    - A rebalance check runs every 4 hours of clock time. It does nothing unless, since the
      previous check, a signal opened or closed or leverage drifted above the cap. Then the
-     optimizer sets weights over the open signals: best Sharpe, held at the 2× leverage cap.
+     optimizer sets weights over the open signals: best Sharpe, held at the 2× leverage cap, by
+     default. Settings also offers best Sortino, highest expected return (the cap goes to the
+     best signal), most reward under a risk cap, and least risk above a reward floor.
    - Between checks, a new signal can take capital an exit freed.
    - The account holds one net position per pair. On a pair where strategies disagree, only the
      side with the higher estimate is held.
@@ -242,18 +247,21 @@ res.hourly   # one row per bar
 ```
 
 - **`res.trades`:** entry and exit times and prices, `hours_held`, `price_pnl`, `carry`,
-  `slippage`, `commission`, `net_pnl`, `ret_gross` and `ret_net` (÷ notional), and
-  `exit_reason`. The reason is `signal`, `trailing stop`, `target`, or `end` for a trade still
-  open when the window ends.
-- **`res.hourly`:** `pnl` (USD, after costs), `ret` (pnl ÷ notional), `position`, `stop` and
-  `equity`.
+  `slippage`, `commission`, `net_pnl`, `ret_gross` and `ret_net` (÷ notional), `exit_reason`
+  and `avg_cost`. The reason is `signal`, `trailing stop`, `target`, or `end` for a trade still
+  open when the window ends. `avg_cost` is the break-even price just before the exit, with the
+  entry cost and carry in it.
+- **`res.hourly`:** `pnl` (USD, after costs), `ret` (pnl ÷ notional), `position`, `stop`,
+  `breakeven` (the open trade's break-even at each close) and `equity`.
 
 **The whole pipeline** without the app is the README's example, with your key added to
 `strategies`.
 
 **In the app**, after "Run with these settings":
 - **Strategy trades:** the strategy on its own, on each of its pairs, over the tuning, estimation
-  or simulation period, with every trade.
+  or simulation period, with every trade. Its chart shows the price, the trailing stop, the
+  break-even and each entry and exit; hover a day for each exit's P&L, and zoom in under 45 days
+  for every hour.
 - **Tuning:** every parameter set's score, the walk-forward windows and the folds.
 - **Estimation:** where each of its pairs lands against the zero line, and why.
 - **Portfolio and Trades:** whether it was held, and what it did there. Each trade shows its

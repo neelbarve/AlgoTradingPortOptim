@@ -115,7 +115,7 @@ def estimate_stage(market: Market, frames, specs, rates, est_range, sim_range, e
         sim_trades = backtest(market, frames, key, pair, params, rates, s0, s1, **execution.kwargs()).trades
         est = estimator(est_trades, cash_rate, 1.0 / leverage_cap)
         name = f"{STRATEGIES[key].short} · {pair}"
-        assets.append(Asset(name, key, pair, sim_trades, est["excess_ret"], est["std_ret"]))
+        assets.append(Asset(name, key, pair, sim_trades, est["excess_ret"], est["std_ret"], est["downside_ret"]))
         rows.append({"Asset": name, **est, "sim_trades": len(sim_trades)})
     return assets, pd.DataFrame(rows)
 

@@ -2,7 +2,7 @@
 
 For Neel, 30 Nov 2026. Your handover of 25 Nov (commit `bca0cdc`) is in
 `docs/Team_Handover.pdf`. This is the short version of what changed since. `docs/CHANGES.md` has
-every change in depth, entries 1–26.
+every change in depth, entries 1–31.
 
 The next step is yours: building strategies on top of this. Start with
 [`docs/STRATEGY_GUIDE.md`](STRATEGY_GUIDE.md).
@@ -60,6 +60,11 @@ strategies; the last row is the desktop app's default (three strategies).
   a sale realized) and `position_paths` (each position's average cost and size, hour by hour).
   Trades have an `avg_cost` column. `fxsim.pipeline.optimizer_steps` runs the blind book and the
   steps from it to the portfolio.
+- **Two more objectives (entry 28):** best Sortino and highest expected return. Each asset now
+  carries `downside` (the per-trade downside deviation after costs and cash), and the optimizer
+  receives it as `downside=`; a replacement optimizer should accept extra keyword arguments.
+- **The engine's own trades (entry 29)** have `avg_cost`, and `res.hourly` has `breakeven`.
+  Optional for a strategy that writes its own `backtest()`.
 - **Files moved.**
   - Your handover is in `docs/`.
   - What Moves FX (HTML and PDF) and the news sources are in `research/`.
@@ -72,6 +77,10 @@ strategies; the last row is the desktop app's default (three strategies).
 - **Settings** apply when you press "Run with these settings". A run takes about half a minute
   and is kept, so moving between pages is instant.
 - **About** has two diagrams of how a run works and states every rule once.
+- **Gains are green and losses red** in tiles, tables, notes and chart hovers; the sign stays in the number. In the tables, buy and long are blue, sell and short amber.
+- **Charts with trades on them** (Home, Optimizer, Strategy trades) share one look: triangles for
+  buys, circles for sales, crosses for stops; hover a day for its trades and what each sale
+  realized; daily when zoomed out, hourly when zoomed in under 45 days.
 - **Optimizer** starts with what the optimizer was worth: the portfolio against a blind book that
   follows the same signals with the leverage cap split equally ($99,665.06 against $92,328.62 on
   the default run), split by cause, with every signal's P&L in both books.

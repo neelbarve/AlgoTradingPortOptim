@@ -1694,3 +1694,225 @@ these numbers as they are.
   never held, and both total −$10,500.95. In headless Edge the table reads $0.00 (zero weight),
   −$10,500.95 (closed before a check) and −$10,500.95 in total, and the tile matches. The formula
   overlays pass (218), with no JavaScript errors.
+
+### 28. Two more portfolio objectives: best Sortino and highest expected return
+
+- **Why.** Austin: "add a setting for optimizing for simply max return, and best sortino and best
+  calmar".
+  - Best Calmar needs a drawdown for a mix of open signals, which the per-trade estimates don't
+    have. Three ways to get one were offered; Austin: "forget calmar then".
+- **Best Sortino** (`"sortino"`). It works like best Sharpe, with the downside deviation in
+  place of the standard deviation.
+  - Weights are in proportion to $\mu_i / \delta_i^2$, held at the leverage cap (or the currency
+    cap).
+  - $\delta_i$ is each strategy–pair's downside deviation per trade, measured on the same returns
+    its expected return averages: after costs and the cash its margin gives up. Every trade counts,
+    and one that made money counts as zero.
+  - A signal with no shortfall at all ($\delta = 0$) would take the cap first.
+- **Highest expected return** (`"max_return"`). It maximizes $\sum_i w_i \mu_i$ subject to the
+  leverage and currency caps, with no risk weighed.
+  - It is solved exactly as a linear program (`scipy.optimize.linprog`, HiGHS), so the cap goes to
+    the best open signal, and on to the next only where the currency cap stops it.
+- **Code.**
+  - `fxsim/estimation.py`: `downside_ret`.
+  - `fxsim/portfolio.py`: `Asset.downside`, passed to the optimizer as `downside=`.
+  - `fxsim/pipeline.py`: `estimate_stage` fills it in.
+  - `fxsim/optimizer.py`: the two objectives, `_solve_max_return`, and `AT_CAP`, the objectives
+    that fill the cap.
+  - The Settings dropdown, the Portfolio page's objective line and About read `OBJECTIVES`, so
+    they list the new ones with no other change.
+- **The app.**
+  - Settings' objective formula overlay covers both.
+  - The Estimation table has a Downside column with its formula, and its introduction says what
+    the downside is for.
+  - About says best Sharpe, best Sortino and highest expected return hold at the cap.
+- **The default run under each objective** (the default stays best Sharpe):
+
+  | Objective | Final equity | Fills | Costs | Trades | Both carry signals open |
+  |---|---|---|---|---|---|
+  | Best Sharpe | $99,665.06 | 356 | $7,388.14 | 128 | EUR/USD 0.38, USD/JPY 1.62 |
+  | Best Sortino | $99,333.40 | 356 | $7,393.15 | 128 | EUR/USD 0.41, USD/JPY 1.59 |
+  | Highest expected return | $103,831.29 | 262 | $7,327.97 | 100 | all of it in USD/JPY |
+  | Most reward under the risk cap | $105,362.63 | 283 | $4,100.65 | 128 | EUR/USD 0.72, USD/JPY 0.96 |
+  | Least risk above the floor | $105,872.59 | 256 | $1,875.46 | 102 | EUR/USD 0.08, USD/JPY 0.33 |
+
+  Carry's 2023 downside deviations are 18.9 bp (EUR/USD) and 28.5 bp (USD/JPY), against
+  standard deviations of 64.1 and 92.2. That is why Sortino gives EUR/USD a little more than
+  Sharpe does.
+- **How it was checked.**
+  - The default (best Sharpe) run's fingerprint is unchanged on all 14 keys.
+  - In headless Edge, Settings lists the five objectives, and the formula overlay follows the
+    choice.
+  - A run started from Settings with highest expected return ends at $103,831.29, in the dev app
+    and in the rebuilt exe; the exe bundles the HiGHS solver.
+
+### 29. One chart look for Home, Optimizer and Strategy trades
+
+- **Why.** From the Home pitch, Austin picked items 3, 6 and 7:
+  - sale dots whose hover gives what each sale realized;
+  - the blind book and idle cash as lines to switch on;
+  - hourly detail when zoomed in, daily when zoomed out.
+
+  He added "the optimizer page also needs to show entries like the strategy trades page and
+  strategy trades page's chart needs to be updated with the new features from the optimizer page
+  as well. you can standardize this across all three".
+- **`fxapp/charts.py`, new.** One builder for the charts with trades on them.
+  - **Markers.** Buys are triangles, up for a long and down for a short (a diamond on a day with
+    both); sales and closes are circles, and stops are crosses. A sale's line says what it realized
+    and the running total; a buy's, its size and the average cost it leaves. Each line carries its
+    own date.
+  - **Hover.** "x unified": hovering a day lists the lines' values and every trade that day under a
+    heading per trace ("Portfolio sales", "Blind book buys"). Markers sit on the line's own time
+    grid, on the equity line for books and at the fill price for price charts.
+  - **Zoom.** Zoomed out, the lines are daily (each day's last value) and trades are grouped by
+    day. Zooming in to 45 days or less redraws the chart hour by hour for the visible window and a
+    margin, through one callback for all of them (`fx-timechart` ids, rebuilt from the chart's
+    name). The figure keeps its uirevision, so the zoom stays where the reader put it.
+    Double-clicking redraws it daily. Zooming while still daily sends nothing. The theme switch
+    recolors it in place.
+  - **Legend.** Its icon is a trace's first marker, so the plainest marker leads (a triangle, a
+    circle).
+- **Home.**
+  - The portfolio's equity with its buys and sales.
+  - The blind book (entry 26) and idle cash at the cash rate, both off until clicked in the legend.
+  - A dotted line at the starting capital.
+  - The note says how to read and use it.
+- **Optimizer.**
+  - The equity chart of both books now shows entries as well as sales, both books' lines answer
+    hover, and idle cash can be switched on.
+  - The signal chart uses the same markers and hover.
+- **Strategy trades.**
+  - The one-pair chart is the shared chart: the close, the trailing stop, a new break-even line, and
+    the entries and exits with each exit's P&L split (price, carry, costs) and the running total.
+  - The trade list has the average cost.
+- **The engine (`fxsim/engine.py`).** The break-even comes from the engine:
+  - `res.hourly["breakeven"]` is the open trade's break-even at each close: the price that leaves
+    it at zero, with the entry cost and carry.
+  - Each trade's `avg_cost` is that price just before the exit.
+
+  Both are new columns; no other number moves. A strategy with its own `backtest()` may leave them
+  out.
+- **`fxapp/compute.py`.**
+  - The run makes the blind book in the background ("Following the same signals blindly", about a
+    second), so Home can draw it.
+  - `cash_path`: equity if the capital had sat as idle cash, credited exactly as the simulation
+    credits interest.
+- **Payload.** The Optimizer page fell from about 1.2 MB to 576 KB, since the equity chart now
+  sends daily points until zoomed in.
+- **Docs.** APP_MAP (the Home equity chart is done; the pages table), STRATEGY_GUIDE (the new
+  columns, objectives and the Strategy trades chart), HANDBACK, README.
+- **How it was checked.**
+  - The default run's fingerprint is unchanged on all 14 keys.
+  - The break-even identity, P&L = $d \cdot n \cdot q \cdot (\text{exit} - \text{average cost})$ −
+    the exit's cost, holds on all 9,461 standalone trades of every strategy, pair and period, worst
+    miss 1e-11.
+  - The idle-cash line ends at $106,162.12, exactly where a run that trades nothing ends.
+  - Every buy and sale marker sits on its book's line, daily and hourly.
+  - **In headless Edge, with real drags, double-clicks and mouse moves:**
+    - all three charts switch to hourly on zoom and back to daily on double-click;
+    - hovers list the right trades;
+    - the legend switches the blind book on, and the dark theme recolors in place;
+    - the strategy dropdown rebuilds the chart under its own name;
+    - there were no JavaScript errors.
+  - **Over HTTP:** the time chart's callback recolors in place, redraws hourly with the same
+    uirevision, redraws daily on a reset, and sends nothing while still daily (39 HTTP checks).
+  - **The rebuilt exe** passed the HTTP checks, the browser checks (26 charts, 19 Optimizer
+    section, 21 pages) and the 226 formula overlays.
+
+### 30. Gains and losses in color everywhere; the blind book's trades on Home
+
+- **Why.** Austin: "buys and sells missing for blind book on home page" and "color code P&L and
+  returns everywhere they appear including hover boxes".
+- **The blind book on Home.**
+  - Its buys and sales are now on the Home chart, in the blind book's legend group. They are off
+    with it, and one click on "Blind book" shows the line and its trades together.
+  - Every chart with trades keeps the same traces in the same order, empty when a window has no
+    trade of one kind, and every trace has a fixed uid. So a series switched on in the legend stays
+    on when the chart is redrawn for a zoom.
+- **The colors.** Gains are green and losses red: the palette's success-text green and its
+  critical red.
+
+  | | Light | Dark |
+  |---|---|---|
+  | Gain | `#006300` (7.4:1) | `#0ca30c` (5.2:1) |
+  | Loss | `#d03b3b` (4.7:1) | `#e66767` (5.4:1) |
+
+  The contrasts are against the card surface. The sign stays in every number, so color never
+  carries it alone.
+- **What is colored.**
+  - P&L: price P&L, carry, interest, net P&L, realized amounts, gaps, the optimizer's effect and
+    missed P&L.
+  - Returns: total, annualized and per-trade expected returns, and the rebalance log's expected
+    return.
+  - Tuning scores, when the tuning measure is a return.
+  - Not colored: costs (always paid), equity, Sharpe-type ratios, drawdowns, exposures and sizes.
+- **Where.**
+  - Tiles: Home, Portfolio, Trades, Optimizer, Strategy trades and Rebalancing.
+  - Tables:
+    - the Optimizer's steps, strategy–pairs, missed P&L and signal card;
+    - Strategy trades' pairs;
+    - Rebalancing's intervals;
+    - Estimation's per-trade returns;
+    - Tuning.
+  - Sortable tables: Trades' and Strategy trades' P&L and return columns, and the Optimizer's
+    signal P&L, gap and the rebalance log.
+  - Notes: the Optimizer's reconciliation, the never-held tile and the signal card's gap.
+  - Hover boxes:
+    - every trade on the Home, Optimizer and Strategy trades charts, and the signal chart;
+    - the gap chart, the waterfall (its labels too) and the frontier;
+    - Portfolio's P&L by pair, Rebalancing's return bars and the Estimation chart;
+    - Tuning's bars when the measure is a return.
+- **Code.**
+  - `assets/style.css`: `--pos` and `--neg` in both themes, and the `.pos` and `.neg` classes.
+  - `fxapp/theme.py`: `POS` and `NEG`, `sign_class`, `colored` (chart text) and `signed_text` (a
+    colored hover number). `lines()` and `bars()` take `"signed": True` per series. `recolor()` now
+    also steps these two colors inside chart text (hover, labels), since they sit in the strings
+    rather than in color attributes.
+  - `fxapp/components.py`: `signed`, `pnl` and `ret`, and the data-table kinds `pnl` and `signed`,
+    colored by the table's own conditional styles.
+  - `fxapp/charts.py`: colored event text; `trade_traces(visible=...)`, always two traces with uids;
+    `_equity` gives a book's trades its line's visibility.
+- **Effect on results.** None; the default run is unchanged.
+- **How it was checked.**
+  - Every run page builds with its colored numbers. The dark recolor steps the chart-text colors
+    and steps them back exactly.
+  - **In headless Edge, in both themes:**
+    - the Total return, Average loss and Optimizer's-effect tiles have the right class and computed
+      color;
+    - Trades' Net P&L cells and Estimation's after-costs-and-cash cells are green above zero and red
+      below;
+    - a sale's hover on Home and the waterfall labels carry the light steps in light and the dark
+      steps in dark;
+    - one legend click shows the blind book with its buys and sales, and a blind sale's hover lists
+      what it realized.
+  - **The rebuilt exe** passed the 39 HTTP checks, 17 color checks, 27 chart checks, 19 Optimizer
+    section checks, 21 page checks and the 226 formula overlays.
+
+### 31. Buy/sell and long/short in color in the tables
+
+- **Why.** Austin: "color code buy/sell and long/short on the trades page's tables".
+- **The colors.** Blue for buy and long, amber for sell and short. They are kept apart from the
+  gain and loss green and red of entry 30, since a sale or a short is not a loss. Both are
+  text-safe steps:
+
+  | | Light | Dark |
+  |---|---|---|
+  | Buy / long | `#1c5cab` (6.5:1) | `#86b6ef` (8.2:1) |
+  | Sell / short | `#965c00` (5.3:1) | `#e8a54f` (8.2:1) |
+
+  The contrasts are against the card surface. The amber sits 13.7 (light) and 15.7 (dark) in
+  OKLab ΔE×100 from the loss red; the first orange tried, `#b54a1d`, was only 6.5 from it.
+- **Where.**
+  - Trades: the Trade list's Side (long/short) and the Orders sent to market's Side (buy/sell).
+  - The same convention on the two other tables with a side: the Optimizer's every-signal table
+    and Strategy trades' trade list.
+- **Code.**
+  - `assets/style.css`: `--buy` and `--sell` in both themes.
+  - `fxapp/components.py`: the data-table kind `side`, left-aligned text colored by its value.
+  - The four tables use it.
+- **Effect on results.** None.
+- **How it was checked.**
+  - In headless Edge, in both themes, every Side cell on the Trades, Optimizer and Strategy trades
+    tables has the right computed color and stays left-aligned, with no JavaScript errors.
+  - The rebuilt exe passed the 39 HTTP checks and the side, color, chart and Optimizer-section
+    browser checks.

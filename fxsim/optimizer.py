@@ -7,13 +7,16 @@ correlations). Co-movement is handled through currency exposure instead: the
 net exposure to any non-USD currency is capped (decision D3).
 """
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import linprog, minimize
 
 OBJECTIVES = {
     "ratio": "Best Sharpe ratio, held at the leverage cap",
+    "sortino": "Best Sortino ratio, held at the leverage cap",
+    "max_return": "Highest expected return, at the leverage cap",
     "max_reward": "Most reward with risk under a cap",
     "min_risk": "Least risk with reward above a floor",
 }
+AT_CAP = ("ratio", "sortino", "max_return")  # objectives that hold the book at the leverage cap (decision D8)
 
 _SCALE = 1e4  # work in basis points so the solver's tolerances bite
 
@@ -34,6 +37,18 @@ def _scale_to_limits(x, E, cap, expo_cap):
         if worst * k > expo_cap:
             k = expo_cap / worst
     return x * k
+
+
+def _solve_max_return(m, E, cap, expo_cap):
+    """The most expected return the caps allow: a linear program, so the answer is exact (a corner: the cap goes to
+    the best signals, as far as the currency cap lets each one go)."""
+    n = len(m)
+    A, b = [np.ones(n)], [cap]
+    if E.size:
+        A += list(E) + list(-E)
+        b += [expo_cap] * (2 * E.shape[0])
+    res = linprog(-m, A_ub=np.array(A), b_ub=np.array(b), bounds=[(0.0, cap)] * n, method="highs")
+    return np.clip(res.x, 0.0, cap) if res.success else _scale_to_limits(np.where(m == m.max(), 1.0, 0.0), E, cap, expo_cap)
 
 
 def _solve_max_reward(m, s, wc, E, cap, expo_cap, risk_cap, slip, x0):
@@ -69,6 +84,7 @@ def optimize_weights(
     reward_floor: float,
     slip: float,
     allowed: np.ndarray | None = None,
+    downside: np.ndarray | None = None,
 ) -> tuple[np.ndarray, dict]:
     """Weights for the open signals.
 
@@ -79,11 +95,15 @@ def optimize_weights(
     slip: trading cost per unit of weight changed (a number, or one per signal).
     It is charged only on positions already held (w_cur > 0), since a new
     position's entry cost is already in mu.
+    downside: per-trade downside deviation after costs and cash, for "sortino".
     """
     n = len(mu)
     w = np.zeros(n)
     info = {"unreachable": False, "note": "", "reward": 0.0, "risk": 0.0}
     ok = (mu > 0) & np.isfinite(sigma) & (sigma > 0)
+    if objective == "sortino":
+        dn = np.full(n, np.nan) if downside is None else np.asarray(downside, dtype=float)
+        ok &= np.isfinite(dn)
     if allowed is not None:
         ok &= allowed
     if not ok.any():
@@ -99,6 +119,13 @@ def optimize_weights(
 
     if objective == "ratio":
         x = at_cap
+    elif objective == "sortino":
+        # Best Sortino mix when trades are independent: weights in proportion to mu / downside², at the cap. A signal
+        # whose trades never fell short (downside 0) has no downside to weigh, so it takes the cap first.
+        d = np.maximum(dn[idx], 1e-12)
+        x = _scale_to_limits(m / d**2, Ee, cap, expo_cap)
+    elif objective == "max_return":
+        x = _solve_max_return(m, Ee, cap, expo_cap)
     elif objective == "max_reward":
         x0 = at_cap.copy()
         r0 = portfolio_risk(x0, s)

@@ -2,7 +2,7 @@
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, formula, metric, page, tiles
+from ..components import card, data_table, formula, metric, page, pnl, tiles
 
 
 def layout(run):
@@ -38,20 +38,20 @@ def layout(run):
         "P&L is after slippage and transaction costs. Click a column to sort; type in the row under the headers to filter.",
         tiles([("Trades", f"{st['trades']:,}"),
                (metric("Win rate", "win_rate", ctx), "—" if not st["trades"] else f"{st['win_rate'] * 100:.0f}%"),
-               (metric("Profit factor", "profit_factor", ctx), T.num(st["profit_factor"])), (metric("Average win", "avg_win", ctx), T.money(st["avg_win"])),
-               (metric("Average loss", "avg_loss", ctx), T.money(st["avg_loss"])), (metric("Net P&L per trade", "expectancy", ctx), T.money(st["expectancy"], signed=True)),
+               (metric("Profit factor", "profit_factor", ctx), T.num(st["profit_factor"])), (metric("Average win", "avg_win", ctx), pnl(st["avg_win"])),
+               (metric("Average loss", "avg_loss", ctx), pnl(st["avg_loss"])), (metric("Net P&L per trade", "expectancy", ctx), pnl(st["expectancy"])),
                (metric("Average hours held", "avg_hours", ctx), T.num(st["avg_hours"], 0))], min_width=150),
         card("Trade list",
-             data_table(trips, [("asset", "Strategy · pair", "text"), ("side", "Side", "text"), ("entry_time", "Entry", "text"),
+             data_table(trips, [("asset", "Strategy · pair", "text"), ("side", "Side", "side"), ("entry_time", "Entry", "text"),
                                 ("exit_time", "Exit", "text"), ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"),
                                 ("exit_price", "Exit price", "num"), ("avg_cost", "Average cost", "num"),
                                 ("exit_reason", "Exit reason", "text"),
-                                ("peak_notional", "Largest size", "money"), ("price_pnl", "Price P&L", "money"),
-                                ("carry", "Carry", "money"), ("costs", "Costs", "money"), ("net_pnl", "Net P&L", "money")]),
+                                ("peak_notional", "Largest size", "money"), ("price_pnl", "Price P&L", "pnl"),
+                                ("carry", "Carry", "pnl"), ("costs", "Costs", "money"), ("net_pnl", "Net P&L", "pnl")]),
              extra=["Exits: " + ", ".join(f"{n:,} by {k}" for k, n in exits.items())
                     + " · Average cost is the break-even price just before the exit ", formula("avg_cost", ctx)]),
         card("Orders sent to market",
-             data_table(fills, [("time", "Time (UTC)", "text"), ("pair", "Pair", "text"), ("side", "Side", "text"),
+             data_table(fills, [("time", "Time (UTC)", "text"), ("pair", "Pair", "text"), ("side", "Side", "side"),
                                 ("notional", "Notional", "money"), ("price", "Price", "num"), ("slippage", "Slippage", "money"),
                                 ("commission", "Transaction cost", "money"), ("reason", "Reason", "text")]),
              extra=f"{len(fills):,} fills: " + ", ".join(f"{n:,} {k}" for k, n in reasons.items())),

@@ -87,8 +87,9 @@ def layout(run, s):
                            "A new signal is bought at the next check, at that bar's open. If it has closed by then, it is never traded.",
                            "On one pair, only the side with the higher estimate may be held.",
                            [f"Size = the objective's weight × equity ({objective[0].lower() + objective[1:]} ", formula("objective", ctx),
-                            "). Best Sharpe holds at the leverage cap; the other two objectives also charge the cost of resizing held "
-                            "positions. If an objective can't be met, positions are kept and the rebalance is flagged."]]),
+                            "). Best Sharpe, best Sortino and highest expected return hold at the leverage cap; the risk-capped "
+                            "and reward-floor objectives also charge the cost of resizing held positions. If an objective can't "
+                            "be met, positions are kept and the rebalance is flagged."]]),
         ("Rebalancing", [f"A check runs every {T.hours(s['rebalance_hours'])} of clock time from midnight UTC, at the first bar at or "
                          "after each time.",
                          f"It does nothing unless, since the previous check, a signal opened or closed or leverage drifted more than {s['min_trade_pct']:g}% of equity above "

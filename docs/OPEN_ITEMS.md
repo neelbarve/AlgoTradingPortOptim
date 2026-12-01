@@ -41,8 +41,9 @@ for reference.
     EUR/USD and USD/JPY).
   - D7 Unreachable objective: keep current positions and flag the rebalance. None of the default
     run's rebalances is flagged.
-  - D8 Size under a ratio objective: hold at the leverage cap (or the currency cap if it binds
-    first, which it can't at the default 2×: P4).
+  - D8 Size under a ratio objective: hold at the leverage cap, or the currency cap if it binds
+    first, which it can't at the default 2× (P4). This covers best Sharpe and best Sortino;
+    highest expected return fills the cap too (`CHANGES.md` entry 28).
   - D10 Margin and stops: requirement = 1 ÷ leverage cap; the cap is checked at rebalances only;
     no margin calls and no margin-breach report; stops are left to strategy design (no portfolio
     constraint); a gapped stop fills at the open; if one bar hits both stop and target, the stop

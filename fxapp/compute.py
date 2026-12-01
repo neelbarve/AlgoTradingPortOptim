@@ -1,13 +1,14 @@
 """Run the fxsim pipeline for one set of settings in the background, and derive what the pages show.
 
 Runs are cached by their settings, so switching pages never recomputes. A run takes about half a
-minute (tuning, estimation, the simulation, and the comparison of check intervals).
+minute (tuning, estimation, the simulation, the comparison of check intervals, and the blind book).
 """
 import threading
 import time
 import traceback
 
 import numpy as np
+import pandas as pd
 
 import fxsim.strategies.carry  # noqa: F401  explicit imports register the app's strategies, also when frozen
 import fxsim.strategies.macd  # noqa: F401
@@ -130,8 +131,10 @@ def _compute(s: dict, progress) -> dict:
     sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
     progress("Comparing check intervals")
     sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps)
+    progress("Following the same signals blindly")
+    steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, portfolio=sim)
     return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "ex": ex, "ps": ps, "ranges": ranges,
-            "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep}
+            "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep, "steps": steps}
 
 
 # ---- Derived figures (computed once per run, on first use) ------------------------------------
@@ -273,12 +276,12 @@ def optimizer_stats(run: Run) -> dict:
 
 
 def versus_blind(run: Run) -> dict:
-    """The blind book, and the chain of runs from it to the portfolio (fxsim.pipeline.optimizer_steps). Made the
-    first time the Optimizer page opens: four more runs of the simulation, about a third of a second each."""
+    """The blind book, and the chain of runs from it to the portfolio (fxsim.pipeline.optimizer_steps). The run makes
+    them in the background (four more simulations, about a third of a second each), so Home can draw the blind book."""
     def make():
         r = run.result
-        steps = optimizer_steps(market()["market"], r["assets"], r["ranges"]["sim"], r["rates"], r["ex"], r["ps"],
-                                portfolio=r["sim"])
+        steps = r.get("steps") or optimizer_steps(market()["market"], r["assets"], r["ranges"]["sim"], r["rates"], r["ex"],
+                                                  r["ps"], portfolio=r["sim"])
         rows = []
         for st in steps:
             sim, f = st["sim"], st["sim"]["fills"]
@@ -287,6 +290,19 @@ def versus_blind(run: Run) -> dict:
                          "carry": sim["totals"]["carry"], "interest": sim["totals"]["interest"]})
         return {"blind": steps[0]["sim"], "steps": rows}
     return _cached(run, "versus_blind", make)
+
+
+def cash_path(run: Run):
+    """Equity if the capital had sat as idle cash: the cash rate on all of it, for the clock time each bar covers,
+    exactly as the simulation credits interest on idle equity."""
+    def make():
+        r = run.result
+        mk = market()["market"]
+        s0, s1 = mk.window(*r["ranges"]["sim"])
+        growth = 1.0 + r["ps"].cash_rate * mk.dt_years[s0:s1].copy()
+        growth[0] = 1.0  # the first bar earns nothing, as in the simulation
+        return pd.Series(r["ps"].capital * np.cumprod(growth), index=mk.index[s0:s1])
+    return _cached(run, "cash_path", make)
 
 
 def versus_signals(run: Run):

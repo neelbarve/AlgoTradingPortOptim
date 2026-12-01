@@ -53,15 +53,20 @@ design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
   pairs (section 11). EUR/JPY was dropped first (entry 18).
 - The About page's two diagrams are drawn as SVG (`fxapp/diagrams.py`).
 
+**Home equity chart improved (1 Dec, `CHANGES.md` entry 29).** Austin picked three of the pitched
+ideas: comparison lines to switch on (the blind book and idle cash), hourly detail when zoomed in,
+and trade markers whose hover gives what each sale realized. He added that the Optimizer chart
+should show entries too and the Strategy trades chart should get the same features, "you can
+standardize this across all three". All three now use one builder, `fxapp/charts.py`.
+
 **Still to do when finalizing:**
-- Improve the Home equity chart (Austin's note on section 1).
 - Austin's finishing touches.
 
 **Pages**
 
 | Page | Built from | Section |
 |---|---|---|
-| Home | Overview: heading, eight tiles, equity chart (to be improved). Nothing below the chart. | 1 |
+| Home | Overview: heading, eight tiles, and the equity chart with its trades (hover a day for them), the blind book (with its trades) and idle cash to switch on, daily when zoomed out and hourly when zoomed in. Gains green, losses red, as everywhere (entry 30). Nothing below the chart. | 1 |
 | Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
 | Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks; each trade's average cost (1 Dec) | 2 |
 | Optimizer (new) | First, the portfolio against a blind book that follows the same signals without the optimizer (added 1 Dec, below). Then trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |

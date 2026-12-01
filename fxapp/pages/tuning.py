@@ -4,7 +4,7 @@ from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, graph, grid, metric, page, simple_table, tiles
+from ..components import card, graph, grid, metric, page, signed, simple_table, tiles
 from fxsim.measures import MEASURES, compute_measures
 
 
@@ -12,6 +12,12 @@ def layout(run):
     r, s = run.result, run.settings
     measure = MEASURES[s["measure"]][0]
     ctx = F.context(s, "tuning")
+    is_return = s["measure"] in ("total_return", "annual_return")  # then the scores are returns: gain and loss colors
+
+    def score(v):
+        text = T.num(v, signed=True)
+        return signed(text, v) if is_return else text
+
     sections = []
     for k in r["keys"]:
         rep = r["tuned"][k]
@@ -21,11 +27,13 @@ def layout(run):
         wf, folds = rep["wf"], rep["folds"]
         oos = compute_measures(rep["oos"].to_numpy(), cash_rate=s["cash_pct"] / 100)[s["measure"]] if len(rep["oos"]) else None
         above = int((wf["Out-of-sample"] > 0).sum()) if len(wf) else 0
-        wf_fig = T.bars([str(x) for x in wf["Test from"]], [{"name": "In-sample", "y": list(wf["In-sample"]), "color": T.BLUE},
-                                                            {"name": "Out-of-sample", "y": list(wf["Out-of-sample"]), "color": T.ORANGE}],
+        wf_fig = T.bars([str(x) for x in wf["Test from"]], [{"name": "In-sample", "y": list(wf["In-sample"]), "color": T.BLUE, "signed": is_return},
+                                                            {"name": "Out-of-sample", "y": list(wf["Out-of-sample"]), "color": T.ORANGE,
+                                                             "signed": is_return}],
                         height=230) if len(wf) else None
-        kf_fig = T.bars([f"Fold {int(x)}" for x in folds["Fold"]], [{"name": "In-sample", "y": list(folds["In-sample"]), "color": T.BLUE},
-                                                                   {"name": "Out-of-sample", "y": list(folds["Out-of-sample"]), "color": T.ORANGE}],
+        kf_fig = T.bars([f"Fold {int(x)}" for x in folds["Fold"]], [{"name": "In-sample", "y": list(folds["In-sample"]), "color": T.BLUE, "signed": is_return},
+                                                                   {"name": "Out-of-sample", "y": list(folds["Out-of-sample"]), "color": T.ORANGE,
+                                                                    "signed": is_return}],
                         height=230) if len(folds) else None
         params = rep["params"]
         overridden = frozen != rep["suggested"]
@@ -35,8 +43,8 @@ def layout(run):
                         dcc.Dropdown(id={"type": "frozen-pick", "key": k}, options=rep["labels"], value=frozen, clearable=False)],
                        className="control wide"),
             tiles([(metric("Walk-forward's next pick", "tuning_score", ctx), pick["label"],
-                    f"best {measure} ({T.num(pick['score'], signed=True)}) over {pick['from']} to {pick['to']}"),
-                   (metric("Walk-forward out-of-sample " + measure, "tuning_stitched", ctx), T.num(oos, signed=True) if oos is not None else "—",
+                    [f"best {measure} (", score(pick["score"]), f") over {pick['from']} to {pick['to']}"]),
+                   (metric("Walk-forward out-of-sample " + measure, "tuning_stitched", ctx), score(oos) if oos is not None else "—",
                     f"its picks, each tested only on later data, stitched · above zero in {above} of {len(wf)} windows"),
                    (metric("K-fold's choice, for comparison", "tuning_mean_test_fold", ctx), rep["kfold_suggested"],
                     "best mean test-fold score; its test blocks tile the whole tuning period")], min_width=280),
@@ -49,12 +57,12 @@ def layout(run):
                           grid(simple_table(["Parameters", metric("Mean test fold", "tuning_mean_test_fold", ctx),
                                              metric("Worst fold", "tuning_worst_fold", ctx),
                                              metric("Full period", "tuning_full_period", ctx)],
-                                            [[x["Parameters"], T.num(x["Mean test-fold score"], signed=True), T.num(x["Worst fold"], signed=True),
-                                              T.num(x["Full-period score"], signed=True)] for x in params.to_dict("records")]),
+                                            [[x["Parameters"], score(x["Mean test-fold score"]), score(x["Worst fold"]),
+                                              score(x["Full-period score"])] for x in params.to_dict("records")]),
                                simple_table(["Test block", "Chosen", metric("In-sample", "tuning_in_sample", ctx),
                                              metric("Out-of-sample", "tuning_out_of_sample", ctx)],
-                                            [[str(x["Test from"]), x["Chosen parameters"], T.num(x["In-sample"], signed=True),
-                                              T.num(x["Out-of-sample"], signed=True)] for x in wf.to_dict("records")], right=[2, 3]),
+                                            [[str(x["Test from"]), x["Chosen parameters"], score(x["In-sample"]),
+                                              score(x["Out-of-sample"])] for x in wf.to_dict("records")], right=[2, 3]),
                                min_width=420)], className="details"),
             extra=f"{len(rep['labels'])} parameter sets in the grid",
         ))

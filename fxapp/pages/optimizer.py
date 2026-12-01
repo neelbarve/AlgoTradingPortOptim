@@ -4,11 +4,13 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html, no_update
 
+from .. import charts
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, formula, graph, grid, metric, note, page, simple_table, tiles
-from fxsim.portfolio import SALE_KINDS
+from ..charts import pair_of as _pair
+from ..charts import price as _price
+from ..components import card, data_table, formula, graph, grid, metric, note, page, pnl, ret, simple_table, tiles
 
 BOOK_COLOR = {"Portfolio": T.BLUE, "Blind book": T.ORANGE}
 # What a position did, in the order a position lives (fxsim.portfolio: positions_log "kind").
@@ -16,9 +18,6 @@ KIND_NAMES = {"entry": "Opened", "re-entry": "Bought back after being dropped", 
               "signal": "Closed by the strategy's exit", "rebalanced out": "Dropped by the optimizer",
               "trailing stop": "Closed by the trailing stop", "target": "Closed at the take-profit",
               "end of simulation": "Closed at the end of the simulation"}
-VERBS = {"entry": "opened", "re-entry": "bought back", "add": "added", "trim": "cut back",
-         "signal": "closed (strategy exit)", "rebalanced out": "dropped by the optimizer", "trailing stop": "stopped out",
-         "target": "closed at the take-profit", "end of simulation": "closed at the end"}
 ENTERED = {"first check": "At the first check", "later check": "At a later check", "between checks": "Between checks",
            "never": "Never held"}
 EXITS = {"signal": "strategy exit", "trailing stop": "trailing stop", "target": "take-profit", "end": "end of simulation"}
@@ -26,72 +25,20 @@ STEP_LABELS = {"blind": "Blind book", "checks": "Wait for checks", "between": "B
                "drift": "Resize on drift", "weights": "Optimizer's weights"}
 
 
-def _pair(asset: str) -> str:
-    return asset.rsplit(" · ", 1)[-1]
-
-
-def _price(pair: str, v) -> str:
-    if v is None or v != v:
-        return "—"
-    return f"{v:,.3f}" if pair.endswith("JPY") else f"{v:,.5f}"
-
-
-def _units(pair: str, u: float) -> str:
-    return f"{abs(u):,.0f} {pair[:3]}"
-
-
-def _event_text(row, with_name: bool = True) -> str:
-    """A buy or a sale, for hover text. A sale says what it realized and where the signal's total stands."""
-    pair = _pair(row.asset)
-    who = f"<b>{T.asset_name(row.asset)}</b> " if with_name else ""
-    head = f"{who}{VERBS.get(row.kind, row.kind)} {_units(pair, row.units)} at {_price(pair, row.price)}"
-    if row.kind in SALE_KINDS:
-        tail = f"realized {T.money(row.realized, signed=True)} · signal so far {T.money(row.signal_total, signed=True)}"
-        if row.units_after > 0:
-            tail += f"<br>average cost now {_price(pair, row.avg_cost)} · holding {_units(pair, row.units_after)}"
-    else:
-        tail = f"average cost now {_price(pair, row.avg_cost)} · holding {_units(pair, row.units_after)}"
-    return f"{head}<br>{tail}"
-
-
 def _books(run):
     vb = compute.versus_blind(run)
     return [("Portfolio", run.result["sim"]), ("Blind book", vb["blind"])]
 
 
-def _equity_chart(books) -> go.Figure:
-    """Both books' equity, hour by hour, with a dot at every sale (a cut or a close); its hover says what it realized.
-    The lines don't answer hover (a dot sits on its line), and hover goes by time, so when both books sold at about
-    the same hour both are listed."""
-    fig = go.Figure()
-    for name, sim in books:
-        eq = sim["hourly"]["equity"]
-        fig.add_scatter(x=eq.index, y=eq.values, name=name, mode="lines", line=dict(color=BOOK_COLOR[name], width=1.6),
-                        legendgroup=name, hoverinfo="skip")
-    for name, sim in books:
-        eq = sim["hourly"]["equity"]
-        log = sim["positions_log"]
-        sales = log[log["kind"].isin(SALE_KINDS)]
-        xs, ys, texts = [], [], []
-        for t, g in sales.groupby("time", sort=True):
-            xs.append(t)
-            ys.append(float(eq.loc[t]))
-            texts.append(f"<b>{name}</b> · {t:%Y-%m-%d %H:%M} UTC · equity {T.money(ys[-1])}<br>"
-                         + "<br>".join(_event_text(row) for row in g.itertuples(index=False)))
-        fig.add_scatter(x=xs, y=ys, mode="markers", name=f"{name} sales", legendgroup=name, hovertext=texts,
-                        marker=dict(color=BOOK_COLOR[name], size=8, line=dict(color=T.SURFACE, width=1)),
-                        hovertemplate="%{hovertext}<extra></extra>")
-    return T.style(fig, height=360, yprefix="$", hover="x")
-
-
 def _waterfall(steps, capital: float) -> go.Figure:
-    pnl = [s["final"] - capital for s in steps]
-    effects = [pnl[k] - pnl[k - 1] for k in range(1, len(pnl))]
-    text = [T.money(pnl[0], signed=True)] + [T.money(e, signed=True) for e in effects] + [T.money(pnl[-1], signed=True)]
+    book = [s["final"] - capital for s in steps]  # P&L after each step
+    effects = [book[k] - book[k - 1] for k in range(1, len(book))]
+    values = [book[0]] + effects + [book[-1]]
+    text = [T.colored(T.money(v, signed=True), v) for v in values]  # labels and hovers in the gain or loss color
     hover = ([f"Blind book P&L {text[0]}"] + [f"{steps[k]['name']}: {text[k]}" for k in range(1, len(steps))]
              + [f"Portfolio P&L {text[-1]}"])
     fig = go.Figure(go.Waterfall(
-        x=[STEP_LABELS[s["key"]] for s in steps] + ["Portfolio"], y=[pnl[0]] + effects + [0.0],
+        x=[STEP_LABELS[s["key"]] for s in steps] + ["Portfolio"], y=[book[0]] + effects + [0.0],
         measure=["absolute"] + ["relative"] * len(effects) + ["total"], text=text, textposition="outside",
         textfont=dict(color=T.INK2), cliponaxis=False, hovertext=hover, hovertemplate="%{hovertext}<extra></extra>",
         increasing=dict(marker=dict(color=T.SERIES[2])), decreasing=dict(marker=dict(color=T.SERIES[7])),
@@ -126,14 +73,12 @@ def _pair_table(m) -> html.Div:
         rows.append([html.Span([html.Span(className="swatch", style={"background": T.css_color(T.pair_color(_pair(asset)))}),
                                 T.asset_name(asset)]),
                      f"{len(g):,}", f"{int((g['entered_p'] != 'never').sum()):,}",
-                     T.money(g["net_pnl_p"].sum(), signed=True), T.money(g["net_pnl_b"].sum(), signed=True),
-                     T.money((g["net_pnl_p"] - g["net_pnl_b"]).sum(), signed=True),
+                     pnl(g["net_pnl_p"].sum()), pnl(g["net_pnl_b"].sum()), pnl((g["net_pnl_p"] - g["net_pnl_b"]).sum()),
                      T.money(g["costs_p"].sum()), T.money(g["costs_b"].sum()),
-                     T.money(g["carry_p"].sum(), signed=True), T.money(g["carry_b"].sum(), signed=True)])
+                     pnl(g["carry_p"].sum()), pnl(g["carry_b"].sum())])
     total = ["Total", f"{len(m):,}", f"{int((m['entered_p'] != 'never').sum()):,}",
-             T.money(m["net_pnl_p"].sum(), signed=True), T.money(m["net_pnl_b"].sum(), signed=True),
-             T.money((m["net_pnl_p"] - m["net_pnl_b"]).sum(), signed=True), T.money(m["costs_p"].sum()),
-             T.money(m["costs_b"].sum()), T.money(m["carry_p"].sum(), signed=True), T.money(m["carry_b"].sum(), signed=True)]
+             pnl(m["net_pnl_p"].sum()), pnl(m["net_pnl_b"].sum()), pnl((m["net_pnl_p"] - m["net_pnl_b"]).sum()),
+             T.money(m["costs_p"].sum()), T.money(m["costs_b"].sum()), pnl(m["carry_p"].sum()), pnl(m["carry_b"].sum())]
     return simple_table(["Strategy · pair", "Signals", "Held by the portfolio", "Portfolio P&L", "Blind book P&L", "Gap",
                          "Portfolio costs", "Blind book costs", "Portfolio carry", "Blind book carry"], rows, total=total)
 
@@ -153,13 +98,13 @@ def _signal_rows(m) -> pd.DataFrame:
     return v.astype(object).where(v.notna(), None)  # a signal never held has no prices: blank, not NaN
 
 
-SIGNAL_COLUMNS = [("name", "Strategy · pair", "text"), ("side", "Side", "text"), ("opened", "Signal opened", "text"),
+SIGNAL_COLUMNS = [("name", "Strategy · pair", "text"), ("side", "Side", "side"), ("opened", "Signal opened", "text"),
                   ("closed", "Signal closed", "text"), ("exit", "Closed by", "text"),
                   ("entered", "Portfolio bought it", "text"), ("p_entry", "Portfolio entry price", "num"),
                   ("p_avg", "Portfolio average cost", "num"), ("p_peak", "Portfolio largest (× equity)", "num"),
-                  ("p_pnl", "Portfolio P&L", "money"), ("b_entry", "Blind entry price", "num"),
+                  ("p_pnl", "Portfolio P&L", "pnl"), ("b_entry", "Blind entry price", "num"),
                   ("b_avg", "Blind average cost", "num"), ("b_peak", "Blind largest (× equity)", "num"),
-                  ("b_pnl", "Blind P&L", "money"), ("gap", "Gap", "money")]
+                  ("b_pnl", "Blind P&L", "pnl"), ("gap", "Gap", "pnl")]
 
 
 def _pad(index, i: int, step: int, n: int, first: int, last: int) -> int:
@@ -195,10 +140,8 @@ def signal_view(run, sid: str) -> html.Div:
 
     close = md["frames"][pair]["close"].iloc[lo:hi + 1]
     price = go.Figure()
-    # Hover goes by time and only the buys and sales answer it, so when both books traded at the same bar (often at the
-    # same price, one dot on the other) both are listed.
     price.add_scatter(x=close.index, y=close.values, name="Close", mode="lines", line=dict(color=T.MUTED, width=1.2),
-                      hoverinfo="skip")
+                      hovertemplate="%{y:,.5f}<extra>Close</extra>")
     size_series = []
     for name, sim in books:
         color = BOOK_COLOR[name]
@@ -207,27 +150,21 @@ def signal_view(run, sid: str) -> html.Div:
         path.loc[outside, "avg_cost"] = float("nan")
         path.loc[outside, "notional"] = 0.0
         price.add_scatter(x=path.index, y=path["avg_cost"], name=f"{name} average cost", mode="lines", legendgroup=name,
-                          line=dict(color=color, width=2, shape="hv"), hoverinfo="skip")
+                          line=dict(color=color, width=2, shape="hv"),
+                          hovertemplate="%{y:,.5f}<extra>" + name + " average cost</extra>")
         log = sim["positions_log"]
-        ev = log[(log["asset"] == asset) & (log["signal"] == k)]
-        for sales, label, symbol in ((False, "buys", "circle"), (True, "sales", "diamond")):
-            part = ev[ev["kind"].isin(SALE_KINDS) == sales]
-            if part.empty:
-                continue
-            price.add_scatter(x=part["time"], y=part["price"], name=f"{name} {label}", mode="markers", legendgroup=name,
-                              marker=dict(symbol=symbol, size=10, color=color, line=dict(color=T.SURFACE, width=1.5)),
-                              hovertext=[f"<b>{name}</b> · {row.time:%Y-%m-%d %H:%M} UTC<br>{_event_text(row, with_name=False)}"
-                                         for row in part.itertuples(index=False)],
-                              hovertemplate="%{hovertext}<extra></extra>")
+        # The same markers and hover as every chart with trades on it (fxapp/charts.py), hour by hour, at the fill price.
+        for tr in charts.trade_traces(name, color, charts.position_events(log[(log["asset"] == asset) & (log["signal"] == k)]), "H"):
+            price.add_trace(tr)
         eq = sim["hourly"]["equity"].iloc[lo - s0:hi - s0 + 1]
         size_series.append({"name": name, "x": path.index, "y": (path["notional"] / eq).values, "color": color, "step": True})
-    T.style(price, height=360, hover="x")
+    T.style(price, height=380, hover="x unified")
     sizes = T.lines(None, size_series, height=200, ysuffix="×", dec=2)
 
     def side(sfx):
         return [ENTERED[m[f"entered{sfx}"]] if sfx == "_p" else "At its own fill",
                 _price(pair, m[f"entry_price{sfx}"]), _price(pair, m[f"avg_cost{sfx}"]), f"{m[f'peak_weight{sfx}']:.2f}×",
-                f"{int(m[f'adds{sfx}'])} / {int(m[f'trims{sfx}'])}", T.money(m[f"net_pnl{sfx}"], signed=True)]
+                f"{int(m[f'adds{sfx}'])} / {int(m[f'trims{sfx}'])}", pnl(m[f"net_pnl{sfx}"])]
 
     labels = ["Bought", "Entry price", [html.Span("Average cost at the end "), formula("avg_cost", ctx)], "Largest size",
               "Adds / cuts", "P&L"]
@@ -236,14 +173,14 @@ def signal_view(run, sid: str) -> html.Div:
     title = (f"{T.asset_name(asset)}, {'long' if t['direction'] > 0 else 'short'}: signal {t['entry_time']:%Y-%m-%d %H:%M} to "
              f"{t['exit_time']:%Y-%m-%d %H:%M} ({EXITS.get(t['exit_reason'], t['exit_reason'])})")
     return card(title,
-                html.P(["Circles are buys (opened, added); diamonds are sales (cut back, closed). Hover near one for the units "
-                        "and price, and for a sale what it realized ", formula("sale_pnl", ctx), "; both books are listed "
-                        "when they traded at the same bar. The colored lines are each book's average cost, hour by hour; "
-                        "the gray line is the price."], className="note"),
+                html.P(["Triangles are buys (up for a long, down for a short), circles are sales and crosses are stops, at the "
+                        "price they filled. Hover an hour for the price, each book's average cost and every trade in it, with "
+                        "what each sale realized ", formula("sale_pnl", ctx), ". The colored lines are each book's average "
+                        "cost; the gray line is the price."], className="note"),
                 graph(price),
                 html.H3("Size, × equity"), graph(sizes),
                 facts,
-                extra=f"Gap {T.money(m['net_pnl_p'] - m['net_pnl_b'], signed=True)}")
+                extra=["Gap ", pnl(m["net_pnl_p"] - m["net_pnl_b"])])
 
 
 def _versus(run, ctx) -> list:
@@ -257,9 +194,9 @@ def _versus(run, ctx) -> list:
     p_cost, b_cost = steps[-1]["costs"], steps[0]["costs"]
     m = compute.versus_signals(run)
     gap = (r["sim"]["hourly"]["equity"] - vb["blind"]["hourly"]["equity"]).resample("1D").last().dropna()
-    rows = [[s["name"], T.money(s["final"]), T.money(s["final"] - cap, signed=True),
-             "—" if k == 0 else T.money(s["final"] - steps[k - 1]["final"], signed=True), f"{s['fills']:,}",
-             T.money(s["costs"]), T.money(s["carry"], signed=True), T.money(s["interest"], signed=True)]
+    rows = [[s["name"], T.money(s["final"]), pnl(s["final"] - cap),
+             "—" if k == 0 else pnl(s["final"] - steps[k - 1]["final"]), f"{s['fills']:,}",
+             T.money(s["costs"]), pnl(s["carry"]), pnl(s["interest"])]
             for k, s in enumerate(steps)]
     sig = _signal_rows(m)
     default = sig.loc[pd.to_numeric(sig["gap"]).abs().idxmax(), "id"] if len(sig) else None
@@ -271,21 +208,20 @@ def _versus(run, ctx) -> list:
                 "leverage cap equally among the signals open, resetting every position whenever one opens or closes ",
                 formula("blind_book", ctx), ". It uses no estimates and never waits for a check, so the gap is what the "
                 "optimizer's timing and weights did."], className="intro"),
-        tiles([("Portfolio P&L", T.money(p_final - cap, signed=True), T.pct((p_final / cap - 1) * 100, signed=True)),
-               (metric("Blind book P&L", "blind_book", ctx), T.money(b_final - cap, signed=True),
-                T.pct((b_final / cap - 1) * 100, signed=True)),
-               (metric("Optimizer's effect", "optimizer_effect", ctx), T.money(p_final - b_final, signed=True),
-                "portfolio minus blind book"),
+        tiles([("Portfolio P&L", pnl(p_final - cap), ret((p_final / cap - 1) * 100)),
+               (metric("Blind book P&L", "blind_book", ctx), pnl(b_final - cap), ret((b_final / cap - 1) * 100)),
+               (metric("Optimizer's effect", "optimizer_effect", ctx), pnl(p_final - b_final), "portfolio minus blind book"),
                ("Portfolio costs", T.money(p_cost), f"{steps[-1]['fills']:,} fills"),
                ("Blind book costs", T.money(b_cost), f"{steps[0]['fills']:,} fills")], min_width=180),
-        card("Equity of both books", graph(_equity_chart(books)),
-             note="Each dot is a sale: a position cut back or closed. Hover near one for what it realized and where that "
-                  "signal's total stands; sales at the same hour are listed together, and both books' when they sold at "
-                  "about the same time. Click a legend entry to hide a series.",
+        card("Equity of both books", charts.time_chart("optimizer", run),
+             note=f"Triangles are buys (up for a long, down for a short), circles are sales and crosses are stops; hover a "
+                  f"day for both books' equity and every trade in it, with what each sale realized and where its signal's "
+                  f"total stands. Daily points; zoom in to {charts.HOURLY_DAYS} days or less for every hour, and double-click "
+                  f"to see it all again. Click the legend to hide a series or show idle cash.",
              extra=["What a sale realizes ", formula("sale_pnl", ctx)]),
         card("The gap, day by day",
-             graph(T.lines(gap.index, [{"name": "Portfolio minus blind book", "y": gap.values, "color": T.BLUE, "area": True}],
-                           height=220, yprefix="$", refs=[(0.0, None)]))),
+             graph(T.lines(gap.index, [{"name": "Portfolio minus blind book", "y": gap.values, "color": T.BLUE, "area": True,
+                                        "signed": True}], height=220, yprefix="$", refs=[(0.0, None)]))),
         card(metric("The gap by cause", "optimizer_effect", ctx), graph(_waterfall(steps, cap)),
              simple_table(["Step", "Final equity", "P&L", "Effect", "Fills", "Costs", "Carry", "Interest"], rows),
              note="Each step is a full run that adds one of the portfolio's rules to the step above; the last is the "
@@ -295,11 +231,10 @@ def _versus(run, ctx) -> list:
                   "so these counts can be higher than the fills, and each position pays its share of the order's cost. "
                   "Resizing costs are the added-to and cut-back rows."),
         card("By strategy–pair", _pair_table(m),
-             note=f"P&L is each signal's price move and carry, less its costs. Interest on idle cash belongs to the account, "
-                  f"not to a signal: the portfolio's {T.money(m['net_pnl_p'].sum(), signed=True)} plus "
-                  f"{T.money(interest_p, signed=True)} of interest is its P&L, {T.money(p_final - cap, signed=True)}; the blind "
-                  f"book's {T.money(m['net_pnl_b'].sum(), signed=True)} plus {T.money(interest_b, signed=True)} is "
-                  f"{T.money(b_final - cap, signed=True)}."),
+             note=["P&L is each signal's price move and carry, less its costs. Interest on idle cash belongs to the account, "
+                   "not to a signal: the portfolio's ", pnl(m["net_pnl_p"].sum()), " plus ", pnl(interest_p),
+                   " of interest is its P&L, ", pnl(p_final - cap), "; the blind book's ", pnl(m["net_pnl_b"].sum()), " plus ",
+                   pnl(interest_b), " is ", pnl(b_final - cap), "."]),
         card("Every signal",
              html.P("Click a row to see that signal's chart below. The chart starts on the signal with the largest gap.",
                     className="note"),
@@ -342,11 +277,14 @@ def layout(run):
     front = sim["frontier"]
     if front is not None:
         fig = go.Figure()
+        reward = lambda vs: [T.signed_text(v * 100, ysuffix="%", dec=4) for v in vs]  # noqa: E731  (expected returns, colored)
         fig.add_scatter(x=front["risks"] * 100, y=front["rewards"] * 100, mode="lines", name="Frontier",
-                        line=dict(color=T.BLUE, width=2), hovertemplate="risk %{x:.3f}%<br>reward %{y:.4f}%<extra></extra>")
+                        line=dict(color=T.BLUE, width=2), customdata=reward(front["rewards"]),
+                        hovertemplate="risk %{x:.3f}%<br>reward %{customdata}<extra></extra>")
         fig.add_scatter(x=[front["risk"] * 100], y=[front["reward"] * 100], mode="markers", name="Chosen point",
                         marker=dict(color=T.ORANGE, size=12, line=dict(color=T.SURFACE, width=2)),
-                        hovertemplate="chosen<br>risk %{x:.3f}%<br>reward %{y:.4f}%<extra></extra>")
+                        customdata=reward([front["reward"]]),
+                        hovertemplate="chosen<br>risk %{x:.3f}%<br>reward %{customdata}<extra></extra>")
         T.style(fig, height=300, ysuffix="%", hover="closest").update_xaxes(ticksuffix="%", title=dict(text="Standard deviation per trade"))
         fig.update_yaxes(title=dict(text="Expected return per trade"))
         held = ", ".join(f"{T.asset_name(l)} {w:.2f}×" for l, w in zip(front["labels"], front["weights"]) if w > 0)
@@ -372,17 +310,14 @@ def layout(run):
                ("Trades closed by rebalancing", f"{o['closed']:,}", "given zero weight by the optimizer"),
                ("Opened at the first check", f"{o['on_time']:,}", "the signal set the timing"),
                ("Opened between checks", f"{o['between']:,}", "into capital an exit freed"),
-               ("Signals never held", f"{never_total:,}", f"of {o['signals']:,} sent; missed P&L "
-                                                          f"{T.money(missed['zero'] + missed['before'], signed=True)}")],
-              min_width=200),
+               ("Signals never held", f"{never_total:,}",
+                [f"of {o['signals']:,} sent; missed P&L ", pnl(missed["zero"] + missed["before"])])], min_width=200),
         grid(
             card("Signals never held",
                  simple_table(["Why", "Signals", "Missed P&L"], [
-                     ["Open at a check, given zero weight (the optimizer's choice)", f"{nv['zero']:,}",
-                      T.money(missed["zero"], signed=True)],
-                     ["Closed before any check came (the schedule's effect)", f"{nv['before']:,}",
-                      T.money(missed["before"], signed=True)]],
-                     total=["Total", f"{never_total:,}", T.money(missed["zero"] + missed["before"], signed=True)]),
+                     ["Open at a check, given zero weight (the optimizer's choice)", f"{nv['zero']:,}", pnl(missed["zero"])],
+                     ["Closed before any check came (the schedule's effect)", f"{nv['before']:,}", pnl(missed["before"])]],
+                     total=["Total", f"{never_total:,}", pnl(missed["zero"] + missed["before"])]),
                  note=[f"Signals sent by the {o['n_ok']} of {o['n_assets']} strategy–pairs that qualify (a positive estimate "
                        "after costs and cash ", formula("est_excess", ctx), f"). The other {o['n_assets'] - o['n_ok']} sent none: "
                        f"their {o['not_sent']:,} signals in the simulation never reached the portfolio. Missed P&L is what the "
@@ -397,7 +332,7 @@ def layout(run):
         card("Rebalance log",
              data_table(log, [("time", "Time (UTC)", "text"), ("trigger", "Trigger", "text"), ("open_signals", "Open signals", "num"),
                               ("old_weights", "Old weights (× equity)", "text"), ("new_weights", "New weights (× equity)", "text"),
-                              ("reward", "Expected return (%)", "num"), ("risk", "Risk (%)", "num"),
+                              ("reward", "Expected return (%)", "signed"), ("risk", "Risk (%)", "num"),
                               ("unreachable", "Unreachable", "text"), ("note", "Note", "text")], page_size=12),
              extra=[f"{len(reb):,} rebalances, {n_unreach:,} flagged unreachable · expected return and risk ",
                     formula("rebalance", ctx)]),

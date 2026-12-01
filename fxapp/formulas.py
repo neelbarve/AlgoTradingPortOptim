@@ -196,6 +196,13 @@ The second term is the cash interest the margin gives up while a trade is open. 
 - $\bar{g}$: their mean
 
 Measured before costs. It is the risk $\sigma$ the optimizer uses."""),
+    "est_downside": ("Downside deviation per trade", r"""$$\delta = \sqrt{\frac{1}{N} \sum_{i=1}^{N} \min(y_i,\, 0)^2}, \qquad y_i = x_i - c \cdot \frac{1}{L} \cdot \frac{h_i}{8{,}766}$$
+
+- $x_i$: trade $i$'s return after slippage and transaction costs, carry included, ÷ notional
+- $c$: cash rate, <<cash>>% a year; $1/L$ = <<margin>>: margin per dollar of notional; $h_i$: clock hours trade $i$ was held
+- $N$: the strategy–pair's trades in the estimation period
+
+The $y_i$ average to the expected return after costs and cash, $\mu$. Every trade counts; one that made money counts as zero. It is the risk the best-Sortino objective uses."""),
     "est_se": ("Standard error", r"""$$\text{SE} = \frac{s}{\sqrt{N}}$$
 
 - $s$: standard deviation per trade, before costs
@@ -239,6 +246,17 @@ OBJECTIVE_BODIES = {
 <<W_lines>>
 
 With trades treated as independent, reward $\sum_i w_i \mu_i$ over risk $\sqrt{\sum_i w_i^2 \sigma_i^2}$ is highest with weights in proportion to $\mu_i / \sigma_i^2$; the caps then set the size."""),
+    "sortino": (OBJECTIVES["sortino"], r"""$$w_i = k \cdot \frac{\mu_i}{\delta_i^2}, \qquad k \text{ as large as } \sum_i w_i \le L \text{ and } |\text{net exposure}| \le X \text{ allow}$$
+
+<<W_lines>>
+- $\delta_i$: its downside deviation per trade, after costs and cash (Estimation)
+
+Best Sharpe with the downside deviation in place of the standard deviation: with trades treated as independent, reward $\sum_i w_i \mu_i$ over downside $\sqrt{\sum_i w_i^2 \delta_i^2}$ is highest with weights in proportion to $\mu_i / \delta_i^2$. Only losses after costs and cash count as risk, so a signal whose trades fall short less often gets more."""),
+    "max_return": (OBJECTIVES["max_return"], r"""$$\max_{w \ge 0} \; \sum_i w_i \mu_i \quad \text{subject to} \quad \sum_i w_i \le L, \;\; |\text{net exposure}| \le X$$
+
+<<W_lines>>
+
+No risk is weighed: the cap goes to the open signal with the highest expected return, and on to the next only where the currency cap stops it. Solved exactly as a linear program."""),
     "max_reward": (OBJECTIVES["max_reward"], r"""$$\max_{w \ge 0} \; \sum_i w_i \mu_i - \sum_i \kappa_i \left| w_i - w_i^{\text{now}} \right|$$
 
 subject to $\sqrt{\sum_i w_i^2 \sigma_i^2} \le$ the risk cap, <<risk_cap>>% of equity per trade, $\sum_i w_i \le L$, and $|\text{net exposure}| \le X$.

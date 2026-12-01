@@ -4,7 +4,7 @@ from dash import dcc, html
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, formula, graph, grid, metric, page, simple_table, tiles
+from ..components import card, formula, graph, grid, metric, page, pnl, ret, simple_table, tiles
 from fxsim.optimizer import OBJECTIVES
 
 
@@ -16,14 +16,14 @@ def layout(run):
     daily = lambda df: df.resample("1D").last().dropna(how="all")  # noqa: E731
     eq = daily(h["equity"])
     dd = h["drawdown"].resample("1D").min().dropna() * 100
-    pnl, pos = daily(sim["pair_pnl"]), daily(sim["positions"])
+    by_pair, pos = daily(sim["pair_pnl"]), daily(sim["positions"])
     expo = compute.exposure(run)
     expo_d = daily(expo)
     lev = h["leverage"]
     over = sim["hours_over_cap"]
 
-    pnl_fig = T.lines(pnl.index, [{"name": T.pair_name(p), "y": pnl[p].values, "color": T.pair_color(p)} for p in pnl.columns],
-                      height=280, yprefix="$")
+    pnl_fig = T.lines(by_pair.index, [{"name": T.pair_name(p), "y": by_pair[p].values, "color": T.pair_color(p), "signed": True}
+                                      for p in by_pair.columns], height=280, yprefix="$")
     pos_fig = T.lines(pos.index, [{"name": T.pair_name(p), "y": pos[p].values, "color": T.pair_color(p), "step": True}
                                   for p in pos.columns], height=280, ysuffix="×", dec=2)
     expo_fig = T.lines(expo_d.index, [{"name": c, "y": expo_d[c].values, "color": T.ccy_color(c), "step": True}
@@ -54,15 +54,15 @@ def layout(run):
          "one net position per pair."],
         html.P(["Trade list and orders sent to market: ", dcc.Link("Trades", href="/trades"), " · Rebalance log and frontier: ",
                 dcc.Link("Optimizer", href="/optimizer")], className="note"),
-        tiles([(metric("Total return", "total_return", ctx), T.pct(m["total_return"] * 100, signed=True)),
-               (metric("Annualized return", "annual_return", ctx), T.pct(m["annual_return"] * 100, signed=True)),
+        tiles([(metric("Total return", "total_return", ctx), ret(m["total_return"] * 100)),
+               (metric("Annualized return", "annual_return", ctx), ret(m["annual_return"] * 100)),
                (metric("Std deviation", "std", ctx), T.pct(m["std"] * 100)),
                (metric("Max drawdown", "max_drawdown", ctx), T.pct(m["max_drawdown"] * 100)),
                (metric("Sharpe", "sharpe", ctx), T.num(m["sharpe"], signed=True)),
                (metric("Sortino", "sortino", ctx), T.num(m["sortino"], signed=True)),
                (metric("Calmar", "calmar", ctx), T.num(m["calmar"], signed=True))], min_width=150),
-        tiles([("Final equity", T.money(sm["final"])), ("Price P&L", T.money(tot["price_pnl"], signed=True)),
-               ("Carry", T.money(tot["carry"], signed=True)), ("Interest on idle equity", T.money(tot["interest"], signed=True)),
+        tiles([("Final equity", T.money(sm["final"])), ("Price P&L", pnl(tot["price_pnl"])),
+               ("Carry", pnl(tot["carry"])), ("Interest on idle equity", pnl(tot["interest"])),
                ("Slippage paid", T.money(tot["slippage"])), ("Transaction costs paid", T.money(tot["commission"]))],
               min_width=170),
         card("Equity curve", graph(T.lines(eq.index, [{"name": "Equity", "y": eq.values, "color": T.BLUE}], height=280,

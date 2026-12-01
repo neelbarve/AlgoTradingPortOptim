@@ -175,9 +175,9 @@ The code:
 | `fxsim/measures.py` | Return, risk and ratio measures, drawdown, trade statistics |
 | `fxsim/tuning.py` | Grid search with walk-forward optimization and K-fold cross-validation |
 | `fxsim/estimation.py` | Per-trade expected return and risk for each asset |
-| `fxsim/optimizer.py` | Portfolio weights over open signals; efficient frontier; the blind book's equal split |
+| `fxsim/optimizer.py` | Portfolio weights over open signals (best Sharpe, best Sortino, highest expected return, most reward under a risk cap, least risk above a reward floor); efficient frontier; the blind book's equal split |
 | `fxsim/portfolio.py` | Margin-account simulation: scheduled rebalance checks, immediate exits, entries between checks into freed capital, one net position per pair, trade and fill logs, each position's average cost and what each sale realized |
-| `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, `formulas.py` (the ƒx overlays), `diagrams.py` (the About page's diagrams), one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
+| `fxapp/` | The desktop app (Plotly Dash): `app.py` routing, `compute.py` background runs and derived figures, `settings.py`, `theme.py`, `components.py`, `formulas.py` (the ƒx overlays), `diagrams.py` (the About page's diagrams), `charts.py` (the charts with trades on them, shared by Home, Optimizer and Strategy trades: daily when zoomed out, hourly when zoomed in), one module per page in `pages/`, `assets/style.css`, and the study write-ups in `studies/` |
 | `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
 | `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |
 | `tools/make_logo.py` | Draws the app's logo: `fxapp/assets/logo.svg` and `fxapp/assets/favicon.ico` (tab, window and exe icon) |

@@ -95,6 +95,7 @@ class Asset:
     trades: pd.DataFrame  # the strategy's trades over the simulation window
     mu: float             # per-trade expected return above cash
     sigma: float          # per-trade standard deviation
+    downside: float = np.nan  # per-trade downside deviation, after costs and cash (best-Sortino objective)
 
     @property
     def qualifies(self) -> bool:
@@ -144,6 +145,7 @@ def simulate(
     carry = np.array([carry_diff(a.pair, rates) / 100.0 for a in assets])
     mu = np.array([a.mu for a in assets], dtype=float)
     sigma = np.array([a.sigma for a in assets], dtype=float)
+    downside = np.array([a.downside for a in assets], dtype=float)
     mu = np.where(np.isfinite(mu), mu, -1.0)  # no estimate -> never held
     currencies = sorted({c for a in assets for c in pair_currencies(a.pair)} - {"USD"})
     base = [pair_currencies(a.pair)[0] for a in assets]
@@ -415,6 +417,7 @@ def simulate(
                     mu[ids], sigma[ids], w_cur, E,
                     cap=leverage_cap, expo_cap=expo_cap, objective=objective,
                     risk_cap=risk_cap, reward_floor=reward_floor, slip=cost_rate, allowed=allowed,
+                    downside=downside[ids],
                 )
                 for j, a in enumerate(ids):
                     target = w_new[j] * eq_now

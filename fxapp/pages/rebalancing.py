@@ -2,7 +2,7 @@
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, graph, grid, metric, page, simple_table, tiles
+from ..components import card, graph, grid, metric, page, ret, simple_table, tiles
 
 
 def layout(run):
@@ -20,7 +20,7 @@ def layout(run):
                                                    ("Sharpe ratio", "sharpe", "", "", 2, "sharpe"),
                                                    ("Max drawdown", "mdd", "", "%", 2, "max_drawdown"),
                                                    ("Costs paid", "costs", "$", "", 2, None)):
-        fig = T.bars(labels, [{"name": title, "y": [x[field] for x in rows], "color": T.BLUE}], height=220,
+        fig = T.bars(labels, [{"name": title, "y": [x[field] for x in rows], "color": T.BLUE, "signed": field == "ret"}], height=220,
                      yprefix=prefix, ysuffix=suffix, dec=dec, highlight=cur)
         name = f"{title} by check interval"
         panels.append(card(metric(name, key, ctx) if key else name, graph(fig)))
@@ -42,7 +42,7 @@ def layout(run):
         ["Every", "Final equity", metric("Total return", "total_return", ctx), metric("Sharpe", "sharpe", ctx),
          metric("Max drawdown", "max_drawdown", ctx), "Rebalances", "Entries between checks", "Fills", "Trades", "Costs",
          metric("Average leverage", "leverage", ctx), "Hours over the cap"],
-        [[T.hours(x["hours"]), T.money(x["final"]), T.pct(x["ret"], signed=True), T.num(x["sharpe"], signed=True),
+        [[T.hours(x["hours"]), T.money(x["final"]), ret(x["ret"]), T.num(x["sharpe"], signed=True),
           T.pct(x["mdd"]), f"{x['rebalances']:,}", f"{x['between']:,}", f"{x['fills']:,}", f"{x['trades']:,}", T.money(x["costs"]),
           T.num(x["leverage"], suffix="×"), f"{x['over']:,}"] for x in rows])
     entering = " New signals can also enter between checks when an exit has freed capital." if s["enter_between"] else ""
@@ -51,12 +51,12 @@ def layout(run):
         f"The same portfolio, run with the rebalance check every hour up to every 48 hours, {r['ranges']['sim'][0]} to "
         f"{r['ranges']['sim'][1]}. Strategies, parameters, costs and the objective are unchanged. Exits and stop-losses never "
         f"wait for a check, so the interval only changes when new signals are entered and when positions are resized.{entering}",
-        tiles([(metric("Best total return", "total_return", ctx), T.hours(best_r["hours"]), T.pct(best_r["ret"], signed=True)),
+        tiles([(metric("Best total return", "total_return", ctx), T.hours(best_r["hours"]), ret(best_r["ret"])),
                (metric("Best Sharpe", "sharpe", ctx), T.hours(best_s["hours"]), T.num(best_s["sharpe"], signed=True)),
                ("Lowest costs paid", T.hours(cheapest["hours"]), T.money(cheapest["costs"])),
                (metric("Smallest max drawdown", "max_drawdown", ctx), T.hours(shallowest["hours"]), T.pct(shallowest["mdd"])),
                ("Your setting", T.hours(s["rebalance_hours"]),
-                T.pct(rows[cur]["ret"], signed=True) if cur is not None else "not in the comparison")], min_width=200),
+                ret(rows[cur]["ret"]) if cur is not None else "not in the comparison")], min_width=200),
         grid(*panels, min_width=480),
         card("Equity curve at each interval", graph(eq_fig),
              extra="Orange = your setting · blue = the other intervals; hover to see each"),

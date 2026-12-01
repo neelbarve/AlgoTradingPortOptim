@@ -25,6 +25,15 @@ TO_LIGHT = {dark: light for light, dark in TO_DARK.items()}
 assert len(TO_LIGHT) == len(TO_DARK), "each dark step must come from one light color"
 PAGE = {"light": "#f3f3f0", "dark": "#0d0d0d"}  # the page plane, also the window's color while it loads
 
+# Gains and losses as text: the palette's success green and critical red, with their dark steps (text contrast 7.4
+# and 4.7 on the light surface, 5.2 and 5.4 on the dark one). The sign stays in the text, so color never carries
+# it alone. The same two are --pos and --neg in assets/style.css. In chart text (hover, labels) they sit inside
+# the strings, so recolor() steps them there too.
+POS, NEG = "#006300", "#d03b3b"
+INLINE_DARK = {POS: "#0ca30c", NEG: "#e66767"}
+INLINE_LIGHT = {dark: light for light, dark in INLINE_DARK.items()}
+TEXT_KEYS = ("hovertext", "text", "hovertemplate", "customdata")
+
 # Display order and colours of the pairs we know. Any other pair with a candle file comes after them, in name order,
 # and takes one of the colours these leave free (pair_color).
 PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"]
@@ -119,6 +128,28 @@ def hours(h) -> str:
     return f"{h:g} hour" + ("" if h == 1 else "s")
 
 
+def sign_class(v) -> str | None:
+    """'pos' above zero, 'neg' below, None at zero or for no number (the CSS classes of the gain and loss colors)."""
+    try:
+        return "pos" if v > 0 else ("neg" if v < 0 else None)
+    except TypeError:
+        return None
+
+
+def colored(text: str, v) -> str:
+    """Chart text (a hover, a label) in the gain or loss color for v."""
+    cls = sign_class(v)
+    return text if cls is None else f'<span style="color:{POS if cls == "pos" else NEG}">{text}</span>'
+
+
+def signed_text(v, yprefix: str = "", ysuffix: str = "", dec: int = 2) -> str:
+    """A signed number for a hover, colored: dollars with cents, or the axis's prefix and suffix."""
+    if v is None or v != v:
+        return "—"
+    text = money(v, signed=True) if yprefix == "$" else f"{_sign(v, True)}{yprefix}{abs(v):,.{dec}f}{ysuffix}"
+    return colored(text, v)
+
+
 def style(fig: go.Figure, height: int = 300, yprefix: str = "", ysuffix: str = "", ytitle: str = "",
           xtitle: str = "", legend: bool = True, hover: str = "x unified") -> go.Figure:
     fig.update_layout(
@@ -140,11 +171,13 @@ def style(fig: go.Figure, height: int = 300, yprefix: str = "", ysuffix: str = "
 
 def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", dec: int = 0, refs=(),
           legend: bool | None = None) -> go.Figure:
-    """series: dicts with name, y, color, and optional width, dash, step, area, opacity, group (a legend group)
-    and legend (False keeps the series out of the legend; hover still names it)."""
+    """series: dicts with name, y, color, and optional width, dash, step, area, opacity, group (a legend group),
+    legend (False keeps the series out of the legend; hover still names it) and signed (a P&L or return: the
+    hover shows the sign and the gain or loss color)."""
     fig = go.Figure()
     fmt = _hover_fmt(yprefix, ysuffix, dec)
     for s in series:
+        signed = s.get("signed")
         fig.add_scatter(
             x=x if s.get("x") is None else s["x"], y=s["y"], name=s["name"], mode="lines",
             showlegend=s.get("legend", True), legendgroup=s.get("group"), opacity=s.get("opacity", 1.0),
@@ -152,7 +185,8 @@ def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", de
                       shape="hv" if s.get("step") else "linear"),
             fill="tozeroy" if s.get("area") else None,
             fillcolor=_rgba(s["color"], 0.16) if s.get("area") else None,
-            hovertemplate=fmt + "<extra>" + s["name"] + "</extra>",
+            customdata=[signed_text(v, yprefix, ysuffix, dec) for v in s["y"]] if signed else None,
+            hovertemplate=("%{customdata}" if signed else fmt) + "<extra>" + s["name"] + "</extra>",
         )
     for value, label in refs:
         fig.add_hline(y=value, line=dict(color=MUTED, width=1, dash="dot"),
@@ -167,8 +201,10 @@ def bars(categories, series, height: int = 220, yprefix: str = "", ysuffix: str 
     fig = go.Figure()
     for s in series:
         colors = [ORANGE if (highlight is not None and i == highlight) else s["color"] for i in range(len(categories))]
+        signed = s.get("signed")  # a P&L or return: the hover shows the sign and the gain or loss color
         fig.add_bar(x=list(categories), y=s["y"], name=s["name"], marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
-                    hovertemplate=_hover_fmt(yprefix, ysuffix, dec) + "<extra>" + s["name"] + "</extra>")
+                    customdata=[signed_text(v, yprefix, ysuffix, dec) for v in s["y"]] if signed else None,
+                    hovertemplate=("%{customdata}" if signed else _hover_fmt(yprefix, ysuffix, dec)) + "<extra>" + s["name"] + "</extra>")
     fig.update_layout(barmode="group", bargap=0.3)
     fig.update_xaxes(type="category")
     return style(fig, height=height, yprefix=yprefix, ysuffix=ysuffix, legend=len(series) >= 2, hover="x unified")
@@ -206,13 +242,26 @@ def _swap(value, table: dict):
     return value
 
 
-def _walk(node, table: dict):
-    """Swap every *color attribute in a figure. Data arrays and Plotly's template are skipped."""
+def _swap_text(value, table: dict):
+    """The gain and loss colors inside chart text (hover, labels), stepped for the theme; numbers are left alone."""
+    if isinstance(value, str):
+        for old, new in table.items():
+            if old in value:
+                value = value.replace(old, new)
+        return value
+    if isinstance(value, (list, tuple)) or getattr(value, "ndim", 0) > 0:
+        return [_swap_text(v, table) for v in value]
+    return value
+
+
+def _walk(node, table: dict, inline: dict):
+    """Swap every *color attribute in a figure, and the gain and loss colors in its text. Data arrays and Plotly's
+    template are skipped."""
     if isinstance(node, dict):
-        return {k: v if k == "template" else _swap(v, table) if k.endswith("color") else _walk(v, table)
-                for k, v in node.items()}
+        return {k: v if k == "template" else _swap(v, table) if k.endswith("color") else
+                _swap_text(v, inline) if k in TEXT_KEYS else _walk(v, table, inline) for k, v in node.items()}
     if isinstance(node, (list, tuple)) and node and isinstance(node[0], (dict, list, tuple)):
-        return [_walk(v, table) for v in node]
+        return [_walk(v, table, inline) for v in node]
     return node
 
 
@@ -225,6 +274,6 @@ def recolor(fig, mode: str):
     meta = meta if isinstance(meta, dict) else {}
     if meta.get("theme", "light") == target:
         return fig
-    out = _walk(d, TO_DARK if target == "dark" else TO_LIGHT)
+    out = _walk(d, TO_DARK if target == "dark" else TO_LIGHT, INLINE_DARK if target == "dark" else INLINE_LIGHT)
     out.setdefault("layout", {})["meta"] = {**meta, "theme": target}
     return out

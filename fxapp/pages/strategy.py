@@ -1,11 +1,11 @@
 """Strategy trades: each strategy on its own, outside the portfolio."""
-import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html, no_update
 
+from .. import charts
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, data_table, graph, grid, metric, page, simple_table, tiles
+from ..components import card, data_table, formula, graph, grid, metric, page, pnl, ret, simple_table, tiles
 from fxsim.measures import compute_measures, drawdown_series, longest_underwater, trade_stats
 
 PERIODS = [("tune", "Tuning"), ("est", "Estimation"), ("sim", "Simulation")]
@@ -56,7 +56,7 @@ def body(run, key, period, pair):
         st = trade_stats(tr["net_pnl"].to_numpy(), tr["hours_held"].to_numpy())
         rows.append([html.Span([html.Span(className="swatch", style={"background": T.css_color(T.pair_color(p))}), T.pair_name(p)]),
                      f"{st['trades']:,}", "—" if not st["trades"] else f"{st['win_rate'] * 100:.0f}%", T.num(st["profit_factor"]),
-                     T.money(tr["net_pnl"].sum(), signed=True), T.pct(m["total_return"] * 100, signed=True),
+                     pnl(tr["net_pnl"].sum()), ret(m["total_return"] * 100),
                      T.pct(m["max_drawdown"] * 100), T.num(m["sharpe"], signed=True),
                      T.money(tr["slippage"].sum() + tr["commission"].sum()), f"{int((tr['exit_reason'] == 'trailing stop').sum())}"])
     over = card(f"Equity curve by pair, {s.name}",
@@ -76,29 +76,6 @@ def one_pair(run, key, period, pair, res):
     title = f"One pair, trade by trade: {s.name} on {T.pair_name(pair)}"
     if tr.empty:
         return card(title, html.P("No trades in this period" + (f": {s.no_trade_hint}." if s.no_trade_hint else "."), className="note"))
-    md = compute.market()
-    mk = md["market"]
-    i0, i1 = mk.window(*r["ranges"][period])
-    close = md["frames"][pair]["close"].iloc[i0:i1]
-    fig = go.Figure()
-    fig.add_scatter(x=close.index, y=close.values, name="Close", mode="lines", line=dict(color=T.MUTED, width=1.2),
-                    hovertemplate="%{y:.5f}<extra>Close</extra>")
-    if "stop" in hr.columns:
-        fig.add_scatter(x=hr.index, y=hr["stop"], name="Trailing stop", mode="lines", line=dict(color=T.SERIES[4], width=1.2, dash="dot"),
-                        hovertemplate="%{y:.5f}<extra>Trailing stop</extra>")
-    longs, shorts = tr[tr["direction"] > 0], tr[tr["direction"] < 0]
-    stops = tr[tr["exit_reason"] == "trailing stop"]
-    others = tr[tr["exit_reason"] != "trailing stop"]
-    for d, name, sym, col in ((longs, "Long entry", "triangle-up", T.BLUE), (shorts, "Short entry", "triangle-down", T.ORANGE)):
-        fig.add_scatter(x=d["entry_time"], y=d["entry_price"], name=name, mode="markers",
-                        marker=dict(symbol=sym, size=11, color=col, line=dict(color=T.SURFACE, width=1.5)),
-                        hovertemplate="%{y:.5f}<extra>" + name + "</extra>")
-    fig.add_scatter(x=others["exit_time"], y=others["exit_price"], name="Exit (signal)", mode="markers",
-                    marker=dict(symbol="circle-open", size=9, color=T.INK, line=dict(width=2)),
-                    hovertemplate="%{y:.5f}<extra>Exit (signal)</extra>")
-    fig.add_scatter(x=stops["exit_time"], y=stops["exit_price"], name="Exit (trailing stop)", mode="markers",
-                    marker=dict(symbol="x", size=9, color=T.INK), hovertemplate="%{y:.5f}<extra>Exit (trailing stop)</extra>")
-    T.style(fig, height=380, hover="closest")
     m = compute_measures(hr["ret"].to_numpy(), cash_rate=r["ps"].cash_rate)
     st = trade_stats(tr["net_pnl"].to_numpy(), tr["hours_held"].to_numpy())
     dd = drawdown_series(hr["equity"].to_numpy(), r["ex"].notional)
@@ -115,11 +92,17 @@ def one_pair(run, key, period, pair, res):
     view["hours_held"] = view["hours_held"].round(0)
     for c in ("price_pnl", "carry", "slippage", "commission", "net_pnl"):
         view[c] = view[c].round(2)
+    if "avg_cost" in view.columns:
+        view["avg_cost"] = view["avg_cost"].round(5)
     return card(title,
-                html.P("Drag across the chart to zoom; double-click to reset.", className="note"),
-                graph(fig),
-                tiles([(metric("Total return", "total_return", ctx), T.pct(m["total_return"] * 100, signed=True)),
-                       (metric("Annualized return", "annual_return", ctx), T.pct(m["annual_return"] * 100, signed=True)),
+                html.P(["Triangles are entries (up for a long, down for a short), circles are exits and crosses are stops, at "
+                        "the price they filled. Hover a day for the price, the trailing stop, the break-even ",
+                        formula("avg_cost", ctx), " and every trade in it, with each exit's P&L. Daily points; zoom in to "
+                        f"{charts.HOURLY_DAYS} days or less for every hour, and double-click to see it all again."],
+                       className="note"),
+                charts.time_chart(f"strategy|{key}|{period}|{pair}", run),
+                tiles([(metric("Total return", "total_return", ctx), ret(m["total_return"] * 100)),
+                       (metric("Annualized return", "annual_return", ctx), ret(m["annual_return"] * 100)),
                        (metric("Std deviation", "std", ctx), T.pct(m["std"] * 100)),
                        (metric("Max drawdown", "max_drawdown", ctx), T.pct(m["max_drawdown"] * 100)),
                        (metric("Sharpe", "sharpe", ctx), T.num(m["sharpe"], signed=True)),
@@ -127,9 +110,9 @@ def one_pair(run, key, period, pair, res):
                        (metric("Calmar", "calmar", ctx), T.num(m["calmar"], signed=True))], min_width=140),
                 tiles([("Trades", f"{st['trades']:,}"), (metric("Win rate", "win_rate", ctx), f"{st['win_rate'] * 100:.0f}%"),
                        (metric("Profit factor", "profit_factor", ctx), T.num(st["profit_factor"])),
-                       (metric("Average win", "avg_win", ctx), T.money(st["avg_win"])),
-                       (metric("Average loss", "avg_loss", ctx), T.money(st["avg_loss"])),
-                       (metric("Net P&L per trade", "expectancy", ctx), T.money(st["expectancy"], signed=True)),
+                       (metric("Average win", "avg_win", ctx), pnl(st["avg_win"])),
+                       (metric("Average loss", "avg_loss", ctx), pnl(st["avg_loss"])),
+                       (metric("Net P&L per trade", "expectancy", ctx), pnl(st["expectancy"])),
                        (metric("Average hours held", "avg_hours", ctx), T.num(st["avg_hours"], 0))], min_width=140),
                 grid(html.Div([html.H3(f"Equity curve, {s.name} on {T.pair_name(pair)}"),
                                graph(T.lines(eq.index, [{"name": "Equity", "y": eq.values, "color": color}], height=240, yprefix="$",
@@ -140,16 +123,17 @@ def one_pair(run, key, period, pair, res):
                                html.P(f"Deepest drawdown {abs(dd[w]) * 100:.2f}% on {hr.index[w]:%Y-%m-%d}. Longest stretch below a "
                                       f"previous peak: {longest_underwater(dd) / 24:,.0f} trading days. Now {abs(dd[-1]) * 100:.2f}% below peak.",
                                       className="note")]), min_width=480),
-                tiles([("Price P&L", T.money(tr["price_pnl"].sum(), signed=True)), ("Carry", T.money(tr["carry"].sum(), signed=True)),
+                tiles([("Price P&L", pnl(tr["price_pnl"].sum())), ("Carry", pnl(tr["carry"].sum())),
                        ("Slippage paid", T.money(tr["slippage"].sum())), ("Transaction costs paid", T.money(tr["commission"].sum()))],
                       min_width=160),
                 html.H3("Trade list"),
-                data_table(view, [("entry_time", "Entry", "text"), ("exit_time", "Exit", "text"), ("direction", "Side", "text"),
+                data_table(view, [("entry_time", "Entry", "text"), ("exit_time", "Exit", "text"), ("direction", "Side", "side"),
                                   ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"), ("exit_price", "Exit price", "num"),
-                                  ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L", "money"), ("carry", "Carry", "money"),
+                                  *([("avg_cost", "Average cost", "num")] if "avg_cost" in view.columns else []),
+                                  ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L", "pnl"), ("carry", "Carry", "pnl"),
                                   ("slippage", "Slippage", "money"), ("commission", "Transaction cost", "money"),
-                                  ("net_pnl", "Net P&L", "money"), ("ret_gross", "Return before costs (%)", "num"),
-                                  ("ret_net", "Net return (%)", "num")], page_size=10))
+                                  ("net_pnl", "Net P&L", "pnl"), ("ret_gross", "Return before costs (%)", "signed"),
+                                  ("ret_net", "Net return (%)", "signed")], page_size=10))
 
 
 def register(app):

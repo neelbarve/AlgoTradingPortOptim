@@ -44,6 +44,22 @@ def metric(label, key: str, ctx: dict) -> html.Span:
     """A metric's name followed by its ƒx button."""
     return html.Span([html.Span(label), formula(key, ctx)], className="metric-name")
 
+
+def signed(text, v):
+    """A P&L or return, in the gain or loss color for v (green above zero, red below); the text keeps its sign."""
+    cls = T.sign_class(v)
+    return html.Span(text, className=cls) if cls else text
+
+
+def pnl(v, dec: int = 2):
+    """Dollars with their sign, colored as a gain or a loss."""
+    return signed(T.money(v, dec, signed=True), v)
+
+
+def ret(v_pct, dec: int = 2):
+    """A return already in percent, with its sign, colored as a gain or a loss."""
+    return signed(T.pct(v_pct, dec, signed=True), v_pct)
+
 PAGES = [
     ("/", "Home"), ("/portfolio", "Portfolio"), ("/trades", "Trades"), ("/optimizer", "Optimizer"),
     ("/rebalancing", "Rebalancing"), ("/strategy-trades", "Strategy trades"), ("/tuning", "Tuning"),
@@ -140,13 +156,24 @@ def simple_table(columns, rows, right=None, total=None) -> html.Div:
 
 def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.Div:
     """A sortable, filterable, paged table. columns: (field, header, kind) with kind text|num|money (dollars with
-    cents, still a number for sorting and filtering)."""
+    cents, still a number for sorting and filtering), pnl (money that is a gain or a loss: green above zero, red
+    below), signed (a number that is a gain or a loss, such as a return, colored the same way) or side (buy/long
+    in blue, sell/short in amber)."""
     kw = {"id": id} if id else {}
     money = FormatTemplate.money(2)
+    colored = [f for f, _, k in columns if k in ("pnl", "signed")]
+    sides = [f for f, _, k in columns if k == "side"]
+    text = ("text", "side")
     return html.Div(dash_table.DataTable(
         data=df.to_dict("records"),
-        columns=[{"id": f, "name": h, "type": "text"} if k == "text" else
-                 {"id": f, "name": h, "type": "numeric", **({"format": money} if k == "money" else {})} for f, h, k in columns],
+        columns=[{"id": f, "name": h, "type": "text"} if k in text else
+                 {"id": f, "name": h, "type": "numeric", **({"format": money} if k in ("money", "pnl") else {})}
+                 for f, h, k in columns],
+        style_data_conditional=[rule for f in colored for rule in (
+            {"if": {"filter_query": f"{{{f}}} > 0", "column_id": f}, "color": "var(--pos)"},
+            {"if": {"filter_query": f"{{{f}}} < 0", "column_id": f}, "color": "var(--neg)"})]
+        + [{"if": {"filter_query": f'{{{f}}} = "{v}"', "column_id": f}, "color": f"var(--{'buy' if v in ('buy', 'long') else 'sell'})"}
+           for f in sides for v in ("buy", "long", "sell", "short")],
         page_size=page_size, sort_action="native", filter_action="native", page_action="native",
         style_as_list_view=True,
         style_table={"overflowX": "auto"},
@@ -157,7 +184,7 @@ def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.
         style_cell={"backgroundColor": "var(--surface)", "color": "var(--ink)", "fontFamily": FONT, "fontSize": 13,
                     "padding": "8px 12px", "border": "none", "borderTop": "1px solid var(--line-soft)",
                     "textAlign": "left", "whiteSpace": "nowrap"},
-        style_cell_conditional=[{"if": {"column_id": f}, "textAlign": "right"} for f, _, k in columns if k != "text"],
+        style_cell_conditional=[{"if": {"column_id": f}, "textAlign": "right"} for f, _, k in columns if k not in text],
         **kw,
     ), className="table-box datatable")
 

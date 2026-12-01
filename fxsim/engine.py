@@ -27,14 +27,14 @@ from .data import Market
 TRADE_COLUMNS = [
     "pair", "direction", "entry_i", "exit_i", "entry_time", "exit_time",
     "entry_price", "exit_price", "exit_reason", "hours_held",
-    "price_pnl", "carry", "slippage", "commission", "net_pnl", "ret_gross", "ret_net",
+    "price_pnl", "carry", "slippage", "commission", "net_pnl", "ret_gross", "ret_net", "avg_cost",
 ]
 
 
 @dataclass
 class BacktestResult:
     trades: pd.DataFrame  # one row per trade
-    hourly: pd.DataFrame  # per bar: pnl (USD, net), ret, position, stop level, equity
+    hourly: pd.DataFrame  # per bar: pnl (USD, net), ret, position, stop level, break-even, equity
 
 
 def run_backtest(
@@ -64,6 +64,7 @@ def run_backtest(
     pnl = np.zeros(n)
     held = np.zeros(n, dtype=np.int8)
     stop_path = np.full(n, np.nan)
+    be_path = np.full(n, np.nan)   # break-even (average cost) while a trade is open, at each close
     trades: list[dict] = []
 
     pos = 0          # +1 long, -1 short, 0 flat
@@ -73,11 +74,14 @@ def run_backtest(
     blocked = 0      # direction barred from re-entry after a stop/target
     entry_i = 0
     entry_px = tgt_px = 0.0
+    entry_cost = 0.0
     t_price = t_carry = t_slip = t_comm = 0.0
 
-    def close_trade(i: int, price: float, reason: str) -> None:
+    def close_trade(i: int, price: float, reason: str, qv: float) -> None:
         hours = (index[i] - index[entry_i]).total_seconds() / 3600.0
         net = t_price + t_carry - t_slip - t_comm
+        # Average cost just before the exit: the price that leaves the trade at zero, entry cost and carry included.
+        avg = price - (t_price + t_carry - entry_cost) / (pos * units * qv)
         trades.append(
             {
                 "pair": pair, "direction": pos, "entry_i": entry_i, "exit_i": i,
@@ -85,7 +89,7 @@ def run_backtest(
                 "entry_price": entry_px, "exit_price": price, "exit_reason": reason,
                 "hours_held": hours, "price_pnl": t_price, "carry": t_carry,
                 "slippage": t_slip, "commission": t_comm, "net_pnl": net,
-                "ret_gross": (t_price + t_carry) / notional, "ret_net": net / notional,
+                "ret_gross": (t_price + t_carry) / notional, "ret_net": net / notional, "avg_cost": avg,
             }
         )
 
@@ -115,7 +119,7 @@ def run_backtest(
             t_price += g
             t_slip += slip * traded
             t_comm += comm * traded
-            close_trade(i, oi, "signal")
+            close_trade(i, oi, "signal", qi)
             pos = 0
 
         # Entry at the open.
@@ -128,6 +132,7 @@ def run_backtest(
             traded = units * oi * qi
             bar -= (slip + comm) * traded
             t_price, t_carry, t_slip, t_comm = 0.0, 0.0, slip * traded, comm * traded
+            entry_cost = (slip + comm) * traded
 
         # Trailing stop / take-profit inside the bar.
         if pos != 0:
@@ -149,7 +154,7 @@ def run_backtest(
                 t_price += g
                 t_slip += slip * traded
                 t_comm += comm * traded
-                close_trade(i, exit_px, reason)
+                close_trade(i, exit_px, reason, qi)
                 blocked = pos
                 pos = 0
             else:
@@ -161,6 +166,7 @@ def run_backtest(
             bar += g
             t_price += g
             mark = ci
+            be_path[i - i0] = ci - (t_price + t_carry - entry_cost) / (pos * units * qi)
 
         pnl[i - i0] = bar
         held[i - i0] = pos
@@ -173,10 +179,10 @@ def run_backtest(
         pnl[last - i0] -= cost + comm * traded
         t_slip += cost
         t_comm += comm * traded
-        close_trade(last, c[last], "end")
+        close_trade(last, c[last], "end", q[last])
 
     hourly = pd.DataFrame(
-        {"pnl": pnl, "ret": pnl / notional, "position": held, "stop": stop_path,
+        {"pnl": pnl, "ret": pnl / notional, "position": held, "stop": stop_path, "breakeven": be_path,
          "equity": notional + np.cumsum(pnl)},
         index=index[i0:i1],
     )

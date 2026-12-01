@@ -1,7 +1,7 @@
 """The Dash app: one header, a page area, the active settings, the theme, and routing between pages."""
 from dash import ALL, Dash, Input, Output, State, ctx, dcc, html, no_update
 
-from . import compute, prefs
+from . import charts, compute, prefs
 from . import theme as T
 from .components import error, header, progress
 from .pages import (about, data, estimation, home, optimizer, portfolio, rebalancing, settings_page, strategy, studies,
@@ -96,7 +96,7 @@ def create_app() -> Dash:
 
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
-    for module in (strategy, tuning, studies, settings_page, optimizer):
+    for module in (strategy, tuning, studies, settings_page, optimizer, charts):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app

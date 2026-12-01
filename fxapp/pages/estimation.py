@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
-from ..components import card, graph, metric, page, simple_table
+from ..components import card, graph, metric, page, signed, simple_table
 
 
 def layout(run):
@@ -32,8 +32,9 @@ def layout(run):
                 textfont=dict(color=T.INK, size=12),
                 marker=dict(symbol=symbol, size=13, color=color, line=dict(color=color if not flag else T.SURFACE, width=2.5 if not flag else 2)),
                 error_y=dict(type="data", array=(2 * d["se"] * 1e4).tolist(), color=color, thickness=1.5, width=0),
-                customdata=np.stack([[T.asset_name(a) for a in d["Asset"]], d["n_trades"], d["se"] * 1e4], axis=-1),
-                hovertemplate="%{customdata[0]}<br>after costs and cash: %{y:+.1f} bp<br>standard error %{customdata[2]:.1f} bp"
+                customdata=np.stack([[T.asset_name(a) for a in d["Asset"]], d["n_trades"], d["se"] * 1e4,
+                                     [T.signed_text(v * 1e4, ysuffix=" bp", dec=1) for v in d["excess_ret"]]], axis=-1),
+                hovertemplate="%{customdata[0]}<br>after costs and cash: %{customdata[3]}<br>standard error %{customdata[2]:.1f} bp"
                               "<br>std %{x:.0f} bp · %{customdata[1]} trades<extra></extra>",
             )
     fig.add_hline(y=0, line=dict(color=T.INK2, width=1.5, dash="dash"),
@@ -41,9 +42,10 @@ def layout(run):
     T.style(fig, height=440, ysuffix=" bp", hover="closest")
     fig.update_xaxes(ticksuffix=" bp", title=dict(text="Standard deviation per trade"))
     fig.update_yaxes(title=dict(text="Expected return per trade, after costs and cash"))
-    bp = lambda v: T.num(v * 1e4, 1, signed=True) if v == v else "—"  # noqa: E731
+    bp = lambda v: signed(T.num(v * 1e4, 1, signed=True), v) if v == v else "—"  # noqa: E731  (a return: gain and loss colors)
     rows = [[T.asset_name(x["Asset"]), f"{int(x['n_trades']):,}", bp(x["mean_ret"]), bp(x["mean_ret_net"]), bp(x["excess_ret"]),
              T.num(x["std_ret"] * 1e4, 0) if x["std_ret"] == x["std_ret"] else "—",
+             T.num(x["downside_ret"] * 1e4, 0) if x["downside_ret"] == x["downside_ret"] else "—",
              T.num(x["se"] * 1e4, 1) if x["n_trades"] > 1 else "—",
              f"{x['win_rate'] * 100:.0f}%" if x["win_rate"] == x["win_rate"] else "—",
              T.num(x["avg_hours"], 0) if x["avg_hours"] == x["avg_hours"] else "—", f"{int(x['sim_trades']):,}",
@@ -54,14 +56,16 @@ def layout(run):
         "Per-trade estimates",
         f"Each asset is one strategy on one pair. Its expected return is the mean of its per-trade returns after costs over the "
         f"estimation period ({r['ranges']['est'][0]} to {r['ranges']['est'][1]}), less the cash interest its margin gives up; its "
-        "risk is the standard deviation of its per-trade returns. The estimates stay fixed during the simulation, and only "
-        "assets above zero can get money.",
+        "risk is the standard deviation of its per-trade returns, and its downside deviation (what the best-Sortino objective "
+        "uses) counts only the trades that fell short after costs and cash. The estimates stay fixed during the simulation, "
+        "and only assets above zero can get money.",
         card(metric("Expected return against risk, per trade", "est_chart", ctx), graph(fig),
              extra="Bars: ±2 standard errors · filled: gets money"),
         card("Every strategy–pair",
              simple_table(["Strategy · pair", "Trades", metric("Before costs", "est_before", ctx),
                            metric("After costs", "est_after", ctx), metric("After costs and cash", "est_excess", ctx),
-                           metric("Std", "est_std", ctx), metric("Standard error", "est_se", ctx),
+                           metric("Std", "est_std", ctx), metric("Downside", "est_downside", ctx),
+                           metric("Standard error", "est_se", ctx),
                            metric("Win rate", "est_win_rate", ctx), metric("Hours held", "est_hours", ctx),
                            "Signals in simulation", "Gets money"], rows),
              note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades has a rate gap "
