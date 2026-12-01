@@ -80,7 +80,8 @@ def layout(run, s):
                          "return after costs, minus the cash interest its margin gives up ", formula("est_excess", ctx),
                          "; the risk is the standard deviation of per-trade returns before costs ", formula("est_std", ctx), "."],
                         "Both stay fixed through the simulation, and trades are treated as independent."]),
-        ("Getting money", ["Only signals with a positive estimate qualify.",
+        ("Getting money", ["Only strategy–pairs with a positive estimate qualify, and only they send signals. The others' "
+                           "signals never reach the portfolio, so they can't trigger a check or change anything.",
                            ("A new signal is bought at the next check, or earlier, at the next bar's open, when exits since the last "
                             "check have freed capital. Several new signals share it by return ÷ variance.") if s["enter_between"] else
                            "A new signal is bought at the next check, at that bar's open. If it has closed by then, it is never traded.",
@@ -90,7 +91,7 @@ def layout(run, s):
                             "positions. If an objective can't be met, positions are kept and the rebalance is flagged."]]),
         ("Rebalancing", [f"A check runs every {T.hours(s['rebalance_hours'])} of clock time from midnight UTC, at the first bar at or "
                          "after each time.",
-                         f"It acts when a signal opened or closed, or leverage drifted more than {s['min_trade_pct']:g}% of equity above "
+                         f"It does nothing unless, since the previous check, a signal opened or closed or leverage drifted more than {s['min_trade_pct']:g}% of equity above "
                          "the cap, and then re-optimizes every open signal.",
                          f"Limits: total notional ≤ {s['leverage_cap']:g}× equity; each non-USD currency ≤ {s['expo_cap']:g}×. Resizes "
                          f"under {s['min_trade_pct']:g}% of equity are skipped. One net order per pair."]),

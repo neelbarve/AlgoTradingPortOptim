@@ -1435,3 +1435,80 @@ these numbers as they are.
     added.
   - **The real project:** the default run is unchanged. The fixes only change how a strategy
     other than the three is drawn.
+
+## 1 Dec 2026
+
+### 25. Strategy–pairs that don't qualify send no signals (was P13)
+
+- **Why.** P13: a rebalance check runs on the clock (every 4 hours by default) and does nothing
+  unless a signal opened or closed since the previous check, or leverage drifted above the cap.
+  Signals from strategy–pairs whose estimate was at or below zero counted too. They could never be
+  held, but the re-optimization they set off resized the positions that were held, which had
+  drifted from their target weights. Austin: "strategies that don't make money should not even
+  send trading signals as it makes no sense for someone to try to trade them, the optimizer is
+  meant for profitable strategies."
+- **How much it drove, in the default run before the change.**
+  - 1,279 of the 1,590 rebalance log entries were set off only by signals that couldn't qualify.
+  - Those checks resized Carry's two positions 151 times: $406,630 of notional, $62.20 in costs
+    (37 fills on EUR/USD, 114 on USD/JPY).
+  - Adding two throwaway strategies that didn't qualify (entry 24) moved the result from
+    $99,839.92 to $99,831.56. Every strategy added would have shifted the others' results.
+- **The rule now.** Only a strategy–pair with a positive expected return after costs and cash
+  sends signals to the portfolio. The others' signals never reach it, so they can't set off a
+  check, get money, or change anything else. They are still tuned and estimated, and still shown
+  on the Tuning, Estimation and Strategy trades pages.
+- **Code.**
+  - `fxsim/portfolio.py`: `Asset.qualifies` (a finite estimate above zero). `simulate` indexes
+    signal events only for assets that qualify. The module docstring now says a check does nothing
+    unless something changed, and that only qualifying strategy–pairs send signals.
+  - `fxapp/compute.py`, `optimizer_stats`: "signals never held" counts only the signals sent;
+    the signals that weren't sent are counted on their own (`not_sent`), with `n_ok` and `n_assets`.
+  - `fxapp/pages/optimizer.py`: the "Signals never held" table loses its qualifies / doesn't
+    qualify columns (the second was every non-qualifying signal) and gets a note: "Signals sent
+    by the 2 of 15 strategy–pairs that qualify … The other 13 sent none: their 2,670 signals in
+    the simulation never reached the portfolio." The tile reads "of 173 sent in the simulation".
+    The callout's count uses `n_ok`.
+  - `fxapp/pages/about.py`: "Getting money" says only qualifying strategy–pairs send signals;
+    "Rebalancing" says a check does nothing unless, since the previous check, a signal opened or
+    closed or leverage drifted.
+  - `fxapp/diagrams.py`: the setup diagram's Estimate box says "only return > 0 trades"; the
+    loop's first box says "strategies that qualify update their signals"; both descriptions
+    (aria-label and title) say the same.
+  - `fxapp/pages/settings_page.py`: the "Enter new signals between checks" help no longer says
+    "with a positive estimate", since every signal the portfolio sees has one.
+- **Effect on the default run.**
+
+  | | Before | After |
+  |---|---|---|
+  | Final equity | $99,839.92 (−0.16%) | $99,665.06 (−0.33%) |
+  | Sharpe | −0.31 | −0.32 |
+  | Max drawdown | 16.30% | 16.18% |
+  | Trades | 128 | 128 |
+  | Fills | 549 | 356 |
+  | Costs | $7,451.24 | $7,388.14 |
+  | Rebalance log entries | 1,590 | 251 |
+
+  The same 128 trades are held; what's gone are the resizes the other strategies' signals set
+  off. Those happened to help slightly: pulling the drifted positions back to target was worth
+  about $175 here, and the run is lower at every interval in the Rebalancing sweep, by $33 to
+  $304 (1 h $98,479.23, 2 h $100,089.57, 4 h $99,665.06, 6 h $97,308.48, 8 h $100,740.78, 12 h
+  $92,795.93, 24 h $95,601.11, 30 h $93,472.51, 48 h $97,326.47).
+- **Considered and not taken.** Re-optimizing at every check whatever changed would also make the
+  result independent of strategies that don't qualify ($99,927.16, 585 fills). It was measured and
+  offered; Austin chose that non-qualifying strategies send no signals.
+- **Docs.** `OPEN_ITEMS.md`: P13 moved to Resolved; the header's default run, D12, and P4's
+  numbers updated from this run (dollar exposure 1.95× on average; hours above the currency cap
+  EUR 232, JPY 284; 6,088 hours holding, all one-way on the dollar, unchanged).
+  `STRATEGY_GUIDE.md`: the judging steps and the closing note now say a strategy that doesn't
+  qualify leaves the portfolio exactly as it was. `HANDBACK.md`: the default run, and a row in the
+  results chain. `APP_MAP.md`: the current-default figures.
+- **How it was checked.**
+  - Before changing the code, the same rule was measured by running the simulation on the two
+    qualifying assets only; the changed code gives exactly that run ($99,665.06, 356 fills, 251
+    log entries).
+  - **A scratch copy with the two throwaway strategies of entry 24** (23 strategy–pairs, 2
+    qualifying) gives the identical run: $99,665.06, 128 trades, 356 fills, $7,388.14, 251 log
+    entries. Before this change they moved it.
+  - **The rebuilt exe** passed all 34 HTTP checks, the 192 formula overlays, and the 21 About,
+    Strategy, Settings and Data browser checks (both diagrams inside their cards with no text
+    outside, in both themes). The Optimizer and About pages were checked in screenshots.

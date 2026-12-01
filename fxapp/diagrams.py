@@ -62,7 +62,7 @@ def setup(s: dict, short_names: list[str]) -> str:
         ("Hourly candles", f"{len(s['pairs'])} pairs on one clock", "gaps not filled in"),
         ("Strategies", names or "none selected", "long, short or flat"),
         ("Tune", "walk-forward's pick", _months(s["tune_from"], s["tune_to"])),
-        ("Estimate", "return after costs, risk", _months(s["est_from"], s["est_to"])),
+        ("Estimate", "only return > 0 trades", _months(s["est_from"], s["est_to"])),
         ("Trade", "the hourly loop below", _months(s["sim_from"], s["sim_to"])),
     ]
     gap, y, h = 32, 6, 84
@@ -75,7 +75,8 @@ def setup(s: dict, short_names: list[str]) -> str:
         if i:
             body += _edge([(x - gap + 5, y + h / 2), (x - 4, y + h / 2)])
     return _svg(y + h + 6, "Before trading, done once: hourly candles, then strategies, then tuning (walk-forward's pick), "
-                "then estimation (return after costs, and risk), then trading in the hourly loop.", body)
+                "then estimation (return after costs and cash, and risk; only strategy–pairs whose return is above zero "
+                "send signals), then trading in the hourly loop.", body)
 
 
 def loop(s: dict) -> str:
@@ -85,7 +86,7 @@ def loop(s: dict) -> str:
     left, right = mx - mw / 2, mx + mw / 2
     stop = "the stop trails" if s["trail_pct"] > 0 else "no trailing stop"
     b = ""
-    b += _box(left, 10, mw, 50, [("The bar closes", "dg-title"), ("every strategy updates its signals", "dg-sub")], "dg-box dg-start")
+    b += _box(left, 10, mw, 50, [("The bar closes", "dg-title"), ("strategies that qualify update their signals", "dg-sub")], "dg-box dg-start")
     b += _edge([(mx, 60), (mx, 87)])
     # Exits never wait for a check.
     b += _diamond(mx, 128, 180, 40, [("Exit signal or", "dg-q"), ("stop hit?", "dg-q")])
@@ -121,7 +122,8 @@ def loop(s: dict) -> str:
     b += _edge([(left, 698), (40, 698), (40, 35), (left - 2, 35)], dashed=True)
     b += f'<text class="dg-label dg-c" transform="translate(30 366) rotate(-90)">next bar</text>'
     between = (" If no check is due, a new signal can still take capital an exit freed." if s["enter_between"] else "")
-    return _svg(728, "While trading, on every hourly bar: the bar closes; an exit signal or stop closes its position at once; "
+    return _svg(728, "While trading, on every hourly bar: the bar closes and the strategy–pairs that qualify update their "
+                "signals; an exit signal or stop closes its position at once; "
                 f"every {s['rebalance_hours']:g} hours a rebalance check re-optimizes when a signal opened or closed or leverage "
                 f"is above the cap; one net order per pair fills at the open; positions are held and the results recorded."
                 + between, b)

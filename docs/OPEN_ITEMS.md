@@ -3,8 +3,8 @@
 A running list of questions and problems found while reading the project (started 28 Nov 2026).
 When an item is settled, it moves to **Resolved** with its answer.
 
-Brought up to date on 30 Nov against the desktop app and its default run: SMA, MACD and Carry on
-the five pairs with data, $99,839.92 (−0.16%), Sharpe −0.31, 128 trades and 549 fills.
+Brought up to date on 1 Dec against the desktop app and its default run: SMA, MACD and Carry on
+the five pairs with data, $99,665.06 (−0.33%), Sharpe −0.32, 128 trades and 356 fills.
 
 ## Questions
 
@@ -53,7 +53,7 @@ for reference.
   - D12 Launch scope: SMA, MACD and Carry, all selected by default, and the three objectives, best
     Sharpe by default. Nelstein1 is gone (removed 30 Nov, `CHANGES.md` entry 20). The handover
     suggested dropping MACD from the default selection; on today's defaults its estimate is below
-    zero on every pair, so it gets no money anyway.
+    zero on every pair, so it sends no signals to the portfolio anyway (`CHANGES.md` entry 25).
 
   Claude's notes: D4, D7, D8, D10, D11 and D12 look workable as built; a covariance on a daily
   clock (Q4 item 1) would change D5 and D6. Nothing reports a margin breach today.
@@ -77,9 +77,9 @@ for reference.
       rebalance: one position can't be larger than all of them together.
     - The dollar, the one currency in every position, is exempt. In the default run every
       position was on the same side of the dollar in all 6,088 hours that held anything (short
-      EUR/USD and long USD/JPY are both long USD), so the whole book was one dollar bet, at 1.99×
+      EUR/USD and long USD/JPY are both long USD), so the whole book was one dollar bet, at 1.95×
       equity on average.
-    - The "hours above the cap" on Portfolio (EUR 461, JPY 606) are price drift between checks,
+    - The "hours above the cap" on Portfolio (EUR 232, JPY 284) are price drift between checks,
       the same drift that takes leverage above 2×. The cap never changed an order.
   - **Options raised.** A cap on net dollar exposure (in the default run it would bind whenever
     anything is held, since every position leans the same way on the dollar); a per-pair cap
@@ -88,16 +88,6 @@ for reference.
 - **P6** Per-trade estimates mix holding times of hours (MACD) and weeks (carry). The max-reward
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
-- **P13 A strategy that can't get money still moves the portfolio (found 30 Nov).**
-  - A check re-optimizes whenever a signal opened or closed. That includes signals of
-    strategy–pairs whose estimate is below zero, which can never be held.
-  - Each re-optimization can resize held positions that have drifted from their target weight.
-  - Two throwaway strategies that never qualified (`CHANGES.md` entry 24) made these changes:
-    - the rebalance log grew from 1,590 to 1,759 entries;
-    - there were 8 more resizing fills;
-    - final equity went from $99,839.92 to $99,831.56.
-  - It matters more as strategies are added. Triggering only on signals that can get money
-    would remove it.
 
 ### App
 
@@ -110,6 +100,14 @@ for reference.
 
 ## Resolved
 
+- **A strategy that couldn't get money still moved the portfolio (was P13), 1 Dec.** Checks run
+  on the clock, every 4 hours, and act only if a signal opened or closed since the previous check.
+  Signals from strategy–pairs with an estimate at or below zero counted, so they set off
+  re-optimizations that resized the held positions: 1,279 of the default run's 1,590 rebalance
+  log entries, with 151 resizing fills. Austin: "strategies that don't make money should not even
+  send trading signals … the optimizer is meant for profitable strategies." Now they send none
+  (`CHANGES.md` entry 25). The default run went from $99,839.92 to $99,665.06, and adding
+  strategies that don't qualify changes nothing.
 - **Push target (was Q1), 30 Nov.** Neel's repo, `neelbarve/AlgoTradingPortOptim` (Austin: "push
   to Neel's repo"). Still one batch near the end. The push needs write access there for the
   GitHub account git signs in with; check that before pushing (Neel can add it as a collaborator).

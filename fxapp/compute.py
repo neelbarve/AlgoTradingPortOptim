@@ -213,18 +213,21 @@ def optimizer_stats(run: Run) -> dict:
         late = trips[trips["opened"] == "late"]
         rebuy = sum(bool(((trips["asset"] == x.asset) & (trips["sig"] == x.sig) & (trips["exit_time"] <= x.entry_time)
                           & (trips["exit_reason"] == "rebalanced out")).any()) for x in late.itertuples())
-        neg = {a.key for a in assets if not (np.isfinite(a.mu) and a.mu > 0)}
-        never = {"zero_ok": 0, "zero_no": 0, "before_ok": 0, "before_no": 0}
-        n_sig = 0
+        # Only qualifying strategy-pairs send signals; the others' are counted as not sent.
+        never = {"zero": 0, "before": 0}
+        n_sig = not_sent = 0
         for a in assets:
             tr = a.trades[(a.trades["entry_i"] >= s0) & (a.trades["entry_i"] < s1)]
+            if not a.qualifies:
+                not_sent += len(tr)
+                continue
             n_sig += len(tr)
             for e, x, why in zip(tr["entry_i"], tr["exit_i"], tr["exit_reason"]):
                 if (a.key, int(e)) in used:
                     continue
                 j = np.searchsorted(ci, int(e))
                 before = j >= len(ci) or (ci[j] >= int(x) if why == "signal" else ci[j] > int(x))
-                never[("before_" if before else "zero_") + ("no" if a.key in neg else "ok")] += 1
+                never["before" if before else "zero"] += 1
         fills["cost"] = fills["slippage"] + fills["commission"]
         at_check = fills["time"].isin(set(mk.index[ci])) & (fills["reason"] == "rebalance")
         keyset = lambda mask, col: set(zip(trips.loc[mask, col], trips.loc[mask, "pair"]))  # noqa: E731
@@ -255,7 +258,8 @@ def optimizer_stats(run: Run) -> dict:
             "trips": trips, "late": len(late), "rebuy": int(rebuy),
             "on_time": int((trips["opened"] == "first").sum()), "between": int((trips["opened"] == "between").sum()),
             "closed": int((trips["exit_reason"] == "rebalanced out").sum()),
-            "signals": n_sig, "held": len(used), "never": never,
+            "signals": n_sig, "held": len(used), "never": never, "not_sent": not_sent,
+            "n_ok": sum(a.qualifies for a in assets), "n_assets": len(assets),
             "causes": [(c, int(g.loc[c, "size"]) if c in g.index else 0, float(g.loc[c, "sum"]) if c in g.index else 0.0)
                        for c in CAUSES],
             "at_check": (len(atc), float(atc["cost"].sum())),

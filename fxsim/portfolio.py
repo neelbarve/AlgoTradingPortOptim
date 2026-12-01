@@ -2,19 +2,21 @@
 
 A signal's life (entry, exit, trailing stop, target) comes from the strategy's
 own backtest. The portfolio decides only how much of each open signal to hold.
+Only strategy-pairs that qualify (a positive estimate after costs and cash) send
+signals; the others' signals never reach the portfolio.
 
 Exits are immediate: a strategy exit closes the position at the next bar's
 open and a stop or target closes it inside the bar. Everything else waits for
 the rebalance check, which runs on a fixed clock schedule (every 4 hours by
-default). A check re-optimizes over the open signals when a signal opened or
-closed since the last check, or when leverage has drifted above the cap. New
+default). A check does nothing unless a signal opened or closed since the
+previous check, or leverage has drifted above the cap; then it re-optimizes
+over the open signals. New
 signals are therefore entered at the first check after they appear, if they
 are still open. Rebalance trades fill at that bar's open.
 
 Entering between checks (on by default): when exits since the last check have
 freed capital, a signal that appeared since that check can take it at once,
-at the next bar's open, instead of waiting. It must have a positive estimated
-return, and a signal on a pair where the account holds the other side still
+at the next bar's open, instead of waiting. A signal on a pair where the account holds the other side still
 waits. Several such signals share the freed capital in the optimizer's mix
 (estimated return / variance). Positions already held are not resized; the
 next check re-optimizes everything as usual.
@@ -66,6 +68,11 @@ class Asset:
     mu: float             # per-trade expected return above cash
     sigma: float          # per-trade standard deviation
 
+    @property
+    def qualifies(self) -> bool:
+        """A positive estimate after costs and cash. Only these send signals to the portfolio."""
+        return bool(np.isfinite(self.mu) and self.mu > 0)
+
 
 def simulate(
     market: Market,
@@ -111,12 +118,15 @@ def simulate(
     base = [pair_currencies(a.pair)[0] for a in assets]
     quote = [pair_currencies(a.pair)[1] for a in assets]
 
-    # Index each asset's signal events by bar.
+    # Index each asset's signal events by bar. A strategy-pair that doesn't qualify sends none:
+    # the portfolio never sees its signals, so they can't trigger a check or affect anything.
     entries: dict[int, list] = {}
     exits_open: dict[int, list] = {}
     exits_intra: dict[int, list] = {}
     exits_end: dict[int, list] = {}
     for a, asset in enumerate(assets):
+        if not asset.qualifies:
+            continue
         for t in asset.trades.itertuples(index=False):
             entries.setdefault(int(t.entry_i), []).append((a, int(t.direction)))
             if t.exit_reason == "signal":
@@ -190,7 +200,7 @@ def simulate(
     def fund_between(i: int, px: np.ndarray, eq_now: float) -> dict[int, float]:
         """Between checks: give the capital freed by exits to signals that appeared since the last check.
 
-        Only signals with a positive estimate qualify; one on a pair where the account holds the
+        Every signal here qualifies (the others are never sent); one on a pair where the account holds the
         other side waits for the check, and if new signals disagree on a pair only the side with the
         best estimate qualifies (the check's rule). They share the room in proportion to
         estimated return / variance, cut back to the currency cap; a size under the smallest

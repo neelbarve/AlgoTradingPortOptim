@@ -1,5 +1,4 @@
 """Optimizer: what the rebalance checks decided, apart from what the strategies did."""
-import numpy as np
 import plotly.graph_objects as go
 from dash import dcc, html
 
@@ -19,9 +18,9 @@ def layout(run):
     decided = o["late"] + o["closed"]
     callout = None
     if decided == 0:
-        n_ok = sum(1 for a in r["assets"] if np.isfinite(a.mu) and a.mu > 0)
+        n_ok = o["n_ok"]
         callout = note(f"On this run the optimizer has little to decide. Only {n_ok} strategy–pair"
-                       f"{'s' if n_ok != 1 else ''} qualify for money, so every qualifying signal is funded when it opens: "
+                       f"{'s' if n_ok != 1 else ''} qualif{'y' if n_ok != 1 else 'ies'} for money, so every signal is funded when it opens: "
                        "nothing was opened late or closed early.")
 
     reb = sim["rebalances"].copy()
@@ -66,16 +65,16 @@ def layout(run):
                ("Trades closed by rebalancing", f"{o['closed']:,}", "given zero weight by the optimizer"),
                ("Opened at the first check", f"{o['on_time']:,}", "the signal set the timing"),
                ("Opened between checks", f"{o['between']:,}", "into capital an exit freed"),
-               ("Signals never held", f"{never_total:,}", f"of {o['signals']:,} in the simulation")], min_width=200),
+               ("Signals never held", f"{never_total:,}", f"of {o['signals']:,} sent in the simulation")], min_width=200),
         grid(
             card("Signals never held",
-                 simple_table(["Why", "Qualifies", "Doesn't qualify", "All"], [
-                     ["Open at a check, given zero weight (the optimizer's choice)", f"{nv['zero_ok']:,}", f"{nv['zero_no']:,}",
-                      f"{nv['zero_ok'] + nv['zero_no']:,}"],
-                     ["Closed before any check came (the schedule's effect)", f"{nv['before_ok']:,}", f"{nv['before_no']:,}",
-                      f"{nv['before_ok'] + nv['before_no']:,}"]],
-                     total=["Total", f"{nv['zero_ok'] + nv['before_ok']:,}", f"{nv['zero_no'] + nv['before_no']:,}", f"{never_total:,}"]),
-                 note=['"Qualifies" means a positive estimate after costs and cash ', formula("est_excess", ctx), "."]),
+                 simple_table(["Why", "Signals"], [
+                     ["Open at a check, given zero weight (the optimizer's choice)", f"{nv['zero']:,}"],
+                     ["Closed before any check came (the schedule's effect)", f"{nv['before']:,}"]],
+                     total=["Total", f"{never_total:,}"]),
+                 note=[f"Signals sent by the {o['n_ok']} of {o['n_assets']} strategy–pairs that qualify (a positive estimate "
+                       "after costs and cash ", formula("est_excess", ctx), f"). The other {o['n_assets'] - o['n_ok']} sent none: "
+                       f"their {o['not_sent']:,} signals in the simulation never reached the portfolio."]),
             card("Fills sent at a check, by cause",
                  simple_table(["Cause", "Fills", "Costs"], [[c, f"{n:,}", T.money(cost)] for c, n, cost in o["causes"]],
                               total=["Total at a check", f"{o['at_check'][0]:,}", T.money(o["at_check"][1])]),

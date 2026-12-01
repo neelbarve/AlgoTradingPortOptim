@@ -9,9 +9,10 @@ Changes that get made are logged in `CHANGES.md`; open questions stay in `OPEN_I
 **Which run the figures describe.** Sections 1–4 and the Optimizer page counts were measured on
 Neel's code, before entries between checks (`CHANGES.md` entry 5), after-cost estimates
 (entry 6), hour-following slippage (entry 7) and walk-forward tuning (entry 8). They describe
-his behaviour, which the app can no longer reproduce. The current default gives $99,799
-(−0.20%), Sharpe −0.31, 128 trades, 563 fills and $7,455 in costs, and holds 2 of the 20
-strategy–pairs (Carry on EUR/USD and USD/JPY). Figures from section 5 on are measured as the code
+his behaviour, which the app can no longer reproduce. The current default (1 Dec, `CHANGES.md`
+entry 25) gives $99,665.06 (−0.33%), Sharpe −0.32, 128 trades, 356 fills and $7,388.14 in costs,
+and holds 2 of the 15 strategy–pairs (Carry on EUR/USD and USD/JPY), the only two that send
+signals. Figures from section 5 on are measured as the code
 stood when each section was reviewed.
 
 ## Final app
@@ -23,7 +24,8 @@ will be built on Plotly Dash, the package LiquidityPred runs on, with its own de
 **Built (29 Nov): the app itself, for finishing touches.** It's a Dash app in `fxapp/`, started
 by `run_fxapp.py` and built as `dist/FXPortfolio/FXPortfolio.exe` (`FXPortfolio.spec`; see the
 README and `CHANGES.md` entry 9). Every page and menu below is in it. Its default run (SMA, MACD and
-Carry, no Nelstein1) gives $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills. An earlier
+Carry, no Nelstein1) gave $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills; since
+entry 25 it gives $99,665 (−0.33%) with 356 fills. An earlier
 design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 
 **Finishing touches done (30 Nov, `CHANGES.md` entries 10 to 12):**

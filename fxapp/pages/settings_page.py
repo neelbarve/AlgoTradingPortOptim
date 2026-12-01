@@ -93,7 +93,7 @@ def form(s: dict) -> list:
                          className="field"),
                      dcc.Checklist(id="set-enter_between", options=[{"label": "Enter new signals between checks", "value": "on"}],
                                    value=["on"] if s["enter_between"] else [], className="checks"),
-                     html.Span("When exits since the last check freed capital, a new signal with a positive estimate takes it at the "
+                     html.Span("When exits since the last check freed capital, a new signal takes it at the "
                                "next bar's open instead of waiting.", className="help")]
         groups.append(html.Fieldset([html.Legend(title), *extra] + [_num(f, label, step, h, s[f]) for f, label, step, h in fields],
                                     className="card group"))

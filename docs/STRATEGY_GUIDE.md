@@ -169,13 +169,14 @@ register(Breakout(
      clock hours held ÷ 8,766.
    - **Risk:** the standard deviation of the per-trade returns before costs.
    - Both stay fixed for the simulation. **Only strategy–pairs with an expected return above
-     zero can get money.**
+     zero send signals to the portfolio.** The others' signals never reach it: they get no money
+     and can't trigger a rebalance, so they don't change the results at all.
 3. **The portfolio** (the Portfolio, Trades, Optimizer and Rebalancing pages). The simulation
    runs from 2024-01-01 to 2025-06-30.
-   - A rebalance check runs every 4 hours of clock time. If a signal opened or closed, or
-     leverage drifted above the cap, the optimizer sets weights over the open signals: best
-     Sharpe, held at the 2× leverage cap.
-   - Between checks, a new qualifying signal can take capital an exit freed.
+   - A rebalance check runs every 4 hours of clock time. It does nothing unless, since the
+     previous check, a signal opened or closed or leverage drifted above the cap. Then the
+     optimizer sets weights over the open signals: best Sharpe, held at the 2× leverage cap.
+   - Between checks, a new signal can take capital an exit freed.
    - The account holds one net position per pair. On a pair where strategies disagree, only the
      side with the higher estimate is held.
    - Exits and stops never wait for a check.
@@ -214,17 +215,15 @@ What the current strategies estimate per trade over 2023, in basis points:
 | Carry · USD/CAD | 58 | −0.6 | −3.5 | −5.2 | 72 |
 | Carry · USD/JPY | 63 | +11.4 | +8.0 | **+5.9** | 91 |
 
-Only Carry on EUR/USD and USD/JPY get money, so the default portfolio holds nothing else. Carry
+Only Carry on EUR/USD and USD/JPY send signals, so the default portfolio holds nothing else. Carry
 makes no trades on GBP/USD and AUD/USD, where the placeholder rate gap is under 0.5 points.
 MACD earns 0.2 to 3.4 bp a trade before costs, about what a round trip costs, so nothing is left
 after costs and cash.
 
-**A strategy that never gets money still changes the portfolio.** Its signals opening and
-closing make the portfolio re-optimize at the next check, which can resize the positions others
-hold. With the two throwaway strategies added, neither of which qualified:
-- the rebalance log grew from 1,590 to 1,759 entries;
-- fills went from 549 to 557;
-- final equity went from $99,839.92 to $99,831.56.
+A strategy that doesn't qualify leaves the portfolio exactly as it was. With two throwaway
+strategies added (the Momentum and range breakout examples above), neither of which qualified, the default run still
+ends at $99,665.06 with 356 fills and 251 rebalances. So you can try a strategy in the full run
+without it disturbing anything until its estimate clears zero.
 
 ## Trying it out
 
