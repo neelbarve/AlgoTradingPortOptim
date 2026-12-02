@@ -10,6 +10,7 @@ automatic flip). The rest of the page follows the CSS variables in assets/style.
 import contextvars
 import re
 
+import pandas as pd
 import plotly.graph_objects as go
 
 INK, INK2, MUTED = "#0b0b0b", "#52514e", "#898781"
@@ -32,6 +33,8 @@ PAGE = {"light": "#f3f3f0", "dark": "#0d0d0d"}  # the page plane, also the windo
 POS, NEG = "#006300", "#d03b3b"
 INLINE_DARK = {POS: "#0ca30c", NEG: "#e66767"}
 INLINE_LIGHT = {dark: light for light, dark in INLINE_DARK.items()}
+# Gains and losses as chart marks (bars, fills, lines): the palette's green and red, so recolor() steps them for dark.
+GAIN, LOSS = SERIES[5], SERIES[7]
 TEXT_KEYS = ("hovertext", "text", "hovertemplate", "customdata")
 
 # Display order and colours of the pairs we know. Any other pair with a candle file comes after them, in name order,
@@ -178,13 +181,19 @@ def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", de
     fmt = _hover_fmt(yprefix, ysuffix, dec)
     for s in series:
         signed = s.get("signed")
+        if s.get("area") and signed:  # a signed area: green above zero, red below (the line keeps its color)
+            y = pd.Series(s["y"], dtype=float)
+            for part, color in ((y.clip(lower=0), GAIN), (y.clip(upper=0), LOSS)):
+                fig.add_scatter(x=x if s.get("x") is None else s["x"], y=part.to_numpy(), mode="lines", showlegend=False,
+                                hoverinfo="skip", line=dict(width=0, shape="hv" if s.get("step") else "linear"),
+                                fill="tozeroy", fillcolor=_rgba(color, 0.22))
         fig.add_scatter(
             x=x if s.get("x") is None else s["x"], y=s["y"], name=s["name"], mode="lines",
             showlegend=s.get("legend", True), legendgroup=s.get("group"), opacity=s.get("opacity", 1.0),
             line=dict(color=s["color"], width=s.get("width", 2), dash=s.get("dash", "solid"),
                       shape="hv" if s.get("step") else "linear"),
-            fill="tozeroy" if s.get("area") else None,
-            fillcolor=_rgba(s["color"], 0.16) if s.get("area") else None,
+            fill="tozeroy" if s.get("area") and not signed else None,
+            fillcolor=_rgba(s["color"], 0.16) if s.get("area") and not signed else None,
             customdata=[signed_text(v, yprefix, ysuffix, dec) for v in s["y"]] if signed else None,
             hovertemplate=("%{customdata}" if signed else fmt) + "<extra>" + s["name"] + "</extra>",
         )
@@ -197,12 +206,19 @@ def lines(x, series, height: int = 300, yprefix: str = "", ysuffix: str = "", de
 
 def bars(categories, series, height: int = 220, yprefix: str = "", ysuffix: str = "", dec: int = 2,
          highlight: int | None = None) -> go.Figure:
-    """Grouped bars; the highlighted category is drawn in orange (the selected setting)."""
+    """Grouped bars; the highlighted category is drawn in orange (the selected setting). Signed bars (a P&L or return)
+    are green for a gain and red for a loss; there the highlighted one keeps its color and gets an orange outline."""
     fig = go.Figure()
     for s in series:
-        colors = [ORANGE if (highlight is not None and i == highlight) else s["color"] for i in range(len(categories))]
         signed = s.get("signed")  # a P&L or return: the hover shows the sign and the gain or loss color
-        fig.add_bar(x=list(categories), y=s["y"], name=s["name"], marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
+        hi = [highlight is not None and i == highlight for i in range(len(categories))]
+        if signed:
+            colors = [GAIN if v >= 0 else LOSS for v in s["y"]]
+            outline = dict(color=[ORANGE if h else SURFACE for h in hi], width=[3 if h else 2 for h in hi])
+        else:
+            colors = [ORANGE if h else s["color"] for h in hi]
+            outline = dict(color=SURFACE, width=2)
+        fig.add_bar(x=list(categories), y=s["y"], name=s["name"], marker=dict(color=colors, line=outline),
                     customdata=[signed_text(v, yprefix, ysuffix, dec) for v in s["y"]] if signed else None,
                     hovertemplate=("%{customdata}" if signed else _hover_fmt(yprefix, ysuffix, dec)) + "<extra>" + s["name"] + "</extra>")
     fig.update_layout(barmode="group", bargap=0.3)
@@ -277,3 +293,27 @@ def recolor(fig, mode: str):
     out = _walk(d, TO_DARK if target == "dark" else TO_LIGHT, INLINE_DARK if target == "dark" else INLINE_LIGHT)
     out.setdefault("layout", {})["meta"] = {**meta, "theme": target}
     return out
+
+
+BUTTONS = dict(bgcolor=SURFACE, bordercolor=AXIS, font=dict(color=INK2, size=12))
+
+
+def anim_controls(fig, steps, prefix, duration=500, smooth=True):
+    """A play / pause button and a slider over the figure's frames. smooth=False jumps between frames: a line whose
+    number of points changes from frame to frame would otherwise be drawn half-way."""
+    tween = duration // 2 if smooth else 0
+    fig.update_layout(
+        updatemenus=[dict(type="buttons", direction="left", x=0, y=-0.2, xanchor="left", yanchor="top", showactive=False,
+                          pad=dict(r=8, t=0), **BUTTONS, buttons=[
+                              dict(label="▶ Play", method="animate",
+                                   args=[None, dict(frame=dict(duration=duration, redraw=True), fromcurrent=True,
+                                                    transition=dict(duration=tween))]),
+                              dict(label="❚❚ Pause", method="animate",
+                                   args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
+        sliders=[dict(active=0, x=0.2, len=0.76, y=-0.2, yanchor="top", pad=dict(t=0),
+                      currentvalue=dict(prefix=prefix, xanchor="right", font=dict(color=INK2)), font=dict(color=INK2),
+                      bgcolor=GRID, bordercolor=AXIS, activebgcolor=BLUE, tickcolor=AXIS,
+                      steps=[dict(label=s, method="animate", args=[[s], dict(mode="immediate", frame=dict(duration=0,
+                                  redraw=True), transition=dict(duration=0))]) for s in steps])])
+    fig.update_layout(margin=dict(b=130))   # room under the x-axis title for the controls
+    return fig

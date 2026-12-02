@@ -144,7 +144,7 @@ def one_pair(run, key, period, pair, res):
                                graph(T.lines(eq.index, [{"name": "Equity", "y": eq.values, "color": color}], height=240, yprefix="$",
                                              refs=[(r["ex"].notional, None)]))]),
                      html.Div([html.H3(metric("Drawdown", "drawdown", ctx)),
-                               graph(T.lines(ddd.index, [{"name": "Drawdown", "y": ddd.values, "color": color, "area": True}],
+                               graph(T.lines(ddd.index, [{"name": "Drawdown", "y": ddd.values, "color": T.LOSS, "area": True}],
                                              height=240, ysuffix="%", dec=1)),
                                html.P(f"Deepest drawdown {abs(dd[w]) * 100:.2f}% on {hr.index[w]:%Y-%m-%d}. Longest stretch below a "
                                       f"previous peak: {longest_underwater(dd) / 24:,.0f} trading days. Now {abs(dd[-1]) * 100:.2f}% below peak.",

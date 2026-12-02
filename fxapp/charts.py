@@ -18,6 +18,7 @@ in their list: the Trades page, the Optimizer's every-signal table, or the Strat
 """
 from urllib.parse import parse_qs, urlencode
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from dash import MATCH, Input, Output, State, ctx, dcc, no_update
@@ -259,6 +260,26 @@ def optimizer(run, args, window) -> go.Figure:
     return finish(fig, "optimizer", mode, 380, yprefix="$")
 
 
+def _trade_segments(raw: pd.Series, close: pd.Series, trades: pd.DataFrame, i0: int, mode, t0, t1) -> list:
+    """The close split by what the strategy held: (name, y, color, width, dash) for winning trades, losing trades
+    and no position. Each part also takes the point after it, so the parts join up."""
+    state = np.zeros(len(raw))   # +1 inside a winning trade, -1 inside a losing one, 0 out of the market
+    for e, x, pnl in zip(trades["entry_i"], trades["exit_i"], trades["net_pnl"]):
+        state[max(int(e) - i0, 0):max(int(x) - i0 + 1, 0)] = 1 if pnl > 0 else -1
+    st = pd.Series(state, index=raw.index)
+    if mode == "D":   # a day with a trade in it takes that trade's state (the day's last one)
+        st = st.replace(0, np.nan).resample("1D").last().fillna(0)
+    st = st.reindex(close.index).fillna(0).to_numpy()
+    out = []
+    for s, name, color, width, dash in ((1, "In a winning trade", T.GAIN, 1.8, "solid"),
+                                        (-1, "In a losing trade", T.LOSS, 1.8, "solid"),
+                                        (0, "Out of the market", T.MUTED, 1, "dash")):
+        part = st == s
+        part[1:] |= part[:-1]   # and the next point, so the line reaches where the next part starts
+        out.append((name, np.where(part, close.to_numpy(), np.nan), color, width, dash))
+    return out
+
+
 def strategy(run, args, window) -> go.Figure:
     """One strategy on one pair, on its own: the price, its trailing stop and break-even, and its trades."""
     key, period, pair = args
@@ -268,9 +289,15 @@ def strategy(run, args, window) -> go.Figure:
     i0, i1 = md["market"].window(*r["ranges"][period])
     mode, t0, t1 = grid(window)
     fig = go.Figure()
-    close = on_grid(md["frames"][pair]["close"].iloc[i0:i1], mode, t0, t1)
-    fig.add_scatter(x=close.index, y=close.values, name="Close", mode="lines", line=dict(color=T.MUTED, width=1.2),
-                    uid="close", hovertemplate="%{y:,.5f}<extra>Close</extra>")
+    raw = md["frames"][pair]["close"].iloc[i0:i1]
+    close = on_grid(raw, mode, t0, t1)
+    # The close carries the hover; on screen it is drawn in three parts: solid green or red from each trade's entry
+    # to its exit (by what the trade made), faint and dashed while the strategy is out of the market.
+    fig.add_scatter(x=close.index, y=close.values, name="Close", mode="lines", line=dict(color="rgba(0,0,0,0)"),
+                    showlegend=False, uid="close", hovertemplate="%{y:,.5f}<extra>Close</extra>")
+    for name, y, color, width, dash in _trade_segments(raw, close, res.trades, i0, mode, t0, t1):
+        fig.add_scatter(x=close.index, y=y, name=name, mode="lines", uid=name, hoverinfo="skip", connectgaps=False,
+                        line=dict(color=color, width=width, dash=dash))
     hr = res.hourly
     if "stop" in hr.columns and hr["stop"].notna().any():
         stop = on_grid(hr["stop"], mode, t0, t1, keep_gaps=True)

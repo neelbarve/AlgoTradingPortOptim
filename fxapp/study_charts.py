@@ -16,7 +16,7 @@ from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.sharp_moves import bars, reversal_positions
 
-from . import compute
+from . import cache, compute
 from . import theme as T
 from .components import graph
 from .paths import studies_dir
@@ -26,7 +26,7 @@ HOURS = (1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72, 96)
 WINDOW = ("2020-07-01", "2025-06-30")
 SIDES = {"sharp_follow": "Follow", "sharp_rev": "Reversal"}
 SIDE_COLOR = {"sharp_follow": T.SERIES[0], "sharp_rev": T.SERIES[1]}
-BUTTONS = dict(bgcolor=T.SURFACE, bordercolor=T.AXIS, font=dict(color=T.INK2, size=12))
+BUTTONS = T.BUTTONS
 
 
 def body(name: str, text: str) -> list:
@@ -45,8 +45,13 @@ def body(name: str, text: str) -> list:
 
 @lru_cache(maxsize=None)
 def _built(name: str) -> go.Figure:
-    """Each chart is built once (in the light colors; graph() recolors a copy for the theme on screen)."""
-    return CHARTS[name]()
+    """Each chart is built once (in the light colors; graph() recolors a copy for the theme on screen), and kept on
+    disk, so the next launch reads it back instead of building it again."""
+    fig = cache.load("chart", name)
+    if fig is None:
+        fig = CHARTS[name]()
+        cache.save("chart", name, fig)
+    return fig
 
 
 _WARM = threading.Event()
@@ -135,25 +140,7 @@ def _trades():
     return pd.concat(rows, ignore_index=True), curves
 
 
-def _anim_controls(fig, steps, prefix, duration=500, smooth=True):
-    """A play / pause button and a slider over the figure's frames. smooth=False jumps between frames: a line whose
-    number of points changes from frame to frame would otherwise be drawn half-way."""
-    tween = duration // 2 if smooth else 0
-    fig.update_layout(
-        updatemenus=[dict(type="buttons", direction="left", x=0, y=-0.2, xanchor="left", yanchor="top", showactive=False,
-                          pad=dict(r=8, t=0), **BUTTONS, buttons=[
-                              dict(label="▶ Play", method="animate",
-                                   args=[None, dict(frame=dict(duration=duration, redraw=True), fromcurrent=True,
-                                                    transition=dict(duration=tween))]),
-                              dict(label="❚❚ Pause", method="animate",
-                                   args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
-        sliders=[dict(active=0, x=0.2, len=0.76, y=-0.2, yanchor="top", pad=dict(t=0),
-                      currentvalue=dict(prefix=prefix, xanchor="right", font=dict(color=T.INK2)), font=dict(color=T.INK2),
-                      bgcolor=T.GRID, bordercolor=T.AXIS, activebgcolor=T.BLUE, tickcolor=T.AXIS,
-                      steps=[dict(label=s, method="animate", args=[[s], dict(mode="immediate", frame=dict(duration=0,
-                                  redraw=True), transition=dict(duration=0))]) for s in steps])])
-    fig.update_layout(margin=dict(b=130))   # room under the x-axis title for the controls
-    return fig
+_anim_controls = T.anim_controls
 
 
 def _caption(x, y, text):
@@ -268,7 +255,7 @@ def heatmap_bar_length():
         g = b[b.side == side].pivot(index="pair", columns="hours", values="median_check_sharpe").reindex(pairs)
         fig.add_heatmap(z=g.to_numpy(), x=[f"{h}h" for h in g.columns], y=[T.pair_name(p) for p in pairs],
                         zmid=0, zmin=-0.6, zmax=0.6, visible=k == 0, name=side.title(),
-                        colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]],
+                        colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]],
                         text=np.round(g.to_numpy(), 2), texttemplate="%{text}", textfont=dict(size=10),
                         colorbar=dict(title=dict(text="Sharpe", font=dict(color=T.INK2)), tickfont=dict(color=T.INK2)),
                         hovertemplate="%{y}, %{x} candles<br>median Sharpe %{z:.2f}<extra>" + side + "</extra>")
@@ -311,7 +298,7 @@ def surface_thresholds():
     for k, p in enumerate(pairs):
         g = s[s.pair == p].pivot(index="sharp_%", columns="rev_%", values="pick_sharpe")
         fig.add_surface(z=g.to_numpy(), x=g.columns, y=g.index, visible=k == 0, name=T.pair_name(p),
-                        colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]], cmid=0, showscale=False,
+                        colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]], cmid=0, showscale=False,
                         hovertemplate="reversal %{x:g}%, sharp %{y:g}%<br>Sharpe %{z:.2f}<extra></extra>")
     fig.update_layout(updatemenus=[dict(type="dropdown", x=0, y=1.08, xanchor="left", **BUTTONS,
                                         buttons=[dict(label=T.pair_name(p), method="update",
@@ -561,7 +548,7 @@ def parallel_grid():
     g = _csv("grid_follow.csv")
     pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(g.pair)]
     fig = go.Figure(go.Parcoords(
-        line=dict(color=g.check_sharpe, colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]], cmid=0,
+        line=dict(color=g.check_sharpe, colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]], cmid=0,
                   showscale=True, colorbar=dict(title=dict(text="Sharpe<br>2013-19", font=dict(color=T.INK2)),
                                                 tickfont=dict(color=T.INK2))),
         dimensions=[dict(label="Pair", values=g.pair.map({p: i for i, p in enumerate(pairs)}),
@@ -596,7 +583,7 @@ def sankey_funnel():
     links = [(0, 1, total - sharp), (0, 2, sharp), (2, 3, len(g)), (3, 4, len(nxt)), (3, 5, len(stp)),
              (4, 6, int((nxt.ret_net > 0).sum())), (4, 7, int((nxt.ret_net <= 0).sum())),
              (5, 6, int((stp.ret_net > 0).sum())), (5, 7, int((stp.ret_net <= 0).sum()))]
-    colors = [T.INK2, T.MUTED, T.SERIES[3], T.BLUE, T.SERIES[2], T.SERIES[7], T.SERIES[5], T.NEG]
+    colors = [T.INK2, T.MUTED, T.SERIES[3], T.BLUE, T.SERIES[2], T.SERIES[6], T.GAIN, T.LOSS]
     fig = go.Figure(go.Sankey(
         arrangement="snap",   # fixed columns: left alone, "too small" ends in the last column, across the chart
         node=dict(label=labels, color=colors, pad=18, thickness=16, line=dict(color=T.SURFACE, width=1),
@@ -619,7 +606,7 @@ def pnl_treemap():
     totals = [g[g.key == k].total.sum() for k in SIDES] + g.total.tolist()
     lim = max(abs(np.array(totals))) or 1
     fig = go.Figure(go.Treemap(ids=ids, parents=parents, labels=labels, values=values, branchvalues="total",
-                               marker=dict(colors=totals, colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]],
+                               marker=dict(colors=totals, colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]],
                                            cmid=0, cmin=-lim, cmax=lim, line=dict(color=T.SURFACE, width=2)),
                                customdata=totals,   # no text color: Plotly picks one that reads on each box
                                hovertemplate="%{label}<br>%{value} trades, %{customdata:+.2f}% in all<extra></extra>"))
@@ -662,7 +649,9 @@ def rank_table():
                                           "Trades", "Return", "Costs"],
                                   fill=dict(color=T.GRID), font=dict(color=T.INK, size=12), align="left",
                                   line=dict(color=T.SURFACE)),
-                      cells=dict(values=cols, fill=dict(color=T.SURFACE), font=dict(color=T.INK2, size=12), align="left",
+                      cells=dict(values=cols, fill=dict(color=T.SURFACE), align="left",
+                                 font=dict(size=12, color=[[T.INK2] * len(g)] * 7 + [[T.GAIN if v > 0 else T.LOSS
+                                                                                       for v in g["return_%"]]] + [[T.INK2] * len(g)]),
                                  height=28, line=dict(color=T.GRID)))
     fig.update_layout(updatemenus=_menu([STRATEGIES[k].name for k in keys], list(range(len(keys)))))
     T.style(fig, height=270, legend=False)
@@ -680,7 +669,7 @@ def rank_heatmap():
                     ).pivot(index="key", columns="pair", values="t").reindex(index=keys, columns=pairs)
     fig = go.Figure(go.Heatmap(z=z.to_numpy(), x=[T.pair_name(p) for p in pairs], y=[STRATEGIES[k].name for k in keys],
                                text=txt.to_numpy(), texttemplate="%{text}", textfont=dict(size=10),
-                               colorscale=[[0, T.BLUE], [0.5, T.GRID], [1, T.NEG]], xgap=3, ygap=3,
+                               colorscale=[[0, T.GAIN], [0.5, T.GRID], [1, T.LOSS]], xgap=3, ygap=3,
                                colorbar=dict(title=dict(text="Rank", font=dict(color=T.INK2)), tickfont=dict(color=T.INK2),
                                              tickvals=[1, 3, 5]),
                                hovertemplate="%{y}, %{x}<br>rank %{z}<extra></extra>"))

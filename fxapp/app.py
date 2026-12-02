@@ -117,7 +117,7 @@ def create_app() -> Dash:
 
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
-    for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home):
+    for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home, rebalancing):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app

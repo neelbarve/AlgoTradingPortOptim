@@ -98,7 +98,7 @@ def layout(run):
                     f"; worst: {by_month.idxmin():%b %Y}, ", pnl(by_month.min()),
                     ". Each month's change in equity, after every cost, with carry and interest."]
                    if len(by_month) else "No months to show.")),
-        card(metric("Drawdown", "drawdown", ctx), graph(T.lines(dd.index, [{"name": "Drawdown", "y": dd.values, "color": T.BLUE, "area": True}],
+        card(metric("Drawdown", "drawdown", ctx), graph(T.lines(dd.index, [{"name": "Drawdown", "y": dd.values, "color": T.LOSS, "area": True}],
                                                                 height=220, ysuffix="%", dec=1)),
              note=f"Deepest drawdown {abs(sm['dd']['deepest']):.2f}% on {sm['dd']['date']:%Y-%m-%d}. Longest stretch below a "
                   f"previous peak: {sm['dd']['days']:,.0f} trading days. Now {abs(sm['dd']['now']):.2f}% below peak."),

@@ -26,6 +26,7 @@ from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
 
+from . import cache
 from . import settings as S
 from . import theme as T
 from .paths import data_dir, rates_file
@@ -123,7 +124,11 @@ def _general(message: str) -> str:
 
 def _work(run: Run) -> None:
     try:
-        run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
+        run.message = "Looking for this run on disk"
+        run.result = cache.load("run", run.key)   # the same settings, code and data were run before
+        if run.result is None:
+            run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
+            cache.save("run", run.key, run.result)
         run.status = "done"
     except Exception as exc:  # shown on the page instead of crashing the app
         traceback.print_exc()  # the details, for whoever started the app from a terminal
