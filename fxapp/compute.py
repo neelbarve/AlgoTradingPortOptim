@@ -43,6 +43,8 @@ def market() -> dict:
     global _MARKET
     with _MARKET_LOCK:
         if _MARKET is None:
+            _MARKET = cache.load("market", "all")   # the files are only read once; a new or changed file reloads them
+        if _MARKET is None:
             found = load_available(data_dir())
             raw = {p: found[p] for p in sorted(found, key=T.pair_sort_key)}
             frames = align(raw) if raw else {}
@@ -55,6 +57,8 @@ def market() -> dict:
                        # the policy rate of each currency at each bar, percent a year (fxsim.rates)
                        "rates": on_clock(changes, mk.index, ccys) if mk is not None else {},
                        "rate_changes": changes, "rates_file": rates_file()}
+            if raw:
+                cache.save("market", "all", _MARKET)
     return _MARKET
 
 
@@ -124,11 +128,7 @@ def _general(message: str) -> str:
 
 def _work(run: Run) -> None:
     try:
-        run.message = "Looking for this run on disk"
-        run.result = cache.load("run", run.key)   # the same settings, code and data were run before
-        if run.result is None:
-            run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
-            cache.save("run", run.key, run.result)
+        run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
         run.status = "done"
     except Exception as exc:  # shown on the page instead of crashing the app
         traceback.print_exc()  # the details, for whoever started the app from a terminal

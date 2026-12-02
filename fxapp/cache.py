@@ -1,4 +1,5 @@
-"""Results kept on disk between launches, so a run or a study chart already made opens at once.
+"""What never changes between launches, kept on disk: the loaded candle and rates data, and the study charts
+(drawn from fixed data, with no settings). Runs are not kept: changed settings are always run again.
 
 Kept in the user's app-data folder (%APPDATA%\\FXPortfolio\\cache on Windows), never in the project. Each entry's
 name is a hash of what it was made from: its own key, the program's code and the data files (names, sizes and
@@ -15,7 +16,7 @@ from . import prefs
 from .paths import data_dir, rates_file, studies_dir
 
 DIR = prefs.FILE.parent / "cache"
-KEEP = {"run": 12, "chart": 100}   # entries of each kind; a run is about 35 MB, a study chart well under 1 MB
+KEEP = {"market": 2, "chart": 100}   # entries of each kind; the data is about 25 MB, a study chart well under 1 MB
 ROOT = Path(__file__).resolve().parents[1]
 
 
