@@ -1,0 +1,31 @@
+key,strategy,pair,params,trades,max_dd_%,turnover_x,return_%,cost_%,win_%,rank_dd,rank_turnover,score,rank
+sma,SMA crossover,USDJPY,"fast=40, slow=200",97,16.7649,77.781,5.486,3.1759,38.1443,3.0,1.0,2.0,1
+sma,SMA crossover,EURUSD,"fast=40, slow=200",105,14.2328,84.1959,-7.6188,3.0742,36.1905,2.0,3.0,2.5,2
+sma,SMA crossover,USDCAD,"fast=40, slow=200",109,13.6545,87.4034,-10.2037,3.0031,28.4404,1.0,5.0,3.0,3
+sma,SMA crossover,GBPUSD,"fast=40, slow=200",104,17.8701,83.3941,-16.3813,3.1837,32.6923,4.0,2.0,3.0,4
+sma,SMA crossover,AUDUSD,"fast=40, slow=200",105,21.9257,84.1959,-12.7525,3.448,30.4762,5.0,3.0,4.0,5
+macd,MACD crossover,USDJPY,"fast=24, slow=26, signal=18",723,15.1722,579.7492,5.9442,23.1621,36.6528,1.0,1.0,1.0,1
+macd,MACD crossover,EURUSD,"fast=24, slow=26, signal=18",743,29.9983,595.7865,-20.1531,21.9167,34.3203,2.0,4.0,3.0,2
+macd,MACD crossover,AUDUSD,"fast=24, slow=26, signal=18",733,31.1627,587.7678,-20.0053,24.129,35.0614,3.0,3.0,3.0,3
+macd,MACD crossover,GBPUSD,"fast=24, slow=26, signal=18",725,33.1918,581.3529,-23.268,21.851,34.2069,4.0,2.0,3.0,4
+macd,MACD crossover,USDCAD,"fast=24, slow=26, signal=18",777,33.3557,623.0499,-27.8999,21.7277,30.2445,5.0,5.0,5.0,5
+sma_macd,SMA x MACD,USDJPY,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",347,7.8936,278.2475,8.1708,11.0362,36.8876,1.0,2.0,1.5,1
+sma_macd,SMA x MACD,EURUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",345,13.0409,276.6438,-9.3667,10.3823,31.8841,2.0,1.0,1.5,2
+sma_macd,SMA x MACD,USDCAD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",365,19.8794,292.6811,-18.4151,10.2679,29.589,3.0,4.0,3.5,3
+sma_macd,SMA x MACD,AUDUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",356,21.2943,285.4643,-19.629,11.6858,32.5843,4.0,3.0,3.5,4
+sma_macd,SMA x MACD,GBPUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",366,21.3759,293.483,-20.5495,11.1876,29.5082,5.0,5.0,5.0,5
+carry,Carry trade (trend-filtered),USDCAD,trend=400,65,4.6965,52.1213,-1.8816,1.9138,18.4615,1.0,2.0,1.5,1
+carry,Carry trade (trend-filtered),GBPUSD,trend=400,37,6.4633,29.669,-4.1354,1.2325,10.8108,3.0,1.0,2.0,2
+carry,Carry trade (trend-filtered),USDJPY,trend=400,139,5.5578,111.4594,16.5507,4.9107,16.5468,2.0,3.0,2.5,3
+carry,Carry trade (trend-filtered),EURUSD,trend=400,144,9.303,115.4687,-4.2102,4.4024,12.5,4.0,4.0,4.0,4
+carry,Carry trade (trend-filtered),AUDUSD,trend=400,183,24.6571,146.7415,-24.4641,6.0895,7.1038,5.0,5.0,5.0,5
+sharp_rev,Sharp-move reversal,AUDUSD,stop scale=1.5,15,14.1911,12.028,1.3976,0.4833,53.3333,2.0,1.0,1.5,1
+sharp_rev,Sharp-move reversal,GBPUSD,stop scale=1.5,28,6.3863,22.4523,3.1007,0.8725,42.8571,1.0,3.0,2.0,2
+sharp_rev,Sharp-move reversal,USDCAD,stop scale=1.5,18,16.0829,14.4336,-9.7925,0.4473,27.7778,4.0,2.0,3.0,3
+sharp_rev,Sharp-move reversal,USDJPY,stop scale=1.5,49,14.4297,39.2914,11.2137,1.5478,42.8571,3.0,5.0,4.0,4
+sharp_rev,Sharp-move reversal,EURUSD,stop scale=1.5,43,24.0583,34.4802,-21.9657,1.1924,18.6047,5.0,4.0,4.5,5
+sharp_follow,Sharp-move follow,AUDUSD,stop scale=1.5,1,1.1679,0.8019,1.0275,0.0331,100.0,1.0,1.0,1.0,1
+sharp_follow,Sharp-move follow,EURUSD,stop scale=1.5,10,3.302,8.0187,4.9322,0.2584,70.0,3.0,2.0,2.5,2
+sharp_follow,Sharp-move follow,USDCAD,stop scale=1.5,20,2.3268,16.0373,2.3584,0.5147,65.0,2.0,4.0,3.0,3
+sharp_follow,Sharp-move follow,GBPUSD,stop scale=1.5,13,7.762,10.4243,-1.3834,0.4569,61.5385,4.0,3.0,3.5,4
+sharp_follow,Sharp-move follow,USDJPY,stop scale=1.5,23,13.1439,18.4429,-6.7405,0.7066,47.8261,5.0,5.0,5.0,5

@@ -10,6 +10,10 @@ One year of EUR/USD. Press play or drag the slider: as each candle covers more h
 
 <!-- chart: anim_candles -->
 
+The same idea as counts: EUR/USD's swings (0.5% reversal) at each candle length. Longer candles leave fewer swings, and the small ones go first.
+
+<!-- chart: anim_swing_hist -->
+
 ## The rule, bar by bar
 
 The follow rule on EUR/USD daily candles, 2022–23. The blue line joins the swings found so far; the dashed red line is the trailing line, the running peak (or bottom) moved back by the reversal size. A close past it ends the swing. A star marks a swing big enough to count as sharp, and a triangle is the trade it opens: up for a long, down for a short.
@@ -42,6 +46,10 @@ The app tunes one parameter set per strategy, shared by all its pairs, so each p
 - **Reversal loses at every stop.**
 - **In the app,** the Tuning page tunes a scale on these stops: ×0.75, ×1 or ×1.5. Each pair's stop % is in the table below.
 
+The stop at work on the best EUR/USD follow trade. The dotted line is the best price since entry and the red line the stop under it: it only moves up with the price (down, for a short), and the trade ends when a bar trades through it or the next swing ends.
+
+<!-- chart: anim_stop -->
+
 ## How sharp is sharp?
 
 The follow strategy's Sharpe in the picking years over the reversal size and the sharp-move size, at each pair's picked candle length and stop. Pick a pair from the menu, and drag to turn the surface.
@@ -51,6 +59,10 @@ The follow strategy's Sharpe in the picking years over the reversal size and the
 - **Smaller "sharp" thresholds trade more but earn less.** At 1% a pair makes about 56 trades a year, with median check Sharpe −0.14 (follow). At 6% it makes about 4 a year, at +0.15.
 - **So milder moves are not the fix.** The edge, where there is one, is in the rarer, bigger moves.
 
+Every follow setting at once, one line each. Drag along an axis to keep a range: the "Sharpe 2013-19" axis starts filtered to the settings that made money in the check years. The ones that stay lean toward big sharp moves: 68% of the settings at 6% made money, against 30% of those at 1%. Candle length makes little difference on its own.
+
+<!-- chart: parallel_grid -->
+
 ## On the app's data, July 2020 to June 2025
 
 Every pair under both strategies at the picked settings, with costs, carry and each pair's stop. This is data the settings never saw. Press play for the race; the second chart shows the same returns as lines.
@@ -59,9 +71,21 @@ Every pair under both strategies at the picked settings, with costs, carry and e
 
 <!-- chart: equity_lines -->
 
+Where the money went: each box is a strategy and pair, sized by trades and colored by what it made in all.
+
+<!-- chart: pnl_treemap -->
+
 ## The trades
 
 Each trade: the size of the sharp swing before it, against what it made after costs. Then all trades by strategy, pair and how they ended (click a ring to zoom in), and how long they lasted.
+
+Every EUR/USD trade on daily candles, both strategies: drag the handles of the slider under the chart to zoom in on a stretch.
+
+<!-- chart: candles_trades -->
+
+From swings to trades, follow strategy, all pairs: most swings are too small to trade, and most trades end at the next swing rather than at the stop.
+
+<!-- chart: sankey_funnel -->
 
 <!-- chart: leg_vs_return -->
 

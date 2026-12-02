@@ -26,6 +26,10 @@ def main():
     surf = grid.merge(f, on=["side", "pair", "hours", "stop_%"])
     surf[["pair", "rev_%", "sharp_%", "pick_sharpe", "check_sharpe"]].round(4).to_csv(OUT / "surface.csv", index=False)
     chosen.round(4).to_csv(OUT / "chosen.csv", index=False)
+    # follow: every setting with enough trades to judge, for the parallel-coordinates chart
+    g = grid[(grid.side == "follow") & (grid.pick_trades >= 30)]
+    g[["pair", "hours", "rev_%", "sharp_%", "stop_%", "pick_sharpe", "check_sharpe"]].round(3).to_csv(
+        OUT / "grid_follow.csv", index=False)
     print("wrote", *sorted(p.name for p in OUT.iterdir()))
 
 

@@ -147,7 +147,7 @@ def _anim_controls(fig, steps, prefix, duration=500, smooth=True):
                                                     transition=dict(duration=tween))]),
                               dict(label="❚❚ Pause", method="animate",
                                    args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
-        sliders=[dict(active=0, x=0.2, len=0.8, y=-0.2, yanchor="top", pad=dict(t=0),
+        sliders=[dict(active=0, x=0.2, len=0.76, y=-0.2, yanchor="top", pad=dict(t=0),
                       currentvalue=dict(prefix=prefix, xanchor="right", font=dict(color=T.INK2)), font=dict(color=T.INK2),
                       bgcolor=T.GRID, bordercolor=T.AXIS, activebgcolor=T.BLUE, tickcolor=T.AXIS,
                       steps=[dict(label=s, method="animate", args=[[s], dict(mode="immediate", frame=dict(duration=0,
@@ -156,27 +156,31 @@ def _anim_controls(fig, steps, prefix, duration=500, smooth=True):
     return fig
 
 
+def _caption(x, y, text):
+    """A line of text at (x, y) in data units, as a trace: Plotly's animations update traces but not the title."""
+    return go.Scatter(x=[x], y=[y], mode="text", text=[text], textposition="bottom right", hoverinfo="skip",
+                      showlegend=False, textfont=dict(size=13, color=T.INK2))
+
+
 # ---- the charts -----------------------------------------------------------------------------------------------
 def anim_candles():
     """Animation: one year of EUR/USD as candles grow from 1 to 96 hours; the small wiggles disappear."""
     pair, steps = "EURUSD", (1, 2, 4, 8, 12, 24, 48, 96)
     data = {h: _bar_series(pair, h, "2024-01-01", "2024-12-31") for h in steps}
+    allc = np.concatenate([data[h][0] for h in steps])
+    x0, top = min(data[h][1][0] for h in steps), allc.max() * 1.005
 
     def frame(h):
         c, x = data[h]
         n = sum(1 for s in swings(c, 0.5) if abs(s[2]) >= 1.0)
         return ([go.Scatter(x=x, y=c, mode="lines+markers" if h >= 24 else "lines", name=f"{h}-hour closes",
                             line=dict(color=T.BLUE, width=1.6), marker=dict(size=4, color=T.BLUE),
-                            hovertemplate="%{x|%d %b %Y %H:%M}<br>%{y:.5f}<extra></extra>")],
-                f"{h}-hour candles: {len(c):,} closes, {n} swings of 1% or more")
+                            hovertemplate="%{x|%d %b %Y %H:%M}<br>%{y:.5f}<extra></extra>"),
+                 _caption(x0, top, f"{h}-hour candles: {len(c):,} closes, {n} swings of 1% or more")])
 
-    first, title = frame(steps[0])
-    fig = go.Figure(first, frames=[go.Frame(data=frame(h)[0], name=f"{h}h",
-                                            layout=dict(title=dict(text=frame(h)[1]))) for h in steps])
-    allc = np.concatenate([data[h][0] for h in steps])
+    fig = go.Figure(frame(steps[0]), frames=[go.Frame(data=frame(h), name=f"{h}h") for h in steps])
     T.style(fig, height=420, legend=False, hover="closest")
-    fig.update_layout(title=dict(text=title, x=0, font=dict(size=13, color=T.INK2)), margin=dict(t=40))
-    fig.update_yaxes(range=[allc.min() * 0.995, allc.max() * 1.005])
+    fig.update_yaxes(range=[allc.min() * 0.995, top])
     return _anim_controls(fig, [f"{h}h" for h in steps], "Candle length: ", 900, smooth=False)
 
 
@@ -456,6 +460,333 @@ def hold_violins():
     return T.style(fig, height=380, hover="closest", ytitle="Days held")
 
 
+# ---- more Sharp moves charts -------------------------------------------------------------------------------------
+def anim_swing_hist():
+    """Animation: how big EUR/USD's swings are (0.5% reversal) as the candles grow from 1 to 96 hours."""
+    steps, edges = (1, 2, 4, 8, 12, 24, 48, 96), np.arange(0, 6.25, 0.25)
+    sizes = {h: np.abs([sw[2] for sw in swings(_bar_series("EURUSD", h, *WINDOW)[0], 0.5)]) for h in steps}
+    top = max(np.histogram(v, edges)[0].max() for v in sizes.values()) * 1.1
+
+    def frame(h):
+        n, _ = np.histogram(np.clip(sizes[h], 0, edges[-1] - 1e-9), edges)
+        return [go.Bar(x=edges[:-1] + 0.125, y=n, width=0.22, marker=dict(color=T.BLUE, line=dict(color=T.SURFACE, width=1)),
+                       hovertemplate="swings of %{x:.2f}% ±0.12: %{y}<extra></extra>"),
+                go.Scatter(x=[np.median(sizes[h])] * 2, y=[0, top], mode="lines", line=dict(color=T.ORANGE, width=2, dash="dash"),
+                           hovertemplate=f"median {np.median(sizes[h]):.2f}%<extra></extra>"),
+                _caption(1.5, top, f"{h}-hour candles: {len(sizes[h])} swings, median {np.median(sizes[h]):.2f}% (dashed)")]
+
+    names = [f"{h}h" for h in steps]
+    fig = go.Figure(frame(steps[0]), frames=[go.Frame(data=frame(h), name=n) for h, n in zip(steps, names)])
+    T.style(fig, height=380, legend=False, hover="closest", xtitle="Swing size, % (6% and over in the last bar)",
+            ytitle="Swings, Jul 2020 to Jun 2025")
+    fig.update_yaxes(range=[0, top])
+    return _anim_controls(fig, names, "Candle length: ", 900)
+
+
+def anim_stop():
+    """Animation: the trailing stop following the best EUR/USD follow trade, hour by hour."""
+    t, _ = _trades()
+    g = t[(t.key == "sharp_follow") & (t.pair == "EURUSD")]
+    if g.empty:
+        g = t[t.key == "sharp_follow"]
+    tr = g.loc[g["ret_%"].idxmax()]   # a winner, so the stop has a run to follow
+    stop_pct = _settings("sharp_follow")[tr.pair][3]
+    mk = compute.market()["market"]
+    i0, i1 = int(tr.entry_i), int(tr.exit_i)
+    lo_i = max(0, i0 - 48)
+    p = mk.pairs[tr.pair]
+    x, close = mk.index[lo_i:i1 + 25], p.close[lo_i:i1 + 25]
+    side = int(tr.direction)
+    best = np.full(len(x), np.nan)
+    run = p.open[i0]
+    for j in range(i0, i1 + 1):           # the best price so far, from earlier bars only (as the engine does)
+        best[j - lo_i] = run
+        run = max(run, p.high[j]) if side > 0 else min(run, p.low[j])
+    stop = best * (1 - side * stop_pct / 100)
+    ks = list(range(i0 - lo_i, len(x), max(1, (len(x) - (i0 - lo_i)) // 60))) + [len(x) - 1]
+    done_at = i1 - lo_i
+
+    def frame(k):
+        out = k >= done_at
+        return [go.Scatter(x=x[:k + 1], y=close[:k + 1], mode="lines", name="Hourly close", line=dict(color=T.INK2, width=1.3)),
+                go.Scatter(x=x[:k + 1], y=best[:k + 1], mode="lines", name="Best price since entry",
+                           line=dict(color=T.BLUE, width=1.5, dash="dot")),
+                go.Scatter(x=x[:k + 1], y=stop[:k + 1], mode="lines", name=f"{stop_pct:g}% trailing stop",
+                           line=dict(color=T.SERIES[7], width=2)),
+                go.Scatter(x=[x[i0 - lo_i]] + ([x[done_at]] if out else []),
+                           y=[tr.entry_price] + ([tr.exit_price] if out else []), mode="markers+text",
+                           name="Entry and exit", text=["entry", f"exit: {tr.exit_reason}"][:1 + out],
+                           textposition="top center", textfont=dict(color=T.INK2),
+                           marker=dict(size=12, color=[T.SERIES[5], T.SERIES[3]][:1 + out],
+                                       symbol=["triangle-up" if side > 0 else "triangle-down", "x"][:1 + out]))]
+
+    names = [f"{x[k]:%d %b %H:%M}" for k in ks]
+    fig = go.Figure(frame(ks[0]), frames=[go.Frame(data=frame(k), name=n) for k, n in zip(ks, names)])
+    T.style(fig, height=420, hover="closest")
+    fig.update_xaxes(range=[x[0], x[-1]])
+    vals = np.concatenate([close, stop[~np.isnan(stop)]])
+    fig.update_yaxes(range=[vals.min() * 0.998, vals.max() * 1.002])
+    return _anim_controls(fig, names, "", 200, smooth=False)
+
+
+def candles_trades():
+    """EUR/USD daily candles with every trade of both strategies; drag the slider under the chart to zoom."""
+    f = _frames()["EURUSD"].loc[WINDOW[0]:WINDOW[1]]
+    d = f.resample("24h", origin="epoch", offset=pd.Timedelta(hours=22)).agg(
+        {"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+    fig = go.Figure(go.Candlestick(x=d.index, open=d.open, high=d.high, low=d.low, close=d.close, name="EUR/USD daily",
+                                   increasing=dict(line=dict(color=T.SERIES[5]), fillcolor=T.SERIES[5]),
+                                   decreasing=dict(line=dict(color=T.SERIES[7]), fillcolor=T.SERIES[7])))
+    t, _ = _trades()
+    for k in SIDES:
+        g = t[(t.key == k) & (t.pair == "EURUSD")]
+        if g.empty:
+            continue
+        fig.add_scatter(x=g.entry_time, y=g.entry_price, mode="markers", name=f"{SIDES[k]} entry",
+                        marker=dict(size=8, color=SIDE_COLOR[k], line=dict(color=T.SURFACE, width=1),
+                                    symbol=np.where(g.direction > 0, "triangle-up", "triangle-down")),
+                        customdata=np.stack([g["ret_%"], g.exit_reason], axis=1),
+                        hovertemplate="%{x|%d %b %Y}: %{y:.5f}<br>made %{customdata[0]:+.2f}% (%{customdata[1]})<extra>"
+                                      + SIDES[k] + "</extra>")
+        fig.add_scatter(x=g.exit_time, y=g.exit_price, mode="markers", name=f"{SIDES[k]} exit",
+                        marker=dict(size=6, color=SIDE_COLOR[k], symbol="circle-open", line=dict(width=1.5)),
+                        hovertemplate="exit %{x|%d %b %Y}: %{y:.5f}<extra>" + SIDES[k] + "</extra>")
+    T.style(fig, height=480, hover="closest")
+    fig.update_xaxes(rangeslider=dict(visible=True, bgcolor=T.SURFACE, bordercolor=T.AXIS, thickness=0.08))
+    return fig
+
+
+def parallel_grid():
+    """Every follow setting tried: drag along an axis to filter, e.g. only the settings that made money after 2012."""
+    g = _csv("grid_follow.csv")
+    pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(g.pair)]
+    fig = go.Figure(go.Parcoords(
+        line=dict(color=g.check_sharpe, colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]], cmid=0,
+                  showscale=True, colorbar=dict(title=dict(text="Sharpe<br>2013-19", font=dict(color=T.INK2)),
+                                                tickfont=dict(color=T.INK2))),
+        dimensions=[dict(label="Pair", values=g.pair.map({p: i for i, p in enumerate(pairs)}),
+                         tickvals=list(range(len(pairs))), ticktext=[T.pair_name(p) for p in pairs]),
+                    dict(label="Candle, hours", values=np.log2(g.hours), tickvals=list(np.log2(HOURS)),
+                         ticktext=[str(h) for h in HOURS]),
+                    dict(label="Reversal %", values=g["rev_%"]), dict(label="Sharp move %", values=g["sharp_%"]),
+                    dict(label="Stop %", values=g["stop_%"]),
+                    dict(label="Sharpe 2003-12", values=g.pick_sharpe.clip(-1.5, 1.5), range=[-1.5, 1.5]),
+                    dict(label="Sharpe 2013-19", values=g.check_sharpe.clip(-1.5, 1.5), constraintrange=[0, 1.5],
+                         range=[-1.5, 1.5])],
+        labelfont=dict(color=T.INK, size=12), tickfont=dict(color=T.INK2, size=10),
+        rangefont=dict(color=T.MUTED, size=9)))
+    T.style(fig, height=440, legend=False, hover="closest")
+    fig.update_layout(margin=dict(l=60, r=40, t=50, b=20))
+    return fig
+
+
+def sankey_funnel():
+    """From every swing found to winning and losing trades (follow, all pairs, Jul 2020 to Jun 2025)."""
+    t, _ = _trades()
+    total = sharp = 0
+    for p in _pairs():
+        hours, rev, sh, _ = _settings("sharp_follow")[p]
+        sw = swings(_bar_series(p, hours, *WINDOW)[0], rev)
+        total, sharp = total + len(sw), sharp + sum(abs(x[2]) >= sh for x in sw)
+    g = t[t.key == "sharp_follow"]
+    nxt, stp = g[g.exit_reason != "trailing stop"], g[g.exit_reason == "trailing stop"]
+    labels = [f"Swings found ({total})", f"Too small: no trade ({total - sharp})", f"Sharp ({sharp})",
+              f"Trades ({len(g)})", f"Next swing ({len(nxt)})", f"Stopped out ({len(stp)})",
+              f"Won ({int((g.ret_net > 0).sum())})", f"Lost ({int((g.ret_net <= 0).sum())})"]
+    links = [(0, 1, total - sharp), (0, 2, sharp), (2, 3, len(g)), (3, 4, len(nxt)), (3, 5, len(stp)),
+             (4, 6, int((nxt.ret_net > 0).sum())), (4, 7, int((nxt.ret_net <= 0).sum())),
+             (5, 6, int((stp.ret_net > 0).sum())), (5, 7, int((stp.ret_net <= 0).sum()))]
+    colors = [T.INK2, T.MUTED, T.SERIES[3], T.BLUE, T.SERIES[2], T.SERIES[7], T.SERIES[5], T.NEG]
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",   # fixed columns: left alone, "too small" ends in the last column, across the chart
+        node=dict(label=labels, color=colors, pad=18, thickness=16, line=dict(color=T.SURFACE, width=1),
+                  x=[0.01, 0.3, 0.3, 0.5, 0.7, 0.7, 0.99, 0.99], y=[0.5, 0.35, 0.85, 0.85, 0.8, 0.97, 0.8, 0.95]),
+        link=dict(source=[a for a, _, _ in links], target=[b for _, b, _ in links], value=[v for _, _, v in links],
+                  color=[T._rgba(colors[b], 0.35) for _, b, _ in links]),
+        textfont=dict(color=T.INK, size=12)))
+    T.style(fig, height=380, legend=False, hover="closest")
+    return fig
+
+
+def pnl_treemap():
+    """Where the money was made and lost: each box is a strategy-pair, sized by its trades, colored by its return."""
+    t, _ = _trades()
+    g = t.groupby(["key", "pair"]).agg(n=("ret_%", "size"), total=("ret_%", "sum")).reset_index()
+    ids = [SIDES[k] for k in SIDES] + [f"{SIDES[k]}/{p}" for k, p in zip(g.key, g.pair)]
+    parents = ["", ""] + [SIDES[k] for k in g.key]
+    labels = [SIDES[k] for k in SIDES] + [f"{T.pair_name(p)}<br>{v:+.1f}%" for p, v in zip(g.pair, g.total)]
+    values = [int(g[g.key == k].n.sum()) for k in SIDES] + g.n.tolist()
+    totals = [g[g.key == k].total.sum() for k in SIDES] + g.total.tolist()
+    lim = max(abs(np.array(totals))) or 1
+    fig = go.Figure(go.Treemap(ids=ids, parents=parents, labels=labels, values=values, branchvalues="total",
+                               marker=dict(colors=totals, colorscale=[[0, T.NEG], [0.5, T.GRID], [1, T.BLUE]],
+                                           cmid=0, cmin=-lim, cmax=lim, line=dict(color=T.SURFACE, width=2)),
+                               customdata=totals,   # no text color: Plotly picks one that reads on each box
+                               hovertemplate="%{label}<br>%{value} trades, %{customdata:+.2f}% in all<extra></extra>"))
+    T.style(fig, height=400, legend=False, hover="closest")
+    return fig
+
+
+# ---- Pair rankings study ------------------------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _ranks():
+    """(table, drawdowns) from research/pair_rankings/rank_pairs.py; drawdowns has one column per "key|pair"."""
+    d = studies_dir() / "pair-rankings-data"
+    dd = pd.read_csv(d / "drawdowns.csv", index_col="date", parse_dates=True)
+    return pd.read_csv(d / "rankings.csv"), {tuple(c.split("|")): dd[c].dropna() for c in dd}
+
+
+def _rk(v):
+    return "-" if pd.isna(v) else f"{int(v)}"
+
+
+def _menu(labels, owner, x=0, xanchor="left", y=1.14, kind="dropdown"):
+    """A menu that shows one group of traces at a time; owner[i] is the group of trace i."""
+    return [dict(type=kind, direction="down" if kind == "dropdown" else "left", x=x, y=y, xanchor=xanchor, **BUTTONS,
+                 buttons=[dict(label=lab, method="update", args=[{"visible": [o == i for o in owner]}])
+                          for i, lab in enumerate(labels)])]
+
+
+def rank_table():
+    """Each strategy's pairs, best to worst; the menu picks the strategy."""
+    df, _ = _ranks()
+    keys = list(dict.fromkeys(df.key))
+    fig = go.Figure()
+    for i, k in enumerate(keys):
+        g = df[df.key == k]
+        cols = [g["rank"], g.pair.map(T.pair_name), g["max_dd_%"].map("{:.2f}%".format), g.rank_dd.map(_rk),
+                g.turnover_x.map("{:.1f}×".format), g.rank_turnover.map(_rk), g.trades, g["return_%"].map("{:+.2f}%".format),
+                g["cost_%"].map("{:.2f}%".format)]
+        fig.add_table(visible=i == 0, columnwidth=[0.5, 1, 1, 0.8, 1, 0.8, 0.7, 1, 0.9],
+                      header=dict(values=["Rank", "Pair", "Max drawdown", "DD rank", "Turnover / yr", "Turnover rank",
+                                          "Trades", "Return", "Costs"],
+                                  fill=dict(color=T.GRID), font=dict(color=T.INK, size=12), align="left",
+                                  line=dict(color=T.SURFACE)),
+                      cells=dict(values=cols, fill=dict(color=T.SURFACE), font=dict(color=T.INK2, size=12), align="left",
+                                 height=28, line=dict(color=T.GRID)))
+    fig.update_layout(updatemenus=_menu([STRATEGIES[k].name for k in keys], list(range(len(keys)))))
+    T.style(fig, height=270, legend=False)
+    fig.update_layout(margin=dict(t=56, b=4))
+    return fig
+
+
+def rank_heatmap():
+    """The combined rank of every strategy-pair (1 = smallest drawdown and turnover)."""
+    df, _ = _ranks()
+    keys = list(dict.fromkeys(df.key))
+    pairs = [p for p in T.PAIR_ORDER if p in set(df.pair)]
+    z = df.pivot(index="key", columns="pair", values="rank").reindex(index=keys, columns=pairs)
+    txt = df.assign(t=[f"#{r}<br>DD {d:.1f}%<br>{x:.0f}×" for r, d, x in zip(df["rank"], df["max_dd_%"], df.turnover_x)]
+                    ).pivot(index="key", columns="pair", values="t").reindex(index=keys, columns=pairs)
+    fig = go.Figure(go.Heatmap(z=z.to_numpy(), x=[T.pair_name(p) for p in pairs], y=[STRATEGIES[k].name for k in keys],
+                               text=txt.to_numpy(), texttemplate="%{text}", textfont=dict(size=10),
+                               colorscale=[[0, T.BLUE], [0.5, T.GRID], [1, T.NEG]], xgap=3, ygap=3,
+                               colorbar=dict(title=dict(text="Rank", font=dict(color=T.INK2)), tickfont=dict(color=T.INK2),
+                                             tickvals=[1, 3, 5]),
+                               hovertemplate="%{y}, %{x}<br>rank %{z}<extra></extra>"))
+    T.style(fig, height=400, legend=False, hover="closest")
+    fig.update_xaxes(type="category")
+    fig.update_yaxes(type="category", autorange="reversed")
+    return fig
+
+
+def rank_scatter_anim():
+    """Animation: one strategy at a time, each pair's turnover against its drawdown. Bottom left is best."""
+    df, _ = _ranks()
+    keys = list(dict.fromkeys(df.key))
+
+    def axes(k):  # each strategy on its own scale, or the busy ones squash the rest into a corner
+        g = df[df.key == k]
+        x, y = np.log10(g.turnover_x.clip(lower=0.5)), g["max_dd_%"]
+        px, py = max(0.04, 0.25 * (x.max() - x.min())), 1 + 0.25 * (y.max() - y.min())
+        return dict(xaxis=dict(range=[x.min() - px, x.max() + px]), yaxis=dict(range=[max(0, y.min() - py), y.max() + 1.6 * py]))
+
+    def frame(k):
+        g = df[df.key == k]
+        return [go.Scatter(x=g.turnover_x.clip(lower=0.5), y=g["max_dd_%"], mode="markers+text",
+                           text=[f"#{r} {T.pair_name(p)}" for r, p in zip(g["rank"], g.pair)],
+                           textposition=["top center" if r % 2 else "bottom center" for r in g["rank"]],
+                           textfont=dict(color=T.INK2, size=11),
+                           marker=dict(size=[10 + 3 * np.sqrt(n) for n in g.trades], color=[T.pair_color(p) for p in g.pair],
+                                       line=dict(color=T.SURFACE, width=1), opacity=0.9),
+                           customdata=np.stack([g.trades, g["return_%"]], axis=1),
+                           hovertemplate="turnover %{x:.1f}× a year<br>max drawdown %{y:.2f}%<br>%{customdata[0]} trades, "
+                                         "return %{customdata[1]:+.2f}%<extra></extra>"),
+                _caption(10 ** axes(k)["xaxis"]["range"][0], axes(k)["yaxis"]["range"][1], STRATEGIES[k].name)]
+
+    names = [STRATEGIES[k].short for k in keys]
+    fig = go.Figure(frame(keys[0]), frames=[go.Frame(data=frame(k), name=n,
+                                                     layout=axes(k))
+                                            for k, n in zip(keys, names)])
+    T.style(fig, height=440, legend=False, hover="closest", xtitle="Turnover: notional traded a year ÷ notional (log)",
+            ytitle="Max drawdown, % of notional")
+    fig.update_layout(margin=dict(t=20))
+    fig.update_layout(**axes(keys[0]))
+    fig.update_xaxes(type="log")
+    return _anim_controls(fig, names, "Strategy: ", 1400)
+
+
+def rank_slope():
+    """For each strategy, a pair's rank by drawdown (left) against its rank by turnover (right)."""
+    df, _ = _ranks()
+    keys = list(dict.fromkeys(df.key))
+    fig, owner = go.Figure(), []
+    for i, k in enumerate(keys):
+        for _, r in df[df.key == k].iterrows():
+            fig.add_scatter(x=["Rank by drawdown", "Rank by turnover"], y=[r.rank_dd, r.rank_turnover],
+                            mode="lines+markers+text", visible=i == 0, name=T.pair_name(r.pair),
+                            text=[T.pair_name(r.pair), ""], textposition="middle left", textfont=dict(color=T.INK2),
+                            line=dict(color=T.pair_color(r.pair), width=3), marker=dict(size=12, color=T.pair_color(r.pair)),
+                            hovertemplate=f"{T.pair_name(r.pair)}: drawdown rank {_rk(r.rank_dd)}, turnover rank "
+                                          f"{_rk(r.rank_turnover)}<extra></extra>")
+            owner.append(i)
+    fig.update_layout(updatemenus=_menu([STRATEGIES[k].name for k in keys], owner, x=1, xanchor="right"))
+    T.style(fig, height=360, legend=False, hover="closest")
+    fig.update_yaxes(autorange="reversed", dtick=1, title=dict(text="Rank (1 = best)"))
+    fig.update_xaxes(range=[-0.6, 1.2])
+    fig.update_layout(margin=dict(t=50))
+    return fig
+
+
+def rank_underwater():
+    """Each pair's drawdown over time for one strategy (the menu picks it): how deep, and how long under water."""
+    df, curves = _ranks()
+    keys = list(dict.fromkeys(df.key))
+    fig, owner = go.Figure(), []
+    for i, k in enumerate(keys):
+        for p in [q for q in T.PAIR_ORDER if (k, q) in curves]:
+            c = curves[(k, p)]
+            fig.add_scatter(x=c.index, y=c.to_numpy(), mode="lines", name=T.pair_name(p), visible=i == 0,
+                            line=dict(color=T.pair_color(p), width=1.5), fill="tozeroy",
+                            fillcolor=T._rgba(T.pair_color(p), 0.08),
+                            hovertemplate="%{x|%d %b %Y}: %{y:.2f}%<extra>" + T.pair_name(p) + "</extra>")
+            owner.append(i)
+    fig.update_layout(updatemenus=_menu([STRATEGIES[k].name for k in keys], owner, x=1, xanchor="right", y=1.18))
+    T.style(fig, height=380, ysuffix="%", ytitle="Below the last peak, % of notional")
+    fig.update_layout(margin=dict(t=64))
+    return fig
+
+
+def rank_bubbles():
+    """Does trading more pay? Every strategy-pair: turnover against return, bubble size = max drawdown."""
+    df, _ = _ranks()
+    fig = go.Figure()
+    for k in dict.fromkeys(df.key):
+        g = df[df.key == k]
+        fig.add_scatter(x=g.turnover_x.clip(lower=0.5), y=g["return_%"], mode="markers", name=STRATEGIES[k].short,
+                        marker=dict(size=8 + 1.6 * g["max_dd_%"], color=T.strategy_color(k), opacity=0.75,
+                                    line=dict(color=T.SURFACE, width=1)),
+                        customdata=np.stack([g.pair.map(T.pair_name), g["max_dd_%"]], axis=1),
+                        hovertemplate="%{customdata[0]}: turnover %{x:.1f}×, return %{y:+.2f}%, max drawdown "
+                                      "%{customdata[1]:.2f}%<extra>" + STRATEGIES[k].name + "</extra>")
+    fig.add_hline(y=0, line=dict(color=T.MUTED, width=1, dash="dot"))
+    T.style(fig, height=420, hover="closest", xtitle="Turnover a year (log)", ytitle="Return 2023-01 to 2025-06, %")
+    fig.update_xaxes(type="log")
+    return fig
+
+
 CHARTS = {f.__name__: f for f in (anim_candles, anim_swings, tradeoff_bubbles, heatmap_bar_length, stop_lines,
                                    surface_thresholds, equity_race, equity_lines, leg_vs_return, calendar_heat,
-                                   peak_clock, trades_sunburst, hold_violins)}
+                                   peak_clock, trades_sunburst, hold_violins, anim_swing_hist, anim_stop, candles_trades,
+                                   parallel_grid, sankey_funnel, pnl_treemap, rank_table, rank_heatmap,
+                                   rank_scatter_anim, rank_slope, rank_underwater, rank_bubbles)}
