@@ -8,6 +8,19 @@ from .. import theme as T
 from ..components import card, graph, metric, page, signed, simple_table
 
 
+def _no_trades(r) -> str:
+    """Which strategy–pairs made no trades in the estimation period, and why, in each strategy's own words."""
+    none = [a for a, n in zip(r["assets"], r["est"]["n_trades"]) if n == 0]
+    if not none:
+        return ""
+    parts = []
+    for k in dict.fromkeys(a.strategy for a in none):
+        st = compute.STRATEGIES[k]
+        pairs = ", ".join(T.pair_name(a.pair) for a in none if a.strategy == k)
+        parts.append(f"{st.short} on {pairs}" + (f": {st.no_trade_hint}" if st.no_trade_hint else ""))
+    return " No trades in the estimation period: " + "; ".join(parts) + "."
+
+
 def layout(run):
     r = run.result
     est = r["est"].copy()
@@ -68,6 +81,5 @@ def layout(run):
                            metric("Standard error", "est_se", ctx),
                            metric("Win rate", "est_win_rate", ctx), metric("Hours held", "est_hours", ctx),
                            "Signals in simulation", "Gets money"], rows),
-             note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades had a rate gap "
-                  "under the carry minimum all period."),
+             note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money." + _no_trades(r)),
     )

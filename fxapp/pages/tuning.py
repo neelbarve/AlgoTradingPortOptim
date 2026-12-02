@@ -11,6 +11,7 @@ from fxsim.measures import MEASURES
 def layout(run):
     r, s = run.result, run.settings
     measure = MEASURES[s["measure"]][0]
+    is_risk = MEASURES[s["measure"]][1] == "Risk"  # std, downside, max drawdown, CVaR: lower is better, never below zero
     ctx = F.context(s, "tuning")
     is_return = s["measure"] in ("total_return", "annual_return")  # then the scores are returns: gain and loss colors
 
@@ -45,7 +46,8 @@ def layout(run):
             tiles([(metric("Walk-forward's next pick", "tuning_score", ctx), pick["label"],
                     [f"best {measure} (", score(pick["score"]), f") over {pick['from']} to {pick['to']}"]),
                    (metric("Walk-forward out-of-sample " + measure, "tuning_stitched", ctx), score(oos) if oos is not None else "—",
-                    f"its picks, each tested only on later data, stitched · above zero in {above} of {len(wf)} windows"),
+                    "its picks, each tested only on later data, stitched · "
+                    + ("lower is better" if is_risk else f"above zero in {above} of {len(wf)} windows")),
                    (metric("K-fold's choice, for comparison", "tuning_mean_test_fold", ctx), rep["kfold_suggested"],
                     "best mean test-fold score; its test blocks tile the whole tuning period")], min_width=280),
             grid(html.Div([html.H3(metric(f"Walk-forward: {s['train_months']}-month training, {s['test_months']}-month test",

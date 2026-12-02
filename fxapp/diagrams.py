@@ -9,6 +9,10 @@ from html import escape
 
 import pandas as pd
 
+
+def _hours(h) -> str:
+    return f"{h:g} hour" + ("" if h == 1 else "s")
+
 FULL = 920      # viewBox width of both diagrams
 ARROW = 7       # arrowhead length
 
@@ -95,7 +99,7 @@ def loop(s: dict) -> str:
     b += _edge([(rx, 153), (rx, 184), (mx + 8, 184)])
     b += _edge([(mx, 168), (mx, 209)], "no", (mx - 10, 200), "dg-e")
     # The rebalance check.
-    b += _diamond(mx, 250, 180, 40, [("Rebalance check due?", "dg-q"), (f"every {s['rebalance_hours']:g} hours", "dg-sub")])
+    b += _diamond(mx, 250, 180, 40, [("Rebalance check due?", "dg-q"), (f"every {_hours(s['rebalance_hours'])}", "dg-sub")])
     b += _edge([(mx, 290), (mx, 321)], "yes", (mx + 10, 311))
     if s["enter_between"]:
         b += _edge([(mx + 180, 250), (rx - 141, 250)], "no", (mx + 194, 242))
@@ -124,6 +128,6 @@ def loop(s: dict) -> str:
     between = (" If no check is due, a new signal can still take capital an exit freed." if s["enter_between"] else "")
     return _svg(728, "While trading, on every hourly bar: the bar closes and the strategy–pairs that qualify update their "
                 "signals; an exit signal or stop closes its position at once; "
-                f"every {s['rebalance_hours']:g} hours a rebalance check re-optimizes when a signal opened or closed or leverage "
+                f"every {_hours(s['rebalance_hours'])} a rebalance check re-optimizes when a signal opened or closed or leverage "
                 f"is above the cap; one net order per pair fills at the open; positions are held and the results recorded."
                 + between, b)

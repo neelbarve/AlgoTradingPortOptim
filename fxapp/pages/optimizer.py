@@ -332,8 +332,9 @@ def layout(run, query=None):
                    "without it. Then what the rebalance checks decided, apart from what the strategies did. A trade counts as ",
                    html.Strong("opened by rebalancing"), " when it opened at a later check than the first one after its signal, "
                    "and as ", html.Strong("closed by rebalancing"), " when the optimizer gave it zero weight. Fills are every "
-                   "order sent at a check, split by cause. Entries between checks are on the ",
-                   dcc.Link("Trades", href="/trades"), " page."]),
+                   "order sent at a check, split by cause. "]
+                  + (["Entries between checks are on the ", dcc.Link("Trades", href="/trades"), " page."]
+                     if run.settings["enter_between"] else ["Entries between checks are switched off in Settings."])),
         section_nav(SECTIONS),
         *_versus(run, ctx, picked),
         callout,

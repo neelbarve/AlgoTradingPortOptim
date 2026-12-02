@@ -2173,3 +2173,31 @@ these numbers as they are.
   - An exe built from this code passed all of it, the 35 new checks and every earlier suite. It was built in a scratch
     folder because the app in `dist/` was open. Once it was closed, `dist/` was rebuilt, and that exe passed the 35 new
     checks and the 39 HTTP checks.
+
+### 36. Captions that follow the settings
+
+- **Why.** Austin: "make sure any text/captions that depend on variable settings vary with the setting". Every
+  caption, note, tile, help text and diagram label was read against the settings it depends on. Most already took
+  their numbers from the settings. Six didn't:
+  - **Tuning:** the stitched out-of-sample tile said "above zero in N of M windows" whatever the tuning measure. For a
+    risk measure (standard deviation, downside deviation, max drawdown, CVaR) every window is above zero, so it now says
+    "lower is better" instead.
+  - **About's diagram** printed "every 1 hours" at the 1-hour check setting, in the box and in its description. It now
+    says "every 1 hour".
+  - **Rebalancing's introduction** said "every hour up to every 48 hours" as fixed text. It now names the shortest and
+    longest intervals the comparison actually ran.
+  - **Portfolio's currency note** said "USD/CAD and USD/JPY earn their profit in CAD or JPY" even when those pairs
+    weren't selected. It now names the selected pairs that earn in another currency, or says every pair traded is
+    quoted in USD. The $100,000.00 example uses a selected USD/… pair.
+  - **Estimation's note** gave Carry's reason ("a rate gap under the carry minimum") for any strategy–pair with no
+    trades. It now lists the strategy–pairs that made no trades in the estimation period, each with its own strategy's
+    reason, and says nothing when every one traded.
+  - **The Optimizer's introduction** pointed to entries between checks on the Trades page even with that switch off. It
+    now says they are switched off in Settings.
+- **Effect on results.** None.
+- **How it was checked.**
+  - The pages were rendered for a run with the tuning measure set to max drawdown, checks every hour, entries between
+    checks off and only EUR/USD and USD/JPY. Each of the captions above read as described.
+  - The conversion note was rendered for four sets of pairs.
+  - The HTTP checks, 246 ƒx overlays, the 35 entry-35 checks and the finalize checks passed. The rebuilt exe passed the
+    HTTP checks.

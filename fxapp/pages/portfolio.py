@@ -8,6 +8,24 @@ from ..components import card, formula, graph, grid, metric, page, pnl, ret, sim
 from fxsim.optimizer import OBJECTIVES
 
 
+def _conversion(pairs) -> str:
+    """How profit earned in another currency reaches USD, for the pairs this run trades."""
+    usd_base = [p for p in pairs if p.startswith("USD")]
+    other = [p for p in pairs if not p.endswith("USD") and not p.startswith("USD")]
+    if not usd_base and not other:
+        return "Every pair traded is quoted in USD, so its profit needs no conversion."
+    quoted = usd_base + other
+    shown = [T.pair_name(p) for p in quoted]
+    names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+    ccys = " or ".join(dict.fromkeys(p[3:] for p in quoted))
+    text = (f"{names} earns its profit in {ccys}, converted at the current rate" if len(quoted) == 1 else
+            f"{names} earn their profit in {ccys}, converted at the current rate")
+    if usd_base:
+        p = T.pair_name(usd_base[-1])
+        text += f": a $100,000.00 long {p} that gains 1% books $990.10, not $1,000.00"
+    return text + "."
+
+
 def layout(run):
     r, s = run.result, run.settings
     sim = r["sim"]
@@ -90,7 +108,5 @@ def layout(run):
         ),
         card("Currency exposure", html.P(summary, className="lead"), graph(expo_fig),
              simple_table(["Currency", "Average net", "Largest long", "Largest short", "Hours held", "Hours above the cap"], rows),
-             note=f"The currency cap (±{s['expo_cap']:g}×) applies to non-USD currencies only. USD/CAD and USD/JPY earn their "
-                  "profit in CAD or JPY, converted at that pair's current rate: a $100,000.00 long USD/JPY that gains 1% books "
-                  "$990.10, not $1,000.00."),
+             note=f"The currency cap (±{s['expo_cap']:g}×) applies to non-USD currencies only. " + _conversion(r["pairs"])),
     )

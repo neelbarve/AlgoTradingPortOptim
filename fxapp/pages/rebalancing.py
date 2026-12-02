@@ -53,7 +53,8 @@ def layout(run):
     entering = " New signals can also enter between checks when an exit has freed capital." if s["enter_between"] else ""
     return page(
         "How often to check for rebalancing",
-        f"The same portfolio, run with the rebalance check every hour up to every 48 hours, {r['ranges']['sim'][0]} to "
+        f"The same portfolio, run with the rebalance check every {T.hours(min(r['sweep']))} up to every "
+        f"{T.hours(max(r['sweep']))}, {r['ranges']['sim'][0]} to "
         f"{r['ranges']['sim'][1]}. Strategies, parameters, costs and the objective are unchanged. Exits and stop-losses never "
         f"wait for a check, so the interval only changes when new signals are entered and when positions are resized.{entering}",
         tiles([(metric("Best total return", "total_return", ctx), T.hours(best_r["hours"]), ret(best_r["ret"])),
