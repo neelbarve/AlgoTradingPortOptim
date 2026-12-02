@@ -103,14 +103,16 @@ def page(title: str, intro=None, *children) -> html.Div:
     return html.Div(className="page", children=[html.Div(head, className="page-head"), *children])
 
 
-def tiles(items, min_width: int = 170) -> html.Div:
-    """items: (label, value) or (label, value, note)."""
+def tiles(items, min_width: int = 170, columns: int | None = None) -> html.Div:
+    """items: (label, value) or (label, value, note). columns=4 fixes four per row (two on a narrow window)."""
     out = []
     for it in items:
         body = [html.Span(it[0], className="tile-label"), html.Span(it[1], className="tile-value")]
         if len(it) > 2 and it[2]:
             body.append(html.Span(it[2], className="tile-note"))
         out.append(html.Div(body, className="tile"))
+    if columns:
+        return html.Div(out, className=f"tiles tiles-{columns}")
     return html.Div(out, className="tiles", style={"gridTemplateColumns": f"repeat(auto-fit, minmax({min_width}px, 1fr))"})
 
 

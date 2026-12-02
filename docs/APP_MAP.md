@@ -66,7 +66,7 @@ standardize this across all three". All three now use one builder, `fxapp/charts
 
 | Page | Built from | Section |
 |---|---|---|
-| Home | Overview: heading, eight tiles, and the equity chart with its trades (hover a day for them), the blind book (with its trades) and idle cash to switch on, daily when zoomed out and hourly when zoomed in. Gains green, losses red, as everywhere (entry 30). Nothing below the chart. | 1 |
+| Home | Overview: heading, eight tiles in two rows of four (entry 33), and the equity chart with its trades (hover a day for them), the blind book (with its trades) and idle cash to switch on, daily when zoomed out and hourly when zoomed in. Gains green, losses red, as everywhere (entry 30). Nothing below the chart. | 1 |
 | Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
 | Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks; each trade's average cost (1 Dec) | 2 |
 | Optimizer (new) | First, the portfolio against a blind book that follows the same signals without the optimizer (added 1 Dec, below). Then trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |

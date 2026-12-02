@@ -100,6 +100,7 @@ h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .card-extra { font-size: 13px; color: var(--ink-2); }
 .card.warn { background: var(--warn); border-color: var(--warn-line); }
 .tiles { display: grid; gap: 12px; }
+.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .card .tile { background: var(--surface-2); border-color: var(--line-soft); }
 .tile-label { font-size: 13px; color: var(--ink-2); }
@@ -254,4 +255,5 @@ details.details[open] > summary { margin-bottom: 10px; }
   .header-inner { padding: 10px 16px 0; }
   .control { min-width: 100%; }
   .rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

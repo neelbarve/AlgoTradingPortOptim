@@ -26,7 +26,7 @@ def layout(run):
             (metric("Win rate", "win_rate", ctx), "—" if not st["trades"] else f"{st['win_rate'] * 100:.0f}%", "of trades made money"),
             ("Fills sent to market", f"{len(r['sim']['fills']):,}", "one net order per pair each time"),
             ("Costs paid", T.money(sm["costs"]), "slippage plus transaction costs"),
-        ], min_width=210),
+        ], columns=4),
         card("Portfolio equity", charts.time_chart("home", run),
              note=["Triangles are buys (up for a long, down for a short), circles are sales and crosses are stops; hover a "
                    "day for its trades and what each sale realized ", formula("sale_pnl", ctx), ". Daily points; zoom in to "

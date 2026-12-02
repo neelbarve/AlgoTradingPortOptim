@@ -1932,3 +1932,20 @@ these numbers as they are.
   the figures of their time).
 - **Checked.** The signal is long only where both parts are long, short only where both are short, and flat
   exactly where they differ (EUR/USD, all bars). The app and exe rebuilt.
+
+### 33. Home's tiles in two rows of four
+
+- **Why.** Austin: "rearrange the home page to a 2x4 grid of metrics".
+- **Before.** The eight tiles filled as many 210px columns as fit, so the rows changed with the window
+  (for example 5 and 3, or 6 and 2).
+- **Now.** Always four per row: Final equity, Total return, Max drawdown and Sharpe on top; Trades taken,
+  Win rate, Fills sent to market and Costs paid below. On a window 640px wide or less they go two per row.
+- **Code.**
+  - `fxapp/components.py`: `tiles(..., columns=4)` fixes the column count; without it, tiles fit the width
+    as before (the other pages are unchanged).
+  - `fxapp/assets/style.css`: `.tiles-4`, and its two-column rule in the narrow-window block.
+  - `fxapp/pages/home.py` uses it.
+- **Effect on results.** None.
+- **How it was checked.** In headless Edge at 1440 and 1000px wide: 8 tiles in 2 rows of 4, no text
+  overflow, no JavaScript errors; at 560px, 4 rows of 2. The exe rebuilt.
+
