@@ -301,6 +301,7 @@ BUTTONS = dict(bgcolor=SURFACE, bordercolor=AXIS, font=dict(color=INK2, size=12)
 def anim_controls(fig, steps, prefix, duration=500, smooth=True):
     """A play / pause button and a slider over the figure's frames. smooth=False jumps between frames: a line whose
     number of points changes from frame to frame would otherwise be drawn half-way."""
+    duration = max(700, duration * 2)   # every animation at half its old speed, none faster than 0.7 s a frame
     tween = duration // 2 if smooth else 0
     fig.update_layout(
         updatemenus=[dict(type="buttons", direction="left", x=0, y=-0.2, xanchor="left", yanchor="top", showactive=False,

@@ -14,7 +14,8 @@ FRAMES = 40   # replay steps over the simulation period
 
 
 def _held(run, hours: int, key: str) -> dict:
-    """Each part's position size as % of equity, week by week: per strategy for "all", else per pair of `key`."""
+    """Each currency pair's position size as % of equity, week by week: every strategy added up for "all", else only
+    strategy `key`."""
     r = run.result
     sim = r["sweep"].get(hours, r["sim"])
     eq = sim["hourly"]["equity"]
@@ -25,10 +26,8 @@ def _held(run, hours: int, key: str) -> dict:
         k = short_of.get(short)
         if k is None or (key != "all" and k != key):
             continue
-        name, color = ((compute.STRATEGIES[k].name, T.strategy_color(k)) if key == "all"
-                       else (T.pair_name(pair), T.pair_color(pair)))
-        old = parts.get(name, (0.0, color))[0]
-        parts[name] = (old + path["notional"], color)
+        name = T.pair_name(pair)
+        parts[name] = (parts.get(name, (0.0,))[0] + path["notional"], T.pair_color(pair))
     return {n: ((v / eq * 100).resample("W").mean().fillna(0.0), c) for n, (v, c) in parts.items()}
 
 
@@ -99,8 +98,8 @@ def replay_card(run):
     controls = html.Div(className="controls", children=[
         html.Label(["Show", dcc.Dropdown(
             id="rb-key", clearable=False, value="all",
-            options=[{"label": "All strategies", "value": "all"}]
-                    + [{"label": f"{compute.STRATEGIES[k].name}, by pair", "value": k} for k in r["keys"]])],
+            options=[{"label": "Every pair, all strategies together", "value": "all"}]
+                    + [{"label": f"Every pair, {compute.STRATEGIES[k].name} only", "value": k} for k in r["keys"]])],
             className="control"),
         html.Label(["Check for rebalancing every", dcc.Dropdown(
             id="rb-hours", clearable=False, value=mine,
@@ -112,8 +111,8 @@ def replay_card(run):
                             color="var(--accent)"),
                 extra="Press play, or drag the slider to a month",
                 note="Top: equity, shaded green above the starting capital and red below. Bottom: what was held, as % of "
-                     "equity (weekly average), by strategy, or by pair for one strategy. Right: the mix held at that "
-                     "moment. Pick a strategy or another check interval to replay that.")
+                     "equity (weekly average), one colour per currency pair. Right: the mix of pairs held at that "
+                     "moment. Pick one strategy or another check interval to replay that.")
 
 
 def register(app):
@@ -188,6 +187,6 @@ def layout(run):
         card("Each interval against your setting", graph(eq_fig),
              extra="Equity minus your setting's, day by day · hover to see each",
              note=["Above the orange line, that interval was ahead of yours by then; below, behind. Your setting's own "
-                   "equity curve is on ", dcc.Link("Home", href="/"), "."]),
+                   "equity curve is on ", dcc.Link("Overview", href="/"), "."]),
         card("Every interval", table, note="Orange bars and line: the interval selected in Settings."),
     )

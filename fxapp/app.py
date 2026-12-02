@@ -4,7 +4,7 @@ from dash import ALL, Dash, Input, Output, State, ctx, dcc, html, no_update
 from . import charts, compute, prefs
 from . import settings as S
 from . import theme as T
-from .components import error, header, period_warning, progress
+from .components import MENUS, PAGES, error, flow_nav, header, period_warning, progress
 from .pages import (about, data, estimation, home, optimizer, portfolio, rebalancing, settings_page, strategy, studies,
                     trades, tuning)
 from .paths import assets_dir
@@ -15,9 +15,7 @@ RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer"
 SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/about": about}
 # Pages a chart click can open on the trades it picked (?signals=...).
 QUERY_PAGES = {"/trades", "/optimizer"}
-TITLES = {"/": "Home", "/portfolio": "Portfolio", "/trades": "Trades", "/optimizer": "Optimizer", "/rebalancing": "Rebalancing",
-          "/strategy-trades": "Strategy trades", "/tuning": "Tuning", "/estimation": "Estimation", "/data": "Data",
-          "/studies": "Studies", "/settings": "Settings", "/about": "About"}
+TITLES = dict(PAGES + MENUS)
 
 # Runs in the window: the page's CSS follows <html data-theme>, and the switch's buttons say which is on.
 APPLY_THEME = """
@@ -82,8 +80,12 @@ def create_app() -> Dash:
                   State("theme", "data"))
     def route(path, query, active, _state, mode):
         mode = T.use(mode)
-        content, polling = render(path or "/", active, query or "")
-        return content, header(path if path in TITLES else "/", mode), not polling
+        path = path if path in TITLES else "/"
+        content, polling = render(path, active, query or "")
+        steps = flow_nav(path)
+        if steps is not None and not polling and isinstance(getattr(content, "children", None), list):
+            content.children.append(steps)
+        return content, header(path, mode), not polling
 
     # The 1 s tick only runs this cheap check. Ticking route directly broke the page: a finished page takes
     # longer than 1 s to draw, so each tick replaced the last one's answer and the page (and tab clicks) never landed.

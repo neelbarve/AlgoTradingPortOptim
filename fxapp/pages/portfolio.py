@@ -29,6 +29,30 @@ def _conversion(pairs) -> str:
     return text + "."
 
 
+def monthly_pnl(run):
+    """Net P&L by month: each month's change in equity, the first from the starting capital."""
+    month_end = run.result["sim"]["hourly"]["equity"].resample("ME").last().dropna()
+    return month_end - month_end.shift(1).fillna(run.settings["capital"])
+
+
+def month_chart(by_month, height: int = 260) -> go.Figure:
+    return T.bars([f"{t:%b %Y}" for t in by_month.index],
+                  [{"name": "Net P&L", "y": list(by_month.round(2)), "color": T.BLUE, "signed": True}],
+                  height=height, yprefix="$", dec=2)
+
+
+def pair_mix(run, height: int = 260) -> go.Figure:
+    """Each pair's position as % of equity (weekly average), stacked: the still version of allocation()."""
+    size = (run.result["sim"]["positions"].abs() * 100).resample("W").mean().fillna(0.0)
+    fig = go.Figure([go.Scatter(x=size.index, y=size[p], mode="lines", name=T.pair_name(p), stackgroup="pairs",
+                                line=dict(color=T.pair_color(p), width=0.8), fillcolor=T._rgba(T.pair_color(p), 0.6),
+                                hovertemplate="%{y:.0f}% of equity<extra>" + T.pair_name(p) + "</extra>")
+                     for p in size.columns if size[p].max() > 0.05])
+    T.style(fig, height=height)
+    fig.update_yaxes(ticksuffix="%", rangemode="tozero")
+    return fig
+
+
 def allocation(run, frames: int = 40) -> go.Figure:
     """Where the equity sat, replayed week by week: each pair's position as % of equity stacked over time (with what
     was not invested), the split at that moment as a ring, and each pair's long or short position as a bar."""
@@ -97,12 +121,8 @@ def layout(run):
     m, tot, h = sm["m"], sim["totals"], sim["hourly"]
     daily = lambda df: df.resample("1D").last().dropna(how="all")  # noqa: E731
     eq = daily(h["equity"])
-    # Net P&L by month: each month's change in equity, the first from the starting capital (Home has the curve itself).
-    month_end = h["equity"].resample("ME").last().dropna()
-    by_month = month_end - month_end.shift(1).fillna(s["capital"])
-    month_fig = T.bars([f"{t:%b %Y}" for t in by_month.index],
-                       [{"name": "Net P&L", "y": list(by_month.round(2)), "color": T.BLUE, "signed": True}],
-                       height=260, yprefix="$", dec=2)
+    by_month = monthly_pnl(run)
+    month_fig = month_chart(by_month)
     up = int((by_month > 0).sum())
     dd = h["drawdown"].resample("1D").min().dropna() * 100
     by_pair, pos = daily(sim["pair_pnl"]), daily(sim["positions"])

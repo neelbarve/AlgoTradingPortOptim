@@ -60,17 +60,44 @@ def ret(v_pct, dec: int = 2):
     """A return already in percent, with its sign, colored as a gain or a loss."""
     return signed(T.pct(v_pct, dec, signed=True), v_pct)
 
-PAGES = [
-    ("/", "Home"), ("/portfolio", "Portfolio"), ("/trades", "Trades"), ("/optimizer", "Optimizer"),
-    ("/rebalancing", "Rebalancing"), ("/strategy-trades", "Strategy trades"), ("/tuning", "Tuning"),
-    ("/estimation", "Estimation"), ("/data", "Data"), ("/studies", "Studies"),
+# The steps in the order a run is built: the data, each strategy on its own, then the portfolio that combines them.
+# (path, tab label, what the step shows)
+FLOW = [
+    ("/", "Overview", "the result at a glance"),
+    ("/data", "Data", "the hourly candles, interest rates and costs everything runs on"),
+    ("/tuning", "Tuning", "each strategy's parameters, searched over the tuning period and frozen"),
+    ("/strategy-trades", "Strategy trades", "each tuned strategy traded on its own, outside the portfolio"),
+    ("/estimation", "Estimation", "each strategy–pair's expected return and risk: what the optimizer works from"),
+    ("/optimizer", "Optimizer", "how the optimizer sized the signals, against following them blindly"),
+    ("/portfolio", "Portfolio", "the combined account: returns, P&L by month and pair, where the equity sits"),
+    ("/rebalancing", "Rebalancing", "the same portfolio checked at other intervals, and replayed over time"),
+    ("/trades", "Trades", "every trade, and every order sent to market"),
 ]
+PAGES = [(href, label) for href, label, _ in FLOW] + [("/studies", "Studies")]
 MENUS = [("/settings", "Settings"), ("/about", "About")]
+
+
+def flow_nav(path: str):
+    """The previous and next step under a page, so the pages lead one to the next. None off the flow."""
+    i = next((i for i, step in enumerate(FLOW) if step[0] == path), None)
+    if i is None:
+        return None
+
+    def link(j, word, cls):
+        href, label, what = FLOW[j]
+        return dcc.Link([html.Span(f"{word}: " + (f"step {j} · " if j else "") + label, className="flow-label"),
+                         html.Span(what[0].upper() + what[1:], className="flow-what")], href=href, className=f"flow-link {cls}")
+    return html.Nav([link(i - 1, "← Back", "prev") if i else html.Span(),
+                     link(i + 1, "Next", "next") if i + 1 < len(FLOW) else html.Span()],
+                    className="flow-nav", **{"aria-label": "Steps"})
 
 
 def header(path: str, mode: str = "light") -> html.Header:
     # "nav-tab", not "tab": Dash's own Tabs stylesheet styles every .tab.
-    nav = [dcc.Link(label, href=href, className="nav-tab active" if href == path else "nav-tab") for href, label in PAGES]
+    step = {href: i for i, (href, _, _) in enumerate(FLOW)}
+    nav = [dcc.Link([html.Span(str(step[href]), className="nav-step")] + [label] if step.get(href) else label, href=href,
+                    className=("nav-tab active" if href == path else "nav-tab") + (" nav-aside" if href == "/studies" else ""))
+           for href, label in PAGES]
     menus = [dcc.Link(label, href=href, className="menu active" if href == path else "menu") for href, label in MENUS]
     return html.Header(className="header", children=html.Div(className="header-inner", children=[
         html.Div(className="brand-row", children=[
