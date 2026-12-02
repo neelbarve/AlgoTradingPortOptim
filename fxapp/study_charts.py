@@ -292,17 +292,29 @@ def stop_lines():
 
 def surface_thresholds():
     """3-D: Sharpe over the reversal size and the sharp-move size (follow), one pair at a time."""
+    from scipy.interpolate import griddata
     s = _csv("surface.csv")
     pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(s.pair)]
     fig = go.Figure()
+    # The tested settings are a coarse, uneven grid (20 points), so the surface is a smooth cubic through them on a
+    # fine grid; the tested points themselves are the dots on it.
+    xs = np.linspace(s["rev_%"].min(), s["rev_%"].max(), 150)  # fine grid: keeps the edge of the tested area from looking saw-toothed
+    ys = np.linspace(s["sharp_%"].min(), s["sharp_%"].max(), 150)
+    gx, gy = np.meshgrid(xs, ys)
     for k, p in enumerate(pairs):
-        g = s[s.pair == p].pivot(index="sharp_%", columns="rev_%", values="pick_sharpe")
-        fig.add_surface(z=g.to_numpy(), x=g.columns, y=g.index, visible=k == 0, name=T.pair_name(p),
+        g = s[s.pair == p]
+        z = griddata((g["rev_%"], g["sharp_%"]), g["pick_sharpe"], (gx, gy), method="cubic")
+        fig.add_surface(z=z, x=xs, y=ys, visible=k == 0, name=T.pair_name(p), opacity=0.95,
                         colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]], cmid=0, showscale=False,
-                        hovertemplate="reversal %{x:g}%, sharp %{y:g}%<br>Sharpe %{z:.2f}<extra></extra>")
+                        lighting=dict(ambient=0.75, diffuse=0.6, specular=0.08, roughness=0.9),
+                        contours=dict(z=dict(show=True, usecolormap=True, project=dict(z=True), width=1)),
+                        hovertemplate="reversal %{x:.2f}%, sharp %{y:.2f}%<br>Sharpe about %{z:.2f}<extra></extra>")
+        fig.add_scatter3d(x=g["rev_%"], y=g["sharp_%"], z=g["pick_sharpe"], mode="markers", visible=k == 0,
+                          marker=dict(size=3.5, color=T.INK2), name="tested",
+                          hovertemplate="tested: reversal %{x:g}%, sharp %{y:g}%<br>Sharpe %{z:.2f}<extra></extra>")
     fig.update_layout(updatemenus=[dict(type="dropdown", x=0, y=1.08, xanchor="left", **BUTTONS,
                                         buttons=[dict(label=T.pair_name(p), method="update",
-                                                      args=[{"visible": [i == j for j in range(len(pairs))]}])
+                                                      args=[{"visible": [i == j for j in range(len(pairs)) for _ in (0, 1)]}])
                                                  for i, p in enumerate(pairs)])])
     T.style(fig, height=480, legend=False, hover="closest")
     axis = dict(gridcolor=T.GRID, color=T.INK2, backgroundcolor="rgba(0,0,0,0)")

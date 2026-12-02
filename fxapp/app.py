@@ -5,13 +5,13 @@ from . import charts, compute, prefs
 from . import settings as S
 from . import theme as T
 from .components import MENUS, PAGES, error, flow_nav, header, period_warning, progress
-from .pages import (about, data, estimation, home, optimizer, portfolio, rebalancing, settings_page, strategy, stress,
+from .pages import (about, data, estimation, garch, home, optimizer, portfolio, rebalancing, settings_page, strategy, stress,
                     studies, trades, tuning)
 from .paths import assets_dir
 
 # Pages that show a finished run, and pages that only need the settings.
 RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer": optimizer, "/rebalancing": rebalancing,
-             "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress}
+             "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress, "/garch": garch}
 SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/about": about}
 # Pages a chart click can open on the trades it picked (?signals=...).
 QUERY_PAGES = {"/trades", "/optimizer"}
@@ -119,7 +119,7 @@ def create_app() -> Dash:
 
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
-    for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home, rebalancing, stress):
+    for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home, rebalancing, stress, garch):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app

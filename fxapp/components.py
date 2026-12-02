@@ -71,6 +71,7 @@ FLOW = [
     ("/optimizer", "Optimizer", "how the optimizer sized the signals, against following them blindly"),
     ("/portfolio", "Portfolio", "the combined account: returns, P&L by month and pair, where the equity sits"),
     ("/rebalancing", "Rebalancing", "the same portfolio checked at other intervals, and replayed over time"),
+    ("/garch", "GARCH book", "a second book from time-series models: GARCH forecasts, mean-variance weights, daily checks"),
     ("/stress", "Stress test", "the portfolio through jumps, crashes, wild markets and past crises, set by you"),
     ("/trades", "Trades", "every trade, and every order sent to market"),
 ]

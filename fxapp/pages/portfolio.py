@@ -53,6 +53,34 @@ def pair_mix(run, height: int = 260) -> go.Figure:
     return fig
 
 
+def returns_vs_costs(sim: dict, height: int = 300) -> go.Figure:
+    """Each pair: what it made before costs (green) against the slippage and transaction costs it paid (red, drawn
+    below zero), with the net that is left as a diamond."""
+    net = sim["pair_pnl"].iloc[-1]
+    f = sim["fills"]
+    paid = (f.groupby("pair")[["slippage", "commission"]].sum().sum(axis=1) if len(f) else net * 0).reindex(net.index).fillna(0.0)
+    pairs = sorted(net.index, key=T.pair_sort_key)
+    names = [T.pair_name(p) for p in pairs]
+    gross = [float(net[p] + paid[p]) for p in pairs]
+    cost = [-float(paid[p]) for p in pairs]
+    fig = go.Figure([
+        go.Bar(x=names, y=gross, name="Returns before costs", text=[T.money(v, 0, signed=True) if v else "" for v in gross],
+               marker=dict(color=[T.GAIN if v >= 0 else T._rgba(T.LOSS, 0.4) for v in gross]),   # a loss before costs: pale red
+               textposition="outside", cliponaxis=False, hovertemplate="%{x}: %{y:$,.2f} before costs<extra></extra>"),
+        go.Bar(x=names, y=cost, name="Transaction costs (slippage + commission)",
+               marker=dict(color=T.LOSS, pattern=dict(shape="/", fgcolor=T.SURFACE, size=6)),
+               text=[T.money(v, 0, signed=True) if v else "" for v in cost], textposition="outside", cliponaxis=False,
+               hovertemplate="%{x}: %{y:$,.2f} in costs<extra></extra>"),
+        go.Scatter(x=names, y=[float(net[p]) for p in pairs], mode="markers", name="Net",
+                   marker=dict(symbol="diamond", size=13, color=T.INK2, line=dict(color=T.SURFACE, width=1.5)),
+                   hovertemplate="%{x}: %{y:$,.2f} net<extra></extra>"),
+    ])
+    T.style(fig, height=height, yprefix="$", hover="closest")
+    fig.update_layout(barmode="relative", bargap=0.45)
+    fig.update_yaxes(zeroline=True, zerolinecolor=T.AXIS, tickprefix="$", tickformat=",.0f")
+    return fig
+
+
 def allocation(run, frames: int = 40) -> go.Figure:
     """Where the equity sat, replayed week by week: each pair's position as % of equity stacked over time (with what
     was not invested), the split at that moment as a ring, and each pair's long or short position as a bar."""
@@ -190,6 +218,10 @@ def layout(run):
              note="Top: each pair's position as % of equity (weekly average), stacked, with what was not invested; above "
                   "the dotted line the book is using leverage. Right: the split at that moment. Bottom: each pair long "
                   "(right) or short (left)."),
+        card("Each pair: returns against transaction costs", graph(returns_vs_costs(sim)),
+             extra=f"Costs paid in all {T.money(tot['slippage'] + tot['commission'])}",
+             note="Green: what each pair made before costs (price moves and carry); pale red if it lost before costs. "
+                  "Hatched red: the slippage and transaction costs its fills paid. The diamond is what is left, the pair's net P&L."),
         grid(
             card("Cumulative net P&L by pair", graph(pnl_fig), note="After costs."),
             card("Position in each pair", graph(pos_fig),

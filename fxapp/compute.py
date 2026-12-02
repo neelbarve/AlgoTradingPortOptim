@@ -25,6 +25,7 @@ from fxsim.rates import accrued, cash_rate, load_changes, mean_rate, on_clock
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
+from fxsim.garch import GarchSettings, fit_book, run_garch_book
 from fxsim.stress import run_stressed
 
 from . import cache
@@ -451,3 +452,35 @@ def scenario_results(run: Run, at: str) -> dict:
                     job["done"] += 1
             threading.Thread(target=work, daemon=True).start()
     return job
+
+
+# ---- The GARCH + mean-variance book (fxsim.garch) ----------------------------------------------------------------
+GARCH_BANDS = (0.0, 0.1, 0.2, 0.3, 0.5, 1.0)
+
+
+def garch_book(run: Run, band: float, target_vol: float, bar_hours: int) -> dict:
+    """The GARCH book for these settings on the run's periods, account and costs. The fit (a few seconds) is kept per
+    bar length and each run (under two seconds) per setting."""
+    r, s, md = run.result, run.settings, market()
+    with _STRESS_LOCK:
+        fits = run.cache.setdefault("garch_fit", {})
+    if bar_hours not in fits:
+        fits[bar_hours] = fit_book(md["frames"], r["ranges"]["est"], bar_hours)
+    memo = run.cache.setdefault("garch", {})
+    key = (band, target_vol, bar_hours)
+    if key not in memo:
+        memo[key] = run_garch_book(md["market"], md["frames"], r["rates"], r["ranges"]["est"], r["ranges"]["sim"],
+                                   capital=float(s["capital"]), leverage_cap=r["ps"].leverage_cap,
+                                   commission_pct=r["ex"].commission_pct, slip_vol_mult=r["ex"].slip_vol_mult,
+                                   trail_pct=r["ex"].trail_pct, fitted=fits[bar_hours],
+                                   settings=GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours))
+    return memo[key]
+
+
+def book_measures(run: Run, sim: dict) -> dict:
+    """The headline numbers of any book with an hourly equity path and fills."""
+    h, f = sim["hourly"], sim["fills"]
+    m = compute_measures(h["ret"].to_numpy(), cash_rate=run.result["cash"]["sim"], compound=True)
+    return {"final": float(h["equity"].iloc[-1]), "ret": m["total_return"] * 100, "annual": m["annual_return"] * 100,
+            "mdd": m["max_drawdown"] * 100, "sharpe": m["sharpe"], "fills": len(f),
+            "costs": float((f["slippage"] + f["commission"]).sum()) if len(f) else 0.0}
