@@ -228,9 +228,7 @@ def progress(run) -> html.Div:
 
 
 def error(run) -> html.Div:
-    first = (run.error or "").split("\n\n")[0]
     return html.Div(className="page", children=[html.Section(className="card", children=[
-        html.H2("The run failed"), html.P(first),
-        html.Details([html.Summary("Details"), html.Pre(run.error, className="trace")]),
+        html.H2("The run failed"), html.P(run.error or "Something went wrong."),
         html.P(["Change the settings and run again: ", dcc.Link("Settings", href="/settings")]),
     ])])

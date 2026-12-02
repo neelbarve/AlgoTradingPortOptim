@@ -2201,3 +2201,43 @@ these numbers as they are.
   - The conversion note was rendered for four sets of pairs.
   - The HTTP checks, 246 ƒx overlays, the 35 entry-35 checks and the finalize checks passed. The rebuilt exe passed the
     HTTP checks.
+
+### 37. Portfolio's equity chart back; no file paths in what the app says
+
+- **Why.** Austin: "portfolio page still needs an equity chart" and "do not reference any local file paths in
+  texts/captions this project is built to be downloaded on a third party PC and presented, wording must be general,
+  product must be useable out the box".
+- **Portfolio.** The equity curve is back, above Net P&L by month (entry 35 had replaced it). Net P&L by month no
+  longer points to Home for the curve.
+- **No paths, folders, code files or git references in the app's text.** Every page, caption, note, table header,
+  error message and study was read for them. What changed:
+  - **Data page:**
+    - The subtitle named the candle files' folder on this computer. It now says what the data is.
+    - The interest-rate note named the rates file's location and `tools/fetch_rates.py`. It now names the sources, the
+      Bank for International Settlements and the European Central Bank. Without rate data it says "No interest-rate
+      data was found", not a path.
+    - "Not in the file" and "Latest in the file" are now "No rate data" and "Latest decision".
+    - "File checks" is now "Data checks", with a "Bars" column. Its note spoke of files in a folder; it now says every
+      pair with hourly data is there, and a strategy trades the pairs it was built for.
+    - With no data at all, it says "No hourly candle data was found", not the folder searched.
+  - **Settings:** the pairs' help no longer names the data folder or `fxsim/strategies`. The interest-rate note says the
+    rates are historical data, not that they come from a file.
+  - **Studies:**
+    - Each study's card no longer shows its file name.
+    - The page no longer says how to add a study file.
+    - With no studies it says "No studies yet", not a folder.
+    - The What Moves FX note no longer says it was converted from an HTML file, and its "US Treasury bond file" is now
+      "data".
+    - The seasonality study no longer cites a code file and a git commit; it says the models were fitted with an earlier
+      version of the project.
+  - **A failed run:** the page showed the full Python traceback, with this computer's paths, under "Details". It now
+    shows only what went wrong, in plain words, with any path replaced by "(a file)" (`compute._general`). The traceback
+    goes to the console, for whoever started the app from a terminal. Unused `.trace` and `.study-file` styles removed.
+- **Effect on results.** None.
+- **How it was checked.**
+  - `check_paths.py` (in the scratch folder) opens all 12 pages and every study in the browser. It searches their visible
+    text for drive letters, user folders, AppData, `fxsim`, `fxapp`, `.py`, `.md`, `.csv`, `tools/`, the data folders'
+    names, "git", "commit", "Streamlit", "candle file" and "folder". None were found.
+  - The failure messages were tested with a Windows path and a Unix path in them, and with plain messages.
+  - The 35 entry-35 checks (Portfolio now has both charts), the HTTP checks, the ƒx overlays, and the finalize and chart
+    checks passed. The rebuilt exe passed the path check and the HTTP checks.

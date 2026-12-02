@@ -63,8 +63,7 @@ def form(s: dict) -> list:
                       value=s["strategies"], className="checks"),
         html.Span("Pairs", className="sub"),
         dcc.Checklist(id="set-pairs", options=[{"label": T.pair_name(p), "value": p} for p in pairs], value=s["pairs"], className="checks"),
-        html.Span("Pairs come from the candle files in the data folder. Each strategy trades the pairs its file in "
-                  "fxsim/strategies lists.", className="help"),
+        html.Span("Every pair with hourly data is listed. Each strategy trades the pairs it was built for.", className="help"),
     ], className="card group"))
     groups.append(html.Fieldset([html.Legend("Periods")] + [
         html.Div([html.Span(name, className="sub"),
@@ -100,8 +99,8 @@ def form(s: dict) -> list:
                                     className="card group"))
     groups.append(html.Fieldset([html.Legend("Interest rates"),
                                  html.Span(["Each currency's central bank policy rate, day by day as it was: carry accrues at the "
-                                            "gap between a pair's two rates, and idle cash earns the USD rate. They come from a "
-                                            "file, not from Settings; the ", dcc.Link("Data page", href="/data"),
+                                            "gap between a pair's two rates, and idle cash earns the USD rate. They are historical "
+                                            "data, not a setting; the ", dcc.Link("Data page", href="/data"),
                                             " charts them."], className="help")], className="card group"))
     return groups
 

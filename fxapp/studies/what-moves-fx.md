@@ -1,6 +1,6 @@
 # What Moves FX
 
-*Converted from research/What_Moves_FX.html, the research note of 25 Nov 2026.*
+*The project's research note of 25 Nov 2026.*
 
 What the research says about news, macro releases and related markets, checked against our own hourly data for EUR/USD, GBP/USD, AUD/USD, USD/CAD and USD/JPY (July 2020 to June 2025).
 
@@ -213,7 +213,7 @@ Correlation between the payrolls-hour move and the move over the following hours
 | Step | What | Data |
 | --- | --- | --- |
 | News calendar block | Flag high-impact release windows; block new entries and raise costs around them; test on SMA, MACD and carry. | Payrolls from the BLS rule, Fed dates, BLS CPI dates, ECB/BoE/BoJ/BoC/RBA decision dates |
-| Surprise proxy | Label each release beat or miss from the yield move, for research without paid consensus data. | US Treasury bond file already in the dataset |
+| Surprise proxy | Label each release beat or miss from the yield move, for research without paid consensus data. | US Treasury bond data already in the dataset |
 | Risk regime | Risk-off switch for carry and AUD; safe-haven tilt toward JPY. | VIX and S&P 500 (FRED) |
 | Commodity features | Oil for CAD; commodity prices for AUD and NZD. | WTI and commodity indices (FRED) |
 | Intervention flags | Mark Japanese intervention days for USD/JPY. | Japan Ministry of Finance reports |

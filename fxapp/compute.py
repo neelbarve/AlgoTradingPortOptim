@@ -3,6 +3,7 @@
 Runs are cached by their settings, so switching pages never recomputes. A run takes about half a
 minute (tuning, estimation, the simulation, the comparison of check intervals, and the blind book).
 """
+import re
 import threading
 import time
 import traceback
@@ -111,12 +112,21 @@ def ensure(settings: dict | None) -> Run:
     return run
 
 
+_PATH = re.compile(r"([A-Za-z]:[\\/][^\s'\"]*|(?<![\w.])/(?:[^/\s'\"]+/)+[^/\s'\"]*)")
+
+
+def _general(message: str) -> str:
+    """A failure message without file paths: the app is shown on other people's computers."""
+    return _PATH.sub("(a file)", message).strip() or "Something went wrong."
+
+
 def _work(run: Run) -> None:
     try:
         run.result = _compute(run.settings, lambda m: setattr(run, "message", m))
         run.status = "done"
     except Exception as exc:  # shown on the page instead of crashing the app
-        run.error = f"{exc}\n\n{traceback.format_exc()}"
+        traceback.print_exc()  # the details, for whoever started the app from a terminal
+        run.error = _general(f"{type(exc).__name__}: {exc}" if not isinstance(exc, (RuntimeError, ValueError)) else str(exc))
         run.status = "error"
     run.finished = time.time()
 
@@ -125,7 +135,7 @@ def _compute(s: dict, progress) -> dict:
     md = market()
     mk, frames = md["market"], md["frames"]
     if mk is None:
-        raise RuntimeError(f"No candle files were found in {md['dir']}.")
+        raise RuntimeError("No hourly candle data was found.")
     chosen = tuple(p for p in s["pairs"] if p in frames)
     # Each strategy runs on the chosen pairs that its file lists.
     pairs_of = {k: strategy_pairs(k, chosen) for k in s["strategies"] if k in STRATEGIES}

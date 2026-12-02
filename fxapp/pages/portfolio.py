@@ -32,6 +32,7 @@ def layout(run):
     sm = compute.summary(run)
     m, tot, h = sm["m"], sim["totals"], sim["hourly"]
     daily = lambda df: df.resample("1D").last().dropna(how="all")  # noqa: E731
+    eq = daily(h["equity"])
     # Net P&L by month: each month's change in equity, the first from the starting capital (Home has the curve itself).
     month_end = h["equity"].resample("ME").last().dropna()
     by_month = month_end - month_end.shift(1).fillna(s["capital"])
@@ -89,11 +90,14 @@ def layout(run):
                ("Carry", pnl(tot["carry"])), ("Interest on idle equity", pnl(tot["interest"])),
                ("Slippage paid", T.money(tot["slippage"])), ("Transaction costs paid", T.money(tot["commission"]))],
               min_width=170),
+        card("Equity curve", graph(T.lines(eq.index, [{"name": "Equity", "y": eq.values, "color": T.BLUE}], height=280,
+                                           yprefix="$", refs=[(s["capital"], f"Start {T.money(s['capital'])}")])),
+             extra="Daily closes"),
         card("Net P&L by month", graph(month_fig),
              note=([f"{up} of {len(by_month)} months made money. Best: {by_month.idxmax():%b %Y}, ", pnl(by_month.max()),
                     f"; worst: {by_month.idxmin():%b %Y}, ", pnl(by_month.min()),
-                    ". Each month's change in equity, after every cost, with carry and interest. The equity curve is on ",
-                    dcc.Link("Home", href="/"), "."] if len(by_month) else "No months to show.")),
+                    ". Each month's change in equity, after every cost, with carry and interest."]
+                   if len(by_month) else "No months to show.")),
         card(metric("Drawdown", "drawdown", ctx), graph(T.lines(dd.index, [{"name": "Drawdown", "y": dd.values, "color": T.BLUE, "area": True}],
                                                                 height=220, ysuffix="%", dec=1)),
              note=f"Deepest drawdown {abs(sm['dd']['deepest']):.2f}% on {sm['dd']['date']:%Y-%m-%d}. Longest stretch below a "

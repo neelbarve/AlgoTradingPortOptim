@@ -20,15 +20,13 @@ def studies() -> list[dict]:
 def layout(_run=None):
     items = studies()
     if not items:
-        return page("Studies", f"No studies yet: add markdown files to {studies_dir()}.")
-    cards = [html.Button([html.Span(x["title"], className="study-title"), html.Span(x["blurb"], className="study-blurb"),
-                          html.Span(f"studies/{x['name']}.md", className="study-file")],
+        return page("Studies", "No studies yet.")
+    cards = [html.Button([html.Span(x["title"], className="study-title"), html.Span(x["blurb"], className="study-blurb")],
                          id={"type": "study", "name": x["name"]}, n_clicks=0, className="study-card" + (" active" if i == 0 else ""))
              for i, x in enumerate(items)]
     return page(
         "Studies",
-        "Write-ups of the research behind the project. Each study is a markdown file in the app's studies folder; adding a file "
-        "adds a study here.",
+        "Write-ups of the research behind the project.",
         html.Div(className="studies", children=[
             html.Nav(cards, className="study-list", **{"aria-label": "Studies"}),
             html.Article(dcc.Markdown(items[0]["text"], className="markdown", link_target="_blank"), id="study-body",

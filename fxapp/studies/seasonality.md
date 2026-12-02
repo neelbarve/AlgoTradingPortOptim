@@ -34,4 +34,4 @@ There is no timing edge in returns, but the cost of trading depends on the hour.
 
 ## Method
 
-For each question, 16 candidate regressions (none, hour and weekday dummies, daily and weekly cycles) are fitted on data before 2024, the one with the lowest BIC is chosen, and it is checked on the data after. The code that fitted them, `fxsim/seasonality.py`, was removed with the old Streamlit page on 30 Nov 2026; it is in the git history (commit `1d6c8f1` and earlier).
+For each question, 16 candidate regressions (none, hour and weekday dummies, daily and weekly cycles) are fitted on data before 2024, the one with the lowest BIC is chosen, and it is checked on the data after. They were fitted with an earlier version of the project, before the app took its current form.
