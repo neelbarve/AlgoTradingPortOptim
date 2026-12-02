@@ -1,9 +1,45 @@
-"""Data: the hourly candle files, what a fill costs on each pair, and the file checks."""
+"""Data: the hourly candle files, the interest rates, what a fill costs on each pair, and the file checks."""
 import numpy as np
+import pandas as pd
+from dash import html
+
+from fxsim.rates import SOURCES
 
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, page, simple_table
+
+
+def rates_card(md, mk):
+    """Each currency's policy rate over the candle data's span, day by day, and where it comes from."""
+    changes, rates = md["rate_changes"], md["rates"]
+    t0, t1 = mk.index[0], mk.index[-1]
+    series, rows = [], []
+    for c, path in rates.items():
+        daily = pd.Series(path, index=mk.index).resample("1D").last().dropna()
+        series.append({"name": c, "x": daily.index, "y": daily.values, "color": T.ccy_color(c), "step": True})
+        g = changes[changes["currency"] == c]
+        inside = g[(g["from"] > t0) & (g["from"] <= t1)]
+        bank, used, source = SOURCES.get(c, ("", "", ""))
+        listed = not g.empty
+        rows.append([html.Span([html.Span(className="swatch", style={"background": T.css_color(T.ccy_color(c))}), c]),
+                     bank or "—", used if listed else "Not in the file: counts as 0%", source or "—",
+                     f"{len(inside):,}", f"{T.pct(path.min())} to {T.pct(path.max())}" if listed else "—",
+                     f"{T.pct(g['rate'].iloc[-1])} from {g['from'].iloc[-1]:%Y-%m-%d}" if listed else "—"])
+    fig = T.lines(None, series, height=300, ysuffix="%", dec=2, refs=[(0, None)])
+    n_ccy = changes["currency"].nunique()
+    last = f", the latest on {changes['from'].max():%Y-%m-%d}" if len(changes) else ""
+    found = (f"From {md['rates_file']} ({len(changes):,} rate changes for {n_ccy} currencies since 2000{last}), rebuilt by "
+             "tools/fetch_rates.py "
+             "from the BIS's central bank policy rates and, for EUR, the ECB's deposit facility rate."
+             if len(changes) else f"No rates file was found at {md['rates_file']}, so every rate counts as 0%.")
+    return card("Interest rates: each central bank's policy rate", graph(fig),
+                simple_table(["Currency", "Central bank", "Rate used", "Source", "Changes in the data's span",
+                              "Low to high in the span", "Latest in the file"], rows, right=[4, 5, 6]),
+                extra="% a year, daily",
+                note=f"{found} A rate holds from 00:00 UTC on the day it took effect until the next change, and each "
+                     "hour accrues at the rate in effect when it starts. Carry is the gap between a pair's two rates; "
+                     "idle cash earns the USD rate.")
 
 
 def layout(run, settings):
@@ -33,6 +69,7 @@ def layout(run, settings):
         f"{len(pairs)} pairs, {mk.index[0]:%Y-%m-%d} to {mk.index[-1]:%Y-%m-%d}, taken from the candle files in {md['dir']}. "
         f"The pairs share {len(mk.index):,} hourly bars after alignment, about {len(mk.index) / years:,.0f} a year.",
         card("Close, indexed to 100 at the first bar", graph(fig), extra="Daily closes"),
+        rates_card(md, mk),
         card("What one fill costs on each pair",
              simple_table(["Pair", "Hourly volatility, average", "Slippage, average", "Slippage, busiest 5% of hours",
                            "Transaction cost", "Round trip, average"], cost),

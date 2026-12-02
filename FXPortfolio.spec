@@ -1,7 +1,8 @@
 # PyInstaller build of the FX Strategy Portfolio app.
 #   python -m PyInstaller --noconfirm FXPortfolio.spec
 # Output: dist/FXPortfolio/FXPortfolio.exe (keep the folder together; the exe needs _internal/ beside it).
-# A currencydata_raw folder placed next to the exe replaces the bundled candle files.
+# A currencydata_raw folder placed next to the exe replaces the bundled candle files, and a ratesdata folder
+# there replaces the bundled policy rates.
 import os
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
@@ -10,6 +11,7 @@ datas = [
     ("fxapp/assets", "fxapp/assets"),
     ("fxapp/studies", "fxapp/studies"),
     ("currencydata_raw", "currencydata_raw"),
+    ("ratesdata", "ratesdata"),
 ]
 datas += collect_data_files("dash") + collect_data_files("plotly")
 for dist in ("dash", "flask", "werkzeug", "plotly", "pywebview"):

@@ -44,6 +44,7 @@ from .data import Market
 from .data import currencies as pair_currencies
 from .measures import drawdown_series
 from .optimizer import frontier, optimize_weights
+from .rates import cash_rate, per_bar
 from .strategies import carry_diff
 
 
@@ -118,8 +119,7 @@ def simulate(
     commission_pct: float,
     slip_vol_mult: float,
     min_trade_frac: float,
-    cash_rate: float,
-    rates: dict[str, float],
+    rates: dict,
     rebalance_hours: float = REBALANCE_HOURS,
     enter_between_checks: bool = True,
     optimizer=optimize_weights,
@@ -142,7 +142,9 @@ def simulate(
     pair_list = list(dict.fromkeys(a.pair for a in assets))
     members = [np.array([j for j, a in enumerate(assets) if a.pair == p]) for p in pair_list]
     pair_of = np.array([pair_list.index(a.pair) for a in assets])
-    carry = np.array([carry_diff(a.pair, rates) / 100.0 for a in assets])
+    N = len(index)
+    carry = np.array([per_bar(carry_diff(a.pair, rates), N) / 100.0 for a in assets]).reshape(A, N)
+    cash = cash_rate(rates, N)   # idle cash earns the USD rate
     mu = np.array([a.mu for a in assets], dtype=float)
     sigma = np.array([a.sigma for a in assets], dtype=float)
     downside = np.array([a.downside for a in assets], dtype=float)
@@ -350,9 +352,9 @@ def simulate(
             for a in held:
                 notional = units[a] * mark[a] * arr[a].q_usd[i - 1]
                 gross += notional
-                credit(a, carry_=notional * dirn[a] * carry[a] * dt[i])
+                credit(a, carry_=notional * dirn[a] * carry[a, i - 1] * dt[i])
             idle = max(equity - gross / leverage_cap, 0.0)
-            interest = idle * cash_rate * dt[i]
+            interest = idle * cash[i - 1] * dt[i]
 
         triggers, pending = pending, []
         exiting = exits_open.get(i, ())

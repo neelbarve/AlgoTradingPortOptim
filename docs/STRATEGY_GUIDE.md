@@ -54,7 +54,10 @@ register(Momentum(
   holidays have no rows.
 - `pair`: the pair's name, such as `"EURUSD"`.
 - `params`: one tuple from `grid`.
-- `rates`: interest rates by currency, in % a year. These are the placeholders from Settings.
+- `rates`: each currency's central bank policy rate, in % a year, as one value per row of `frame`
+  (`rates["USD"][i]` is the rate in effect at row `i`; `ratesdata/policy_rates.csv`, see the
+  README). `carry_diff(pair, rates)` gives the pair's gap, base minus quote, row by row. A script
+  may pass constants instead, so treat a value as a number or an array (`fxsim.rates.per_bar`).
 
 **It returns:**
 - One `int8` per row: +1 long, −1 short, 0 flat. It is the position wanted once that bar has
@@ -166,8 +169,8 @@ register(Breakout(
 2. **Estimation** (the Estimation page). Each strategy–pair gets two numbers from its trades in
    the estimation period (2023):
    - **Expected return per trade:** the mean per-trade return after costs, minus the cash
-     interest its margin gives up. That is the cash rate × 1 ÷ the leverage cap × the average
-     clock hours held ÷ 8,766.
+     interest its margin gives up: 1 ÷ the leverage cap × what a dollar of cash earned at the USD
+     policy rate while each trade was open, on average.
    - **Risk:** the standard deviation of the per-trade returns before costs.
    - **Downside:** the downside deviation of the per-trade returns after costs and cash, which the
      best-Sortino objective uses in place of the standard deviation.
@@ -199,29 +202,39 @@ What a trade must beat, on default settings:
 | USD/JPY | 3.02 bp |
 
 The round trip is two fills, each with the average slippage plus the transaction cost; the Data
-page has the same table. On top of that comes the cash the margin gives up: about 0.55 bp per
-day held (4% × ½ × 24 ÷ 8,766), or 3.8 bp per week.
+page has the same table. On top of that comes the cash the margin gives up: about 0.69 bp per
+day held at 2023's average USD rate (5.07% × ½ × 24 ÷ 8,766), or 4.9 bp per week.
 
 What the current strategies estimate per trade over 2023, in basis points:
 
 | Strategy–pair | Trades | Before costs | After costs | After costs and cash | Average hours held |
 |---|---|---|---|---|---|
-| SMA · EUR/USD | 47 | −15.9 | −18.8 | −23.0 | 185 |
-| SMA · GBP/USD | 38 | −15.5 | −18.9 | −24.1 | 227 |
-| SMA · AUD/USD | 41 | −24.1 | −27.5 | −32.3 | 211 |
-| SMA · USD/CAD | 39 | −4.5 | −7.2 | −12.3 | 223 |
-| SMA · USD/JPY | 41 | −20.5 | −23.8 | −28.2 | 194 |
-| MACD · EUR/USD | 284 | +1.8 | −1.3 | −2.0 | 31 |
-| MACD · GBP/USD | 281 | +0.6 | −2.6 | −3.3 | 31 |
-| MACD · AUD/USD | 288 | +2.2 | −1.2 | −1.9 | 30 |
-| MACD · USD/CAD | 319 | +0.2 | −2.6 | −3.3 | 27 |
-| MACD · USD/JPY | 285 | +3.4 | +0.3 | −0.4 | 30 |
-| Carry · EUR/USD | 47 | +5.9 | +2.6 | **+0.7** | 86 |
-| Carry · USD/CAD | 58 | −0.6 | −3.5 | −5.2 | 72 |
-| Carry · USD/JPY | 63 | +11.4 | +8.0 | **+5.9** | 91 |
+| SMA · EUR/USD | 47 | −15.9 | −18.8 | −24.1 | 185 |
+| SMA · GBP/USD | 38 | −15.7 | −19.1 | −25.6 | 227 |
+| SMA · AUD/USD | 41 | −24.0 | −27.4 | −33.5 | 211 |
+| SMA · USD/CAD | 39 | −4.5 | −7.2 | −13.7 | 223 |
+| SMA · USD/JPY | 41 | −19.7 | −23.0 | −28.6 | 194 |
+| MACD · EUR/USD | 284 | +1.8 | −1.2 | −2.1 | 31 |
+| MACD · GBP/USD | 281 | +0.6 | −2.6 | −3.5 | 31 |
+| MACD · AUD/USD | 288 | +2.2 | −1.3 | −2.1 | 30 |
+| MACD · USD/CAD | 319 | +0.2 | −2.6 | −3.4 | 27 |
+| MACD · USD/JPY | 285 | +3.4 | +0.3 | −0.6 | 30 |
+| SMAxMACD · EUR/USD | 136 | −2.2 | −5.2 | −5.9 | 24 |
+| SMAxMACD · GBP/USD | 145 | −1.9 | −5.1 | −5.8 | 26 |
+| SMAxMACD · AUD/USD | 137 | −0.3 | −3.7 | −4.4 | 25 |
+| SMAxMACD · USD/CAD | 140 | +0.4 | −2.4 | −3.2 | 25 |
+| SMAxMACD · USD/JPY | 136 | +4.7 | +1.5 | **+0.8** | 27 |
+| Carry · EUR/USD | 47 | +5.3 | +2.1 | −0.4 | 86 |
+| Carry · GBP/USD | 37 | −7.8 | −11.2 | −12.2 | 36 |
+| Carry · AUD/USD | 97 | −13.3 | −16.7 | −17.8 | 40 |
+| Carry · USD/CAD | 12 | −16.7 | −19.4 | −20.4 | 33 |
+| Carry · USD/JPY | 63 | +12.8 | +9.4 | **+6.8** | 91 |
 
-Only Carry on EUR/USD and USD/JPY, and SMA x MACD on USD/JPY (+0.8 bp, entry 32; not in the table above), send signals, so the default portfolio holds nothing else. Carry
-makes no trades on GBP/USD and AUD/USD, where the placeholder rate gap is under 0.5 points.
+Only SMA x MACD and Carry on USD/JPY send signals, so the default portfolio holds nothing else.
+Carry on EUR/USD earns 2.1 bp a trade after costs but falls short once the cash its margin gave
+up is taken off (2.5 bp at 2023's USD rates). Carry trades a pair only while the two policy rates
+are at least 0.5 points apart. In 2023 that held all year for EUR/USD, AUD/USD and USD/JPY, but
+for GBP/USD only until late June and for USD/CAD only from 4 May to 7 June.
 MACD earns 0.2 to 3.4 bp a trade before costs, about what a round trip costs, so nothing is left
 after costs and cash.
 
@@ -235,13 +248,14 @@ without it disturbing anything until its estimate clears zero.
 **From Python,** one strategy on one pair:
 
 ```python
-from fxsim.config import PLACEHOLDER_RATES
 from fxsim.data import align, build_market, load_available
+from fxsim.rates import policy_rates
 from fxsim.runner import backtest
 
 frames = align(load_available()); market = build_market(frames)
+rates = policy_rates(market)   # each currency's policy rate at each bar
 i0, i1 = market.window("2024-01-01", "2025-06-30")
-res = backtest(market, frames, "mom", "EURUSD", (72,), PLACEHOLDER_RATES, i0, i1)
+res = backtest(market, frames, "mom", "EURUSD", (72,), rates, i0, i1)
 res.trades   # one row per trade
 res.hourly   # one row per bar
 ```
@@ -270,7 +284,7 @@ res.hourly   # one row per bar
   them without the optimizer (the leverage cap split equally among the signals open). The table of
   every signal gives each one's P&L in both books; click a row for its chart, with each book's
   buys, sales and average cost.
-- **Data:** which strategies trade each pair.
+- **Data:** which strategies trade each pair, and each currency's policy rate over the data.
 
 ## Before you share it
 

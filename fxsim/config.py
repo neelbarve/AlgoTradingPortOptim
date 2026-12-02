@@ -27,16 +27,4 @@ VOL_WINDOW = 24          # bars of hourly returns behind the volatility estimate
 HOUR_VOL_DAYS = 20       # past occurrences of each UTC hour behind the hour-of-day factor on that estimate
 REBALANCE_HOURS = 4      # the portfolio checks whether to rebalance every this many hours
 
-# PLACEHOLDER interest rates, percent a year, one constant per currency.
-# They approximate mid-2025 policy rates and are NOT from the dataset: the
-# hourly candle files hold no interest-rate data. Replace with a historical
-# series before trusting any carry number. A currency missing here starts at 0% in the
-# desktop app's Settings.
-PLACEHOLDER_RATES = {
-    "USD": 4.33,
-    "EUR": 2.00,
-    "GBP": 4.25,
-    "AUD": 3.85,
-    "CAD": 2.75,
-    "JPY": 0.50,
-}
+# Interest rates are the central banks' policy rates, history in ratesdata/policy_rates.csv (fxsim.rates).

@@ -10,10 +10,10 @@ Changes that get made are logged in `CHANGES.md`; open questions stay in `OPEN_I
 Neel's code, before entries between checks (`CHANGES.md` entry 5), after-cost estimates
 (entry 6), hour-following slippage (entry 7) and walk-forward tuning (entry 8). They describe
 his behaviour, which the app can no longer reproduce. The current default (1 Dec, `CHANGES.md`
-entry 32, with SMA x MACD) gives $99,696.20 (−0.30%), Sharpe −0.26, 317 trades, 975 fills and $15,208.72 in costs,
-and holds 3 of the 20 strategy–pairs (SMA x MACD on USD/JPY, Carry on EUR/USD and USD/JPY), the only three that send
+entry 34, on the real policy rates) gives $127,895.91 (+27.90%), Sharpe 0.77, 242 trades, 607 fills and $14,144.17
+in costs, and holds 2 of the 20 strategy–pairs (SMA x MACD and Carry on USD/JPY), the only two that send
 signals. Figures from section 5 on are measured as the code
-stood when each section was reviewed.
+stood when each section was reviewed, on the placeholder interest rates until entry 34.
 
 ## Final app
 
@@ -25,7 +25,8 @@ will be built on Plotly Dash, the package LiquidityPred runs on, with its own de
 by `run_fxapp.py` and built as `dist/FXPortfolio/FXPortfolio.exe` (`FXPortfolio.spec`; see the
 README and `CHANGES.md` entry 9). Every page and menu below is in it. Its default run (SMA, MACD and
 Carry, no Nelstein1) gave $99,840 (−0.16%), Sharpe −0.31, 128 trades and 549 fills; since
-entry 25 it gave $99,665 (−0.33%) with 356 fills; with SMA x MACD (entry 32), $99,696 with 975 fills. An earlier
+entry 25 it gave $99,665 (−0.33%) with 356 fills; with SMA x MACD (entry 32), $99,696 with 975 fills; on the real
+policy rates (entry 34), $127,896 (+27.90%) with 607 fills. An earlier
 design-canvas mockup on claude.ai was superseded by it and deleted (30 Nov).
 
 **Finishing touches done (30 Nov, `CHANGES.md` entries 10 to 12):**
@@ -74,14 +75,15 @@ standardize this across all three". All three now use one builder, `fxapp/charts
 | Strategy trades | As it is now, without Nelstein1 | 5 |
 | Tuning | As it is now (walk-forward picks), plus each strategy's walk-forward out-of-sample Sharpe | 8 |
 | Estimation | The chart plots the number that decides, with ±2 standard-error bars | 9 |
-| Data | As it is now; no source line, no missing-pair list | 11 |
+| Data | As it is now; no source line, no missing-pair list. Since entry 34 also each currency's policy rate over the data, with where it comes from | 11 |
 | Studies (new) | Markdown write-ups: Seasonality (kept simple) and What_Moves_FX | 7 |
 
 **Menus**
 
 - **About:** the sidebar's About box, plus the Methodology and Assumptions tabs rethought into one
   page: each rule stated once, and one "Not real yet" list of placeholders (sections 4 and 12).
-- **Settings:** every other sidebar control (section 0).
+- **Settings:** every other sidebar control (section 0). The interest-rate boxes and the cash rate
+  went with entry 34: rates are the policy-rate history, and idle cash earns the USD rate.
 
 **Across the app**
 
@@ -702,7 +704,10 @@ Each rule is stated once. Nelstein1 is gone.
        first high.
 5. **Not real yet:** one list (section 12).
    - Interest rates: constant placeholders, not data (USD 4.33, EUR 2.00, GBP 4.25, AUD 3.85,
-     CAD 2.75, JPY 0.50). Idle cash earns 4.00%, while USD carry uses 4.33%.
+     CAD 2.75, JPY 0.50). Idle cash earns 4.00%, while USD carry uses 4.33%. (Since entry 34 the
+     rates are each central bank's policy rate, day by day, and idle cash earns the USD rate; this
+     item now says only that a broker's financing spread isn't modelled. The "idle equity" rule
+     above reads the same way.)
    - The Carry trend filter is a placeholder rule.
    - The bid/ask spread isn't modelled separately; slippage and the transaction cost stand in
      for it.

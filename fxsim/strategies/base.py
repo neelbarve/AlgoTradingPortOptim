@@ -24,8 +24,9 @@ REGISTRY: dict[str, "Strategy"] = {}
 ENGINE_OPTIONS = ("notional", "trail_pct", "target_pct", "commission_pct", "slip_vol_mult")
 
 
-def carry_diff(pair: str, rates: dict[str, float]) -> float:
-    """Base rate minus quote rate, in percent a year. What a long earns."""
+def carry_diff(pair: str, rates: dict):
+    """Base rate minus quote rate, in percent a year: what a long earns. One value per bar when the rates are
+    per-bar arrays (the policy rates, fxsim.rates.on_clock), a number when they are constants."""
     base, quote = currencies(pair)
     return rates[base] - rates[quote]
 

@@ -11,7 +11,7 @@ from .. import diagrams as D
 from .. import formulas as F
 from .. import theme as T
 from ..components import formula
-from fxsim.config import AFFILIATION, FOUNDERS, HOUR_VOL_DAYS, PLACEHOLDER_RATES, VOL_WINDOW
+from fxsim.config import AFFILIATION, FOUNDERS, HOUR_VOL_DAYS, VOL_WINDOW
 from fxsim.data import currencies
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
@@ -110,7 +110,9 @@ def layout(run, s):
          + ([f"A round trip costs about {rt:.1f} basis points on average."] if rt is not None else [])),
         ("The account", [f"It starts with {T.money(s['capital'])}; margin = 1 ÷ the leverage cap. The caps are checked at rebalances "
                          "only, and there are no margin calls.",
-                         f"Idle equity earns {s['cash_pct']:g}% a year. Carry accrues on notional for the time held, weekends included. "
+                         "Interest rates are each central bank's policy rate as it was, changing on the day each decision took "
+                         "effect (the Data page charts them). Idle equity earns the USD rate. Carry accrues on notional at the "
+                         "gap between the pair's two rates, for the time held, weekends included. "
                          + (f"{' and '.join(quotes)} profits convert to USD at the current rate." if quotes else
                             "Every pair is quoted in USD, so profits need no conversion."),
                          ["Equity = capital + price P&L + carry + interest − slippage − transaction costs, every hour. Drawdown runs "
@@ -125,8 +127,6 @@ def layout(run, s):
              "at its own fill, with the leverage cap split equally among the signals open and reset whenever one opens or "
              "closes ", formula("blind_book", ctx), "."]]),
     ]
-    rate_text = ", ".join(f"{c} {v:.2f}" for c, v in s["rates"].items())
-    usd = s["rates"].get("USD", PLACEHOLDER_RATES["USD"])
     toc = [("what", "What this is"), ("settings", "Your current settings"), ("how", "How it works"), ("rules", "The rules"),
            ("notreal", "Not real yet")]
     return html.Div(className="page about", children=[
@@ -154,8 +154,8 @@ def layout(run, s):
             html.Section([html.H2("Not real yet"),
                           html.P("Placeholders and parts not built. Results that depend on them should be read with that in mind.",
                                  className="note"),
-                          html.Ul([html.Li([html.Strong("Interest rates"), f" are constant placeholders, not data: {rate_text} (% a year). "
-                                            f"Idle cash earns {s['cash_pct']:.2f}% while USD carry uses {usd:.2f}%."]),
+                          html.Ul([html.Li([html.Strong("Carry and cash use policy rates."), " A broker's overnight financing "
+                                            "would add its own spread to both, which isn't modelled."]),
                                    html.Li([html.Strong("The Carry trend filter"), " that splits carry into separate trades is a placeholder rule."]),
                                    html.Li([html.Strong("The bid/ask spread"), " isn't modelled separately; slippage and the transaction cost stand in for it."]),
                                    html.Li([html.Strong("1-hour bars only."), " The 4-hour and daily timeframes aren't built."])])],

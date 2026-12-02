@@ -21,7 +21,8 @@ def layout(run):
             ("Final equity", T.money(sm["final"]), f"from {T.money(s['capital'])}"),
             (metric("Total return", "total_return", ctx), ret(m["total_return"] * 100), "over the simulation"),
             (metric("Max drawdown", "max_drawdown", ctx), T.pct(m["max_drawdown"] * 100), "deepest fall from a peak"),
-            (metric("Sharpe", "sharpe", ctx), T.num(m["sharpe"], signed=True), f"against the {s['cash_pct']:g}% cash rate"),
+            (metric("Sharpe", "sharpe", ctx), T.num(m["sharpe"], signed=True),
+             f"above cash at the USD rate, {r['cash']['sim'] * 100:.2f}% on average"),
             ("Trades taken", f"{st['trades']:,}", "positions opened and closed"),
             (metric("Win rate", "win_rate", ctx), "—" if not st["trades"] else f"{st['win_rate'] * 100:.0f}%", "of trades made money"),
             ("Fills sent to market", f"{len(r['sim']['fills']):,}", "one net order per pair each time"),
@@ -32,6 +33,6 @@ def layout(run):
                    "day for its trades and what each sale realized ", formula("sale_pnl", ctx), ". Daily points; zoom in to "
                    f"{charts.HOURLY_DAYS} days or less for every hour, and double-click to see it all again. Click the "
                    "legend to show the blind book, with its buys and sales (the same signals without the optimizer ",
-                   formula("blind_book", ctx), f"), or idle cash at {s['cash_pct']:g}%."],
+                   formula("blind_book", ctx), "), or idle cash earning the USD policy rate."],
              extra="Dotted line: starting capital"),
     )

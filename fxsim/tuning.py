@@ -9,13 +9,18 @@ The frozen set is walk-forward's next pick: the best set over the last
 training window of the tuning period, the one walk-forward would trade next.
 The walk-forward windows before it and the K-fold folds show how that way of
 choosing holds up out of sample.
+
+Sharpe and Sortino are measured above cash: in each window, the USD rate's
+time-weighted average over that window's hours (`cash`: a constant yearly
+rate, or the per-row rate and years since the previous row).
 """
 import numpy as np
 import pandas as pd
 
 from .data import Market
-from .runner import backtest_returns
 from .measures import compute_measures, utility
+from .rates import cash_rate, mean_rate
+from .runner import backtest_returns
 from .strategies import STRATEGIES
 
 
@@ -24,7 +29,7 @@ def returns_matrix(
     frames: dict[str, pd.DataFrame],
     strategy_key: str,
     pairs: list[str],
-    rates: dict[str, float],
+    rates: dict,
     i0: int,
     i1: int,
     **engine_kwargs,
@@ -40,15 +45,25 @@ def returns_matrix(
     return pd.DataFrame(out, index=market.index[i0:i1])
 
 
-def _score(r: np.ndarray, measure: str, cash_rate: float) -> float:
-    return compute_measures(r, cash_rate=cash_rate)[measure]
+def cash_over(cash, mask=None) -> float:
+    """The cash rate over the rows in `mask` (all rows if None): a constant as given, else the time-weighted
+    mean of the per-row rates."""
+    if np.isscalar(cash):
+        return float(cash)
+    rate, years = cash
+    return mean_rate(np.asarray(rate, dtype=float), np.asarray(years, dtype=float), mask)
 
 
-def _best(R: pd.DataFrame, mask: np.ndarray, measure: str, cash_rate: float) -> tuple[str, float]:
+def _score(r: np.ndarray, measure: str, cash: float) -> float:
+    return compute_measures(r, cash_rate=cash)[measure]
+
+
+def _best(R: pd.DataFrame, mask: np.ndarray, measure: str, cash=0.0) -> tuple[str, float]:
     """Parameter set with the best score on the masked rows."""
     best_label, best_value, best_u = R.columns[0], float("nan"), -np.inf
+    c = cash_over(cash, mask)
     for label in R.columns:
-        v = _score(R[label].to_numpy()[mask], measure, cash_rate)
+        v = _score(R[label].to_numpy()[mask], measure, c)
         u = utility(v, measure)
         if u > best_u:
             best_label, best_value, best_u = label, v, u
@@ -56,7 +71,7 @@ def _best(R: pd.DataFrame, mask: np.ndarray, measure: str, cash_rate: float) -> 
 
 
 def walk_forward(
-    R: pd.DataFrame, measure: str, train_months: int, test_months: int, cash_rate: float = 0.0
+    R: pd.DataFrame, measure: str, train_months: int, test_months: int, cash=0.0
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Tune on a trailing window, test on the next block, roll forward.
 
@@ -72,7 +87,7 @@ def walk_forward(
         test = np.asarray((idx >= train_end) & (idx < test_end))
         if test.sum() < 24:
             break
-        label, is_score = _best(R, train, measure, cash_rate)
+        label, is_score = _best(R, train, measure, cash)
         test_r = R[label][test]
         rows.append(
             {
@@ -80,7 +95,7 @@ def walk_forward(
                 "Test from": train_end.date(), "Test to": idx[test][-1].date(),
                 "Chosen parameters": label,
                 "In-sample": is_score,
-                "Out-of-sample": _score(test_r.to_numpy(), measure, cash_rate),
+                "Out-of-sample": _score(test_r.to_numpy(), measure, cash_over(cash, test)),
             }
         )
         oos_parts.append(test_r)
@@ -90,7 +105,7 @@ def walk_forward(
 
 
 def kfold(
-    R: pd.DataFrame, measure: str, k: int, embargo_bars: int, cash_rate: float = 0.0
+    R: pd.DataFrame, measure: str, k: int, embargo_bars: int, cash=0.0
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """K contiguous folds; each is the test block once.
 
@@ -107,9 +122,10 @@ def kfold(
         a, b = edges[f], edges[f + 1]
         test = (pos >= a) & (pos < b)
         train = (pos < a - embargo_bars) | (pos >= b + embargo_bars)
-        label, is_score = _best(R, train, measure, cash_rate)
+        label, is_score = _best(R, train, measure, cash)
+        c_test = cash_over(cash, test)
         for col in R.columns:
-            per_param[col].append(_score(R[col].to_numpy()[test], measure, cash_rate))
+            per_param[col].append(_score(R[col].to_numpy()[test], measure, c_test))
         fold_rows.append(
             {
                 "Fold": f + 1,
@@ -128,7 +144,7 @@ def kfold(
                 "Parameters": label,
                 "Mean test-fold score": float(arr[ok].mean()) if ok.any() else float("nan"),
                 "Worst fold": float(min(arr[ok], key=lambda v: utility(v, measure))) if ok.any() else float("nan"),
-                "Full-period score": _score(R[label].to_numpy(), measure, cash_rate),
+                "Full-period score": _score(R[label].to_numpy(), measure, cash_over(cash)),
             }
         )
     return pd.DataFrame(fold_rows), pd.DataFrame(param_rows)
@@ -140,7 +156,7 @@ def suggest_from_kfold(param_table: pd.DataFrame, measure: str) -> str:
     return str(param_table.loc[u.idxmax(), "Parameters"])
 
 
-def walk_forward_pick(R: pd.DataFrame, measure: str, train_months: int, cash_rate: float = 0.0) -> dict:
+def walk_forward_pick(R: pd.DataFrame, measure: str, train_months: int, cash=0.0) -> dict:
     """Walk-forward's next pick: the best set over the last `train_months` of the tuning period.
 
     This is the step after the last tested window: re-pick on the most recent training window
@@ -148,7 +164,7 @@ def walk_forward_pick(R: pd.DataFrame, measure: str, train_months: int, cash_rat
     """
     start = R.index[-1] - pd.DateOffset(months=train_months)
     mask = np.asarray(R.index > start)
-    label, score = _best(R, mask, measure, cash_rate)
+    label, score = _best(R, mask, measure, cash)
     return {"label": label, "score": score, "from": R.index[mask][0].date(), "to": R.index[-1].date()}
 
 
@@ -157,7 +173,7 @@ def tune(
     frames: dict[str, pd.DataFrame],
     key: str,
     pairs: list[str],
-    rates: dict[str, float],
+    rates: dict,
     i0: int,
     i1: int,
     *,
@@ -166,14 +182,15 @@ def tune(
     test_months: int,
     k: int,
     embargo: int,
-    cash_rate: float,
     **engine_kwargs,
 ) -> dict:
     """Grid search scored by walk-forward and K-fold. The suggested (frozen) set is walk-forward's
     next pick; the K-fold choice is reported as `kfold_suggested` for comparison."""
     R = returns_matrix(market, frames, key, list(pairs), dict(rates), i0, i1, **engine_kwargs)
-    wf, oos = walk_forward(R, measure, train_months, test_months, cash_rate)
-    folds, params = kfold(R, measure, k, embargo, cash_rate)
-    pick = walk_forward_pick(R, measure, train_months, cash_rate)
-    return {"labels": list(R.columns), "wf": wf, "oos": oos, "folds": folds, "params": params,
+    cash = (cash_rate(rates, len(market.index))[i0:i1], market.dt_years[i0:i1])   # idle cash earns the USD rate
+    wf, oos = walk_forward(R, measure, train_months, test_months, cash)
+    folds, params = kfold(R, measure, k, embargo, cash)
+    pick = walk_forward_pick(R, measure, train_months, cash)
+    oos_score = _score(oos.to_numpy(), measure, cash_over(cash, R.index.isin(oos.index))) if len(oos) else float("nan")
+    return {"labels": list(R.columns), "wf": wf, "oos": oos, "oos_score": oos_score, "folds": folds, "params": params,
             "suggested": pick["label"], "pick": pick, "kfold_suggested": suggest_from_kfold(params, measure)}

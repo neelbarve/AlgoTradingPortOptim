@@ -168,7 +168,6 @@ details.details[open] > summary { margin-bottom: 10px; }
 .help { font-size: 12px; font-weight: 400; color: var(--ink-2); }
 .sub { font-size: 13px; font-weight: 600; }
 .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .checks label { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 14px; font-weight: 400; }
 .checks input { width: 18px; height: 18px; accent-color: var(--accent-ink); }
 
@@ -254,6 +253,5 @@ details.details[open] > summary { margin-bottom: 10px; }
   .main { padding: 16px 16px 48px; }
   .header-inner { padding: 10px 16px 0; }
   .control { min-width: 100%; }
-  .rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

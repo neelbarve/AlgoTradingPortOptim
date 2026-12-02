@@ -14,18 +14,19 @@ import fxsim.strategies.carry  # noqa: F401  explicit imports register the app's
 import fxsim.strategies.macd  # noqa: F401
 import fxsim.strategies.sma_macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
-from fxsim.data import align, build_market, load_available, quality_table
+from fxsim.data import align, build_market, currencies, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
                             tune_stage)
 from fxsim.portfolio import clock_schedule
+from fxsim.rates import accrued, cash_rate, load_changes, mean_rate, on_clock
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
 
 from . import settings as S
 from . import theme as T
-from .paths import data_dir
+from .paths import data_dir, rates_file
 
 # The registry is filled as strategy modules are imported; make the shared lookup complete.
 STRATEGIES.update({k: v for k, v in sorted(REGISTRY.items(), key=lambda kv: (kv[1].order, kv[0]))})
@@ -42,13 +43,34 @@ def market() -> dict:
             found = load_available(data_dir())
             raw = {p: found[p] for p in sorted(found, key=T.pair_sort_key)}
             frames = align(raw) if raw else {}
-            _MARKET = {"raw": raw, "frames": frames, "market": build_market(frames) if frames else None,
-                       "quality": quality_table(raw, frames) if raw else None, "dir": data_dir()}
+            mk = build_market(frames) if frames else None
+            changes = load_changes(rates_file())
+            ccys = sorted({c for p in frames for c in currencies(p)}, key=lambda c: (c not in T.CCY_ORDER,
+                          T.CCY_ORDER.index(c) if c in T.CCY_ORDER else 0, c))
+            _MARKET = {"raw": raw, "frames": frames, "market": mk,
+                       "quality": quality_table(raw, frames) if raw else None, "dir": data_dir(),
+                       # the policy rate of each currency at each bar, percent a year (fxsim.rates)
+                       "rates": on_clock(changes, mk.index, ccys) if mk is not None else {},
+                       "rate_changes": changes, "rates_file": rates_file()}
     return _MARKET
 
 
 def available_pairs() -> list[str]:
     return list(market()["frames"])
+
+
+def cash_mean(mk, rates, start, end) -> float:
+    """The USD rate's time-weighted average over the bars from start to end, as a yearly fraction."""
+    i0, i1 = mk.window(start, end)
+    return mean_rate(cash_rate(rates, len(mk.index))[i0:i1], mk.dt_years[i0:i1])
+
+
+def cash_pct(s: dict, period: str) -> float | None:
+    """What idle cash earned (the USD policy rate) on average over one of the settings' periods, percent a year."""
+    md = market()
+    if md["market"] is None:
+        return None
+    return 100.0 * cash_mean(md["market"], md["rates"], s[f"{period}_from"], s[f"{period}_to"])
 
 
 def defaults() -> dict:
@@ -111,10 +133,12 @@ def _compute(s: dict, progress) -> dict:
     pairs = tuple(p for p in chosen if any(p in pairs_of[k] for k in keys))
     if not keys:
         raise ValueError("Select at least one strategy and one of the pairs it trades in Settings.")
-    rates = tuple(sorted(s["rates"].items()))
+    rates = md["rates"]
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
     ranges = {"tune": (s["tune_from"], s["tune_to"]), "est": (s["est_from"], s["est_to"]),
               "sim": (s["sim_from"], s["sim_to"])}
+    # Idle cash earns the USD rate; Sharpe and Sortino measure above its average over the same hours.
+    cash = {k: cash_mean(mk, rates, *rg) for k, rg in ranges.items()}
     tuned, frozen = {}, {}
     for k in keys:
         progress(f"Tuning {STRATEGIES[k].name}")
@@ -126,15 +150,15 @@ def _compute(s: dict, progress) -> dict:
         frozen[k] = (label, STRATEGIES[k].grid[rep["labels"].index(label)])
     specs = tuple((k, p, frozen[k][1]) for k in keys for p in pairs_of[k])
     progress("Estimating each strategy–pair's return and risk")
-    assets, est = estimate_stage(mk, frames, specs, rates, ranges["est"], ranges["sim"], ex, ps.cash_rate,
-                                 ps.leverage_cap)
+    assets, est = estimate_stage(mk, frames, specs, rates, ranges["est"], ranges["sim"], ex, ps.leverage_cap)
     progress("Simulating the portfolio")
     sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
     progress("Comparing check intervals")
     sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps)
     progress("Following the same signals blindly")
     steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, portfolio=sim)
-    return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "ex": ex, "ps": ps, "ranges": ranges,
+    return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "cash": cash,
+            "ex": ex, "ps": ps, "ranges": ranges,
             "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep, "steps": steps}
 
 
@@ -153,7 +177,7 @@ def summary(run: Run) -> dict:
         dd = h["drawdown"].to_numpy()
         w = int(np.argmin(dd))
         return {
-            "m": compute_measures(h["ret"].to_numpy(), cash_rate=r["ps"].cash_rate, compound=True),
+            "m": compute_measures(h["ret"].to_numpy(), cash_rate=r["cash"]["sim"], compound=True),
             "stats": trade_stats(trips["net_pnl"].to_numpy(), trips["hours_held"].to_numpy()),
             "final": float(h["equity"].iloc[-1]), "costs": tot["slippage"] + tot["commission"],
             "dd": {"deepest": float(dd[w] * 100), "date": h.index[w], "days": longest_underwater(dd) / 24.0,
@@ -175,7 +199,7 @@ def exposure(run: Run):
 def sweep_rows(run: Run) -> list[dict]:
     def make():
         rows = []
-        cash = run.result["ps"].cash_rate
+        cash = run.result["cash"]["sim"]
         for hrs, rr in run.result["sweep"].items():
             hh = rr["hourly"]
             mm = compute_measures(hh["ret"].to_numpy(), cash_rate=cash, compound=True)
@@ -294,13 +318,13 @@ def versus_blind(run: Run) -> dict:
 
 
 def cash_path(run: Run):
-    """Equity if the capital had sat as idle cash: the cash rate on all of it, for the clock time each bar covers,
+    """Equity if the capital had sat as idle cash: the USD rate on all of it, for the clock time each bar covers,
     exactly as the simulation credits interest on idle equity."""
     def make():
         r = run.result
         mk = market()["market"]
         s0, s1 = mk.window(*r["ranges"]["sim"])
-        growth = 1.0 + r["ps"].cash_rate * mk.dt_years[s0:s1].copy()
+        growth = 1.0 + accrued(cash_rate(r["rates"], len(mk.index)), mk.dt_years)[s0:s1]
         growth[0] = 1.0  # the first bar earns nothing, as in the simulation
         return pd.Series(r["ps"].capital * np.cumprod(growth), index=mk.index[s0:s1])
     return _cached(run, "cash_path", make)

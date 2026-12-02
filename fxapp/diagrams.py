@@ -116,7 +116,7 @@ def loop(s: dict) -> str:
                                   (f"fills at the bar's open: {s['commission_pct']:g}% + that hour's slippage", "dg-sub")])
     b += _edge([(mx, 564), (mx, 597)])
     b += _box(left, 598, mw, 52, [("Hold to the next bar", "dg-title"),
-                                  (f"carry accrues · {stop} · idle cash earns {s['cash_pct']:g}%", "dg-sub")])
+                                  (f"carry accrues · {stop} · idle cash earns the USD rate", "dg-sub")])
     b += _edge([(mx, 650), (mx, 675)])
     b += _box(left, 676, mw, 44, [("Record equity, drawdown, trades and fills", "dg-title")])
     b += _edge([(left, 698), (40, 698), (40, 35), (left - 2, 35)], dashed=True)

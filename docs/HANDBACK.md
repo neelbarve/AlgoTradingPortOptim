@@ -2,7 +2,7 @@
 
 For Neel, 30 Nov 2026. Your handover of 25 Nov (commit `bca0cdc`) is in
 `docs/Team_Handover.pdf`. This is the short version of what changed since. `docs/CHANGES.md` has
-every change in depth, entries 1–31.
+every change in depth, entries 1–34.
 
 The next step is yours: building strategies on top of this. Start with
 [`docs/STRATEGY_GUIDE.md`](STRATEGY_GUIDE.md).
@@ -13,12 +13,15 @@ The next step is yours: building strategies on top of this. Start with
   - Run it with `python run_fxapp.py`, or build `dist/FXPortfolio/FXPortfolio.exe`.
   - The Streamlit page is gone. So are Nelstein1, its robustness study and the seasonality
     models. All of it is in the git history (last in commit `1d6c8f1`).
-- **The default run** is SMA, MACD, SMA x MACD and Carry on the five pairs:
-  - $99,696.20 (−0.30%), Sharpe −0.26, max drawdown 19.56%;
-  - 317 trades, 975 fills, $15,208.72 in costs.
-  - Only Carry on EUR/USD and USD/JPY and SMA x MACD on USD/JPY send signals to the portfolio. Every other strategy–pair's
+- **The default run** is SMA, MACD, SMA x MACD and Carry on the five pairs, with the real
+  policy rates (entry 34):
+  - $127,895.91 (+27.90%), Sharpe 0.77, max drawdown 11.18%;
+  - 242 trades, 607 fills, $14,144.17 in costs.
+  - Only SMA x MACD and Carry on USD/JPY send signals to the portfolio. Every other strategy–pair's
     expected return, after costs and the cash its margin gives up, is below zero, and a
-    strategy–pair like that sends no signals at all (entry 25).
+    strategy–pair like that sends no signals at all (entry 25). Carry on EUR/USD misses by
+    0.4 bp a trade, and it lost $18,319.64 in the simulation when it qualified, so most of the
+    gain over the placeholder rates is that one strategy–pair dropping out.
 - **Your handover's default** (all four strategies) ended at $79,706 (−20.3%). The app can't
   reproduce that number, because Nelstein1 is gone and the rules below changed. To compare
   against your code, run commit `bca0cdc`.
@@ -39,6 +42,7 @@ strategies; the last row is the desktop app's default (three strategies).
 | The desktop app's default: SMA, MACD and Carry (entries 9–23) | $99,839.92 (−0.16%) |
 | Strategy–pairs with an expected return at or below zero send no signals, so they no longer set off rebalances that resize the held positions (entry 25) | $99,665.06 (−0.33%) |
 | SMA x MACD added; it qualifies on USD/JPY (entry 32) | $99,696.20 (−0.30%) |
+| Real interest rates: each central bank's policy rate, day by day, for carry; idle cash earns the USD rate, which is also the cash hurdle in the estimates and in Sharpe and Sortino (entry 34). Carry on EUR/USD no longer qualifies | $127,895.91 (+27.90%) |
 
 ## Code changes that matter when building strategies
 
@@ -66,6 +70,13 @@ strategies; the last row is the desktop app's default (three strategies).
   receives it as `downside=`; a replacement optimizer should accept extra keyword arguments.
 - **The engine's own trades (entry 29)** have `avg_cost`, and `res.hourly` has `breakeven`.
   Optional for a strategy that writes its own `backtest()`.
+- **Interest rates are data (entry 34).** `ratesdata/policy_rates.csv` holds each central
+  bank's policy rate changes since 2000 (`tools/fetch_rates.py` rebuilds it). The `rates` a
+  strategy receives are now one value per bar (`rates["USD"][i]`), and `carry_diff(pair, rates)`
+  returns the gap bar by bar; constants still work. `PLACEHOLDER_RATES` and the cash-rate
+  setting are gone: idle cash earns the USD rate (`fxsim.rates.cash_rate`), and
+  `PortfolioSettings`, `TuningSettings` and `PipelineConfig` no longer take `cash_rate` or
+  `rates`. `run_pipeline` loads the history unless you pass `rates=`.
 - **Files moved.**
   - Your handover is in `docs/`.
   - What Moves FX (HTML and PDF) and the news sources are in `research/`.
@@ -75,7 +86,8 @@ strategies; the last row is the desktop app's default (three strategies).
 
 - **Pages:** Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy trades, Tuning,
   Estimation, Data and Studies, plus Settings and About.
-- **Settings** apply when you press "Run with these settings". A run takes about half a minute
+- **Settings** apply when you press "Run with these settings". Interest rates aren't a setting
+  any more; the Data page charts them. A run takes about half a minute
   and is kept, so moving between pages is instant.
 - **About** has two diagrams of how a run works and states every rule once.
 - **Gains are green and losses red** in tiles, tables, notes and chart hovers; the sign stays in the number. In the tables, buy and long are blue, sell and short amber.
@@ -83,13 +95,14 @@ strategies; the last row is the desktop app's default (three strategies).
   buys, circles for sales, crosses for stops; hover a day for its trades and what each sale
   realized; daily when zoomed out, hourly when zoomed in under 45 days.
 - **Optimizer** starts with what the optimizer was worth: the portfolio against a blind book that
-  follows the same signals with the leverage cap split equally ($99,696.20 against $91,153.61 on
-  the default run), split by cause, with every signal's P&L in both books.
+  follows the same signals with the leverage cap split equally ($127,895.91 against $121,870.05
+  on the default run), split by cause, with every signal's P&L in both books.
 - **Formulas.** The ƒx button beside every metric opens the formula behind it, filled in with
   this run's numbers.
 - **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).
 - **Light | Dark** switch in the header.
-- **Data.** Not in the repo. Your five candle files go in `currencydata_raw/` as before.
+- **Data.** The candle files are not in the repo: your five go in `currencydata_raw/` as before.
+  The policy rates are in the repo, in `ratesdata/`.
 
 ## Open items worth knowing
 
@@ -100,7 +113,11 @@ The full list is in `docs/OPEN_ITEMS.md`.
 - **Per-trade estimates mix holding times (P6).** MACD trades last hours and Carry trades last
   days. The most-reward and least-risk objectives add their per-trade numbers as if they were
   comparable.
-- **Interest rates are constant placeholders,** so carry numbers are only indicative.
+- **Carry and cash use policy rates.** A broker's overnight financing adds its own spread,
+  which isn't modelled.
+- **Which strategy–pairs get money is decided inside the noise (P15).** The deciding estimates
+  are all within one standard error of zero, and one of them crossing zero moved the default
+  run by about $25,800.
 - **The October plan's open decisions,** D4–D8 and D10–D12, each have a working rule in the
   code, listed there.
 

@@ -13,7 +13,8 @@ Execution rules (shared by tuning, estimation and the portfolio's signals):
   slippage proportional to the pair's volatility expected for that hour of
   the day (`fxsim.data.hourly_vol`).
 - Open positions accrue carry on their USD notional for the time elapsed
-  between bars, so weekends are included.
+  between bars, so weekends are included, at the rate gap in effect at the
+  earlier bar (the rates change over time: fxsim.rates).
 - P&L is earned in the quote currency and converted to USD at the current rate.
 """
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ import pandas as pd
 
 from .config import COMMISSION_PCT, SLIP_VOL_MULT, TRAIL_STOP_PCT
 from .data import Market
+from .rates import per_bar
 
 TRADE_COLUMNS = [
     "pair", "direction", "entry_i", "exit_i", "entry_time", "exit_time",
@@ -49,16 +51,20 @@ def run_backtest(
     target_pct: float = 0.0,
     commission_pct: float = COMMISSION_PCT,
     slip_vol_mult: float = SLIP_VOL_MULT,
-    carry_diff_pct: float = 0.0,
+    carry_diff_pct: float | np.ndarray = 0.0,
 ) -> BacktestResult:
-    """Simulate bars [i0, i1). Each trade is sized at `notional` USD."""
+    """Simulate bars [i0, i1). Each trade is sized at `notional` USD.
+
+    carry_diff_pct: base minus quote interest rate, percent a year, as one value per bar of the market
+    (strategies.carry_diff on the policy rates) or a constant.
+    """
     p = market.pairs[pair]
     o, h, l, c, q, vol = p.open, p.high, p.low, p.close, p.q_usd, p.vol
     dt = market.dt_years
     index = market.index
     comm = commission_pct / 100.0
     trail = trail_pct / 100.0
-    carry_rate = carry_diff_pct / 100.0
+    carry_rate = per_bar(carry_diff_pct, len(index)) / 100.0
 
     n = i1 - i0
     pnl = np.zeros(n)
@@ -100,7 +106,7 @@ def run_backtest(
 
         # Carry for the time since the previous bar, on the notional held.
         if pos != 0:
-            cr = units * mark * q[i - 1] * pos * carry_rate * dt[i]
+            cr = units * mark * q[i - 1] * pos * carry_rate[i - 1] * dt[i]
             bar += cr
             t_carry += cr
 

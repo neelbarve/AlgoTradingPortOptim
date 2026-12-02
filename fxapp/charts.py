@@ -178,8 +178,7 @@ def finish(fig: go.Figure, name: str, mode: str, height: int, yprefix: str = "",
 
 # ---- The charts ------------------------------------------------------------------------------------------
 def _cash_line(run, mode, t0, t1):
-    s = run.settings
-    return {"name": f"Idle cash at {s['cash_pct']:g}%", "series": on_grid(compute.cash_path(run), mode, t0, t1)}
+    return {"name": "Idle cash at the USD rate", "series": on_grid(compute.cash_path(run), mode, t0, t1)}
 
 
 def _equity(fig, book, color, sim, mode, t0, t1, visible=True):

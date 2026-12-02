@@ -38,7 +38,8 @@ needs the `_internal` folder beside it: an exe moved or copied out of it fails w
 "python314.dll not found". For a desktop icon, make a shortcut to it instead. (The
 build deletes PyInstaller's working copy in `build/` for the same reason.) The candle files are bundled; a
 `currencydata_raw` folder placed next to the exe is used instead. The exe takes
-the same `--no-window --port` options. Its icon is the app's logo,
+the same `--no-window --port` options. A `ratesdata` folder next to the exe
+likewise replaces the bundled rates file. Its icon is the app's logo,
 `fxapp/assets/favicon.ico`; `python tools/make_logo.py` redraws that and
 `fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
@@ -64,8 +65,18 @@ There is no list of pairs to edit: every file named `<PAIR>_1h_*.csv` is a pair,
 and the pair's two currencies are read from its six-letter name. A strategy
 trades the pairs its file lists (below), so a new pair is traded once a strategy
 lists it. The data folder now holds EUR/USD, GBP/USD, AUD/USD, USD/CAD and
-USD/JPY, and every strategy lists all five. A currency with no placeholder
-interest rate starts at 0% in Settings.
+USD/JPY, and every strategy lists all five.
+
+Interest rates are each central bank's policy rate, day by day as it was, in
+`ratesdata/policy_rates.csv` (kept in the repository): one row per change, with
+the currency, the date it took effect and the new rate in % a year. A rate holds
+from 00:00 UTC on its date until the next change. Carry accrues at the gap
+between a pair's two rates, and idle cash earns the USD rate. The file covers
+USD, EUR, GBP, JPY, CHF, AUD, NZD, CAD, SEK and NOK from 2000; a currency not in
+it counts as 0%. `python tools/fetch_rates.py` rebuilds it from the BIS central
+bank policy rates (the Fed's target-range midpoint, Bank Rate, the RBA cash rate,
+the BoC overnight target, the BoJ policy rate and the others) and the ECB's
+deposit facility rate for EUR. Only that tool goes online; a run reads the file.
 
 Gaps are not filled in. Weekends and holidays (Christmas, New Year's Day) have
 no bars, so nothing is signalled or traded then. An hour missing from any pair
@@ -123,14 +134,16 @@ those pairs. A strategy with its own state or stops subclasses `Strategy` and im
 ```python
 from fxsim.data import align, build_market, load_available
 from fxsim.pipeline import PipelineConfig, run_pipeline
-from fxsim.config import PLACEHOLDER_RATES
 
 frames = align(load_available()); market = build_market(frames)
-cfg = PipelineConfig(strategies=("sma", "macd", "carry"), pairs=tuple(frames),
-                     rates=tuple(PLACEHOLDER_RATES.items()), tune_range=("2020-07-01", "2022-12-31"),
-                     est_range=("2023-01-01", "2023-12-31"), sim_range=("2024-01-01", "2025-06-30"))
+cfg = PipelineConfig(strategies=("sma", "macd", "sma_macd", "carry"), pairs=tuple(frames),
+                     tune_range=("2020-07-01", "2022-12-31"), est_range=("2023-01-01", "2023-12-31"),
+                     sim_range=("2024-01-01", "2025-06-30"))
 result = run_pipeline(market, frames, cfg)
 ```
+
+The rates are the policy-rate history by default. `run_pipeline(..., rates={"USD": 4.33, "EUR": 2.0, ...})`
+runs on constants instead (% a year; one value per bar also works), and idle cash then earns the USD one.
 
 ## Layout
 
@@ -141,7 +154,8 @@ fxapp/               the desktop app (Plotly Dash)
 fxsim/               the engine: data, strategies, tuning, estimation, optimizer, portfolio
 docs/                the working documents below, the team handover, and the plan (kept local)
 research/            What Moves FX (HTML and PDF) and the news sources behind it
-tools/               make_logo.py
+tools/               make_logo.py, fetch_rates.py
+ratesdata/           policy_rates.csv: each central bank's policy rate changes since 2000
 currencydata_raw/    the candle files (kept local)
 build/, dist/        build output (kept local)
 ```
@@ -168,10 +182,11 @@ The code:
 | File | What it does |
 |---|---|
 | `fxsim/data.py` | Finds the pairs from the candle files' names, loads them and aligns them on one time grid |
+| `fxsim/rates.py` | Reads the policy-rate history and puts each currency's rate on the bar clock; the cash rate (USD) and its averages |
 | `fxsim/pipeline.py` | The stages and their replaceable pieces; `run_pipeline` chains them; `optimizer_steps` compares the portfolio with a blind book that follows the same signals without the optimizer |
-| `fxsim/strategies/` | Strategy blocks (SMA crossover, MACD crossover, trend-filtered carry), registered automatically; each lists the pairs it trades |
+| `fxsim/strategies/` | Strategy blocks (SMA crossover, MACD crossover, SMA x MACD, trend-filtered carry), registered automatically; each lists the pairs it trades |
 | `fxsim/runner.py` | Backtests any registered block by key |
-| `fxsim/engine.py` | Backtest engine: next-open fills, trailing stop, transaction cost, volatility-scaled slippage, carry, USD conversion |
+| `fxsim/engine.py` | Backtest engine: next-open fills, trailing stop, transaction cost, volatility-scaled slippage, carry at each hour's rate gap, USD conversion |
 | `fxsim/measures.py` | Return, risk and ratio measures, drawdown, trade statistics |
 | `fxsim/tuning.py` | Grid search with walk-forward optimization and K-fold cross-validation |
 | `fxsim/estimation.py` | Per-trade expected return and risk for each asset |
@@ -181,6 +196,7 @@ The code:
 | `run_fxapp.py` | Starts the desktop app in its own window (or `--no-window --port N`) |
 | `FXPortfolio.spec` | PyInstaller build of the standalone app (`dist/FXPortfolio/FXPortfolio.exe`) |
 | `tools/make_logo.py` | Draws the app's logo: `fxapp/assets/logo.svg` and `fxapp/assets/favicon.ico` (tab, window and exe icon) |
+| `tools/fetch_rates.py` | Rebuilds `ratesdata/policy_rates.csv` from the BIS and the ECB |
 | `research/What_Moves_FX.html` | Research report: which news moves FX, when, in which direction, with checks on our hourly data. Download it and open it in a browser; `What_Moves_FX.pdf` is a printable copy, and `news_research_sources.txt` lists the papers and links behind it |
 
 The app's About page has two diagrams of how a run works and states every rule once.
@@ -189,5 +205,5 @@ Execution defaults (0.01% transaction cost per fill, 2.5% trailing stop,
 slippage proportional to the volatility expected for each hour of the day,
 rebalance check every 4 hours)
 are in `fxsim/config.py` and can
-be changed in the app's Settings. Interest rates there are placeholders, not
-data.
+be changed in the app's Settings. Interest rates are not a setting: they are the
+policy-rate history above, charted on the app's Data page.

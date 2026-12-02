@@ -5,7 +5,7 @@ from .. import compute
 from .. import formulas as F
 from .. import theme as T
 from ..components import card, graph, grid, metric, page, signed, simple_table, tiles
-from fxsim.measures import MEASURES, compute_measures
+from fxsim.measures import MEASURES
 
 
 def layout(run):
@@ -25,7 +25,7 @@ def layout(run):
         frozen = r["frozen"][k][0]
         pick = rep["pick"]
         wf, folds = rep["wf"], rep["folds"]
-        oos = compute_measures(rep["oos"].to_numpy(), cash_rate=s["cash_pct"] / 100)[s["measure"]] if len(rep["oos"]) else None
+        oos = rep["oos_score"] if len(rep["oos"]) else None
         above = int((wf["Out-of-sample"] > 0).sum()) if len(wf) else 0
         wf_fig = T.bars([str(x) for x in wf["Test from"]], [{"name": "In-sample", "y": list(wf["In-sample"]), "color": T.BLUE, "signed": is_return},
                                                             {"name": "Out-of-sample", "y": list(wf["Out-of-sample"]), "color": T.ORANGE,

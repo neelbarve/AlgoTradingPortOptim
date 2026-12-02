@@ -55,7 +55,7 @@ def layout(run):
     return page(
         "Per-trade estimates",
         f"Each asset is one strategy on one pair. Its expected return is the mean of its per-trade returns after costs over the "
-        f"estimation period ({r['ranges']['est'][0]} to {r['ranges']['est'][1]}), less the cash interest its margin gives up; its "
+        f"estimation period ({r['ranges']['est'][0]} to {r['ranges']['est'][1]}), less the cash interest its margin gives up (the USD policy rate, hour by hour, while each trade was open); its "
         "risk is the standard deviation of its per-trade returns, and its downside deviation (what the best-Sortino objective "
         "uses) counts only the trades that fell short after costs and cash. The estimates stay fixed during the simulation, "
         "and only assets above zero can get money.",
@@ -68,6 +68,6 @@ def layout(run):
                            metric("Standard error", "est_se", ctx),
                            metric("Win rate", "est_win_rate", ctx), metric("Hours held", "est_hours", ctx),
                            "Signals in simulation", "Gets money"], rows),
-             note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades has a rate gap "
-                  "under the carry minimum."),
+             note=f"Basis points per trade. {ok} of {len(est)} strategy–pairs get money. A strategy–pair with no trades had a rate gap "
+                  "under the carry minimum all period."),
     )

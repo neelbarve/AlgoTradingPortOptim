@@ -3,9 +3,10 @@
 A running list of questions and problems found while reading the project (started 28 Nov 2026).
 When an item is settled, it moves to **Resolved** with its answer.
 
-Brought up to date on 1 Dec against the desktop app and its default run: SMA, MACD and Carry on
-the five pairs with data, plus SMA x MACD (entry 32): $99,696.20 (−0.30%), Sharpe −0.26, 317 trades and 975 fills. Some notes
-below quote the run before SMA x MACD ($99,665.06, 128 trades).
+Brought up to date on 1 Dec against the desktop app and its default run: SMA, MACD, SMA x MACD and
+Carry on the five pairs with data, on the real policy rates (entry 34): $127,895.91 (+27.90%),
+Sharpe 0.77, 242 trades and 607 fills. Figures marked "placeholder-rate run" are from the runs
+before entry 34 ($99,696.20 with SMA x MACD, $99,665.06 and 128 trades before it).
 
 ## Questions
 
@@ -21,25 +22,24 @@ for reference.
      clock and optimize with its covariance matrix. This also puts hour-long and week-long trades
      on one time scale.
   2. Choose tuned parameters by walk-forward instead of the K-fold mean (P5). Done 29 Nov.
-  3. Real interest rates for carry (needs a source of historical policy rates). The rates are
-     still constant placeholders, and Carry is the only strategy that gets money on defaults.
+  3. Real interest rates for carry. Done 1 Dec (entry 34): each central bank's policy rate, day
+     by day, from the BIS and the ECB, and idle cash earns the USD rate.
   4. Look for a strategy that makes money, after 1–3, since they change every number.
 - **Q5 Open decisions.** D4–D8 and D10–D12 from the October plan
   (`Simulated FX Strategy Portfolio Implementation Plan.pdf`, in `docs/`, git-ignored).
   What the code does now, and how often it comes up in the default run:
   - D4 Opposite signals on one pair: only the side with the higher estimated return may be held;
-    the account nets to one position per pair. It never comes up on defaults: only Carry on
-    EUR/USD and USD/JPY get money, one strategy per pair, and all 128 trades close by their own
-    signal (124) or the trailing stop (4). Under Neel's four-strategy default, all 382 trades the
-    optimizer closed were closed by this rule.
+    the account nets to one position per pair. It comes up on defaults, since SMA x MACD and Carry
+    both trade USD/JPY: 4 SMA x MACD shorts were closed at a check ("rebalanced out"), and 9 of
+    the 11 SMA x MACD signals given no weight were shorts opened while Carry was long. Under
+    Neel's four-strategy default, all 382 trades the optimizer closed were closed by this rule.
   - D5 Drawdown in the optimizer: not used; drawdown and CVaR are only for tuning and reports.
   - D6 Slippage in the optimizer: since 29 Nov (`CHANGES.md` entry 6), every objective works
     from each trade's expected return *after* costs, so a trade's entry and exit costs are in
     the estimate. Max-reward and min-risk also subtract the cost of resizing a position already
     held (not of opening a new one), so the horizon is one trade. Resizes under the minimum trade
     size are skipped. Before that change the estimate was before costs: 4 of the 9 strategy–pairs
-    that got money were negative after costs. On today's defaults 3 of 20 qualify (SMA x MACD on USD/JPY, and Carry on
-    EUR/USD and USD/JPY).
+    that got money were negative after costs. On today's defaults 2 of 20 qualify (SMA x MACD and Carry on USD/JPY).
   - D7 Unreachable objective: keep current positions and flag the rebalance. None of the default
     run's rebalances is flagged.
   - D8 Size under a ratio objective: hold at the leverage cap, or the currency cap if it binds
@@ -83,6 +83,10 @@ for reference.
       equity on average.
     - The "hours above the cap" on Portfolio (EUR 232, JPY 284) are price drift between checks,
       the same drift that takes leverage above 2×. The cap never changed an order.
+    - The figures above are from the placeholder-rate run. On real rates (entry 34) the portfolio
+      holds only USD/JPY: something is held in 6,743 of 9,323 hours, long the dollar in 80% of
+      them (SMA x MACD sometimes holds the short side), at 1.98× equity on average. JPY's net
+      exposure is above the cap in 2,128 hours, much as leverage is above 2× in 2,046.
   - **Options raised.** A cap on net dollar exposure (in the default run it would bind whenever
     anything is held, since every position leans the same way on the dollar); a per-pair cap
     below the leverage cap (at 1× it would bind in 6,056 of the 6,088 hours); co-movement in the
@@ -91,15 +95,35 @@ for reference.
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
 - **P14 Carry's trend filter flickers (found 1 Dec).**
-  - The 45 signals the portfolio never held were all Carry signals of 1 to 3 hours: 22 short
-    EUR/USD and 23 long USD/JPY. Each closed on the strategy's own exit before the next 4-hour check.
-  - The blind book bought every one, and every one lost: −$10,500.95 in total, $2,418.47 of it
-    costs. The Optimizer page records this as their missed P&L (`CHANGES.md` entry 27).
+  - On the placeholder-rate run, the 45 signals the portfolio never held were all Carry signals
+    of 1 to 3 hours: 22 short EUR/USD and 23 long USD/JPY. Each closed on the strategy's own exit
+    before the next 4-hour check. The blind book bought every one, and every one lost:
+    −$10,500.95 in total, $2,418.47 of it costs. The Optimizer page records this as their missed
+    P&L (`CHANGES.md` entry 27).
   - They cluster in the same sessions: four on USD/JPY on 18 Mar 2024, and more on 19 Sep 2024,
     13 Feb, 17 Mar and 25 Apr 2025. The filter switches on and off around its threshold.
+  - On real rates (entry 34), 47 signals are never held. 22 are Carry USD/JPY signals of 1 to 3
+    hours that closed before a check (−$5,315.47 in the blind book). The other 25 are SMA x MACD
+    on USD/JPY: 14 closed before a check (−$6,204.68) and 11 got no weight (−$4,028.65; D4 above).
+    Missed P&L in all: −$15,548.80.
   - The portfolio avoids them only because they close before a check. A minimum time held, or a
     band the trend must clear before the signal switches, would stop Carry sending them. Not
     measured yet.
+- **P15 Which strategy–pairs get money rests on estimates inside their own noise (found 1 Dec).**
+  - A strategy–pair sends signals when its 2023 estimate is above zero (entry 25). The estimates
+    that decide it are all within one standard error of zero:
+
+    | Strategy–pair | Estimate per trade | Standard error | Trades |
+    |---|---|---|---|
+    | Carry · USD/JPY | +6.78 bp | 11.97 bp | 63 |
+    | SMA x MACD · USD/JPY | +0.75 bp | 4.62 bp | 136 |
+    | Carry · EUR/USD | −0.45 bp | 9.17 bp | 47 |
+
+  - It matters. With real rates (entry 34), Carry on EUR/USD moved 1.1 bp across zero and the
+    default run moved by about $25,800, most of its jump from $99,696.20 to $127,895.91.
+  - Options: require the estimate to clear some standard errors, shrink estimates toward zero by
+    their noise, estimate over a longer period than one year, or let the optimizer size by
+    confidence. Not measured yet.
 
 ### App
 

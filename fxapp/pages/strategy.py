@@ -44,9 +44,9 @@ def body(run, key, period, pair):
     r = run.result
     s = compute.STRATEGIES[key]
     runs = compute.strategy_runs(run, key, period)
-    cash = r["ps"].cash_rate
+    cash = r["cash"][period]
     notional = r["ex"].notional
-    ctx = F.context(run.settings, "strategy")
+    ctx = F.context(run.settings, "strategy", period)
     series, rows = [], []
     for p, res in runs.items():
         tr, hr = res.trades, res.hourly
@@ -72,11 +72,11 @@ def one_pair(run, key, period, pair, res):
     r = run.result
     s = compute.STRATEGIES[key]
     tr, hr = res.trades, res.hourly
-    ctx = F.context(run.settings, "strategy")
+    ctx = F.context(run.settings, "strategy", period)
     title = f"One pair, trade by trade: {s.name} on {T.pair_name(pair)}"
     if tr.empty:
         return card(title, html.P("No trades in this period" + (f": {s.no_trade_hint}." if s.no_trade_hint else "."), className="note"))
-    m = compute_measures(hr["ret"].to_numpy(), cash_rate=r["ps"].cash_rate)
+    m = compute_measures(hr["ret"].to_numpy(), cash_rate=r["cash"][period])
     st = trade_stats(tr["net_pnl"].to_numpy(), tr["hours_held"].to_numpy())
     dd = drawdown_series(hr["equity"].to_numpy(), r["ex"].notional)
     w = int(dd.argmin())

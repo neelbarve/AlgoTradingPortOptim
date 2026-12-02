@@ -12,10 +12,10 @@ in these bodies, so money is written with the dollar sign escaped by a backslash
 import re
 
 from fxsim.config import HOURS_PER_YEAR
-from fxsim.estimation import HOURS_PER_CALENDAR_YEAR
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
 
+from . import compute
 from . import settings as S
 
 # What r_t, E_t and the period mean for each place a measure is taken.
@@ -46,7 +46,7 @@ TRADE_SCOPES = {
 }
 
 H_LINE = r"$H = 6{,}240$: trading hours in a year (24 × 260 weekdays; weekends have no bars)"
-assert HOURS_PER_YEAR == 6240 and HOURS_PER_CALENDAR_YEAR == 8766, "the formula text quotes these numbers"
+assert HOURS_PER_YEAR == 6240, "the formula text quotes this number"
 
 # ---- Return, risk and ratio measures (fxsim/measures.py, compute_measures) ------------------------------
 MEASURE_BODIES = {
@@ -102,7 +102,7 @@ The average loss in the worst 5% of hours, as a positive number.""",
     "sharpe": r"""$$S = \frac{R_{\text{yr}} - c}{\sigma}$$
 
 - $R_{\text{yr}} = (1 + R)^{H/n} - 1$: annualized return, from the total return $R$ (<<R_def>>)
-- $c$: cash rate, <<cash>>% a year (Settings)
+- $c$: the cash rate, the USD policy rate: <<cash>>
 - $\sigma$: annualized standard deviation of hourly returns, $\sqrt{H} \cdot \operatorname{sd}(r_t)$
 - $r_t$: <<r_def>>; $n$: hours in <<span>>
 - <<H_line>>
@@ -111,7 +111,7 @@ The yearly return above cash per unit of yearly volatility. It uses the annualiz
     "sortino": r"""$$\text{Sortino} = \frac{R_{\text{yr}} - c}{\sigma_{\downarrow}}$$
 
 - $R_{\text{yr}} = (1 + R)^{H/n} - 1$: annualized return, from the total return $R$ (<<R_def>>)
-- $c$: cash rate, <<cash>>% a year (Settings)
+- $c$: the cash rate, the USD policy rate: <<cash>>
 - $\sigma_{\downarrow} = \sqrt{H} \cdot \sqrt{\tfrac{1}{n} \sum_t \min(r_t, 0)^2}$: downside deviation; every hour counts, a gain as zero
 - $r_t$: <<r_def>>; $n$: hours in <<span>>
 - <<H_line>>""",
@@ -181,13 +181,12 @@ In basis points: 1 bp = 0.01%."""),
 - $N$: the strategy–pair's trades in the estimation period
 
 In basis points: 1 bp = 0.01%."""),
-    "est_excess": ("Expected return after costs and cash", r"""$$\mu = \bar{x} - c \cdot \frac{1}{L} \cdot \frac{\bar{h}}{8{,}766}$$
+    "est_excess": ("Expected return after costs and cash", r"""$$\mu = \bar{x} - \frac{1}{L} \cdot \bar{c}, \qquad \bar{c} = \frac{1}{N} \sum_{i=1}^{N} c_i$$
 
 - $\bar{x}$: mean return per trade after costs
-- $c$: cash rate, <<cash>>% a year (Settings)
+- $c_i$: <<c_i>>
 - $1/L$: margin posted per dollar of notional, with $L$ = the leverage cap, <<cap>>×, so <<margin>>
-- $\bar{h}$: average clock hours a trade is held
-- $8{,}766$: clock hours in a year (365.25 × 24)
+- $N$: the strategy–pair's trades in the estimation period
 
 The second term is the cash interest the margin gives up while a trade is open. Only strategy–pairs with $\mu > 0$ can get money, and $\mu$ is the reward the optimizer uses."""),
     "est_std": ("Standard deviation per trade", r"""$$s = \sqrt{\frac{1}{N-1} \sum_{i=1}^{N} \left(g_i - \bar{g}\right)^2}$$
@@ -196,10 +195,11 @@ The second term is the cash interest the margin gives up while a trade is open. 
 - $\bar{g}$: their mean
 
 Measured before costs. It is the risk $\sigma$ the optimizer uses."""),
-    "est_downside": ("Downside deviation per trade", r"""$$\delta = \sqrt{\frac{1}{N} \sum_{i=1}^{N} \min(y_i,\, 0)^2}, \qquad y_i = x_i - c \cdot \frac{1}{L} \cdot \frac{h_i}{8{,}766}$$
+    "est_downside": ("Downside deviation per trade", r"""$$\delta = \sqrt{\frac{1}{N} \sum_{i=1}^{N} \min(y_i,\, 0)^2}, \qquad y_i = x_i - \frac{1}{L} \cdot c_i$$
 
 - $x_i$: trade $i$'s return after slippage and transaction costs, carry included, ÷ notional
-- $c$: cash rate, <<cash>>% a year; $1/L$ = <<margin>>: margin per dollar of notional; $h_i$: clock hours trade $i$ was held
+- $c_i$: <<c_i>>
+- $1/L$ = <<margin>>: margin per dollar of notional
 - $N$: the strategy–pair's trades in the estimation period
 
 The $y_i$ average to the expected return after costs and cash, $\mu$. Every trade counts; one that made money counts as zero. It is the risk the best-Sortino objective uses."""),
@@ -219,11 +219,12 @@ The chart's bars run from $\mu - 2\,\text{SE}$ to $\mu + 2\,\text{SE}$, where $\
 - $N$: the strategy–pair's trades in the estimation period"""),
     "est_chart": ("Expected return against risk", r"""Each point is one strategy–pair:
 
-$$x = s, \qquad y = \mu = \bar{x} - c \cdot \frac{1}{L} \cdot \frac{\bar{h}}{8{,}766}, \qquad \text{bars: } \mu \pm 2\,\frac{s}{\sqrt{N}}$$
+$$x = s, \qquad y = \mu = \bar{x} - \frac{1}{L} \cdot \frac{1}{N} \sum_{i=1}^{N} c_i, \qquad \text{bars: } \mu \pm 2\,\frac{s}{\sqrt{N}}$$
 
 - $s$: standard deviation per trade, before costs
-- $\bar{x}$: mean return per trade after costs; $c$: cash rate, <<cash>>% a year; $1/L$ = <<margin>>
-- $\bar{h}$: average clock hours held; $N$: trades in the estimation period
+- $\bar{x}$: mean return per trade after costs; $1/L$ = <<margin>>
+- $c_i$: <<c_i>>
+- $N$: trades in the estimation period
 
 Filled points have $\mu > 0$ and can get money."""),
 }
@@ -351,9 +352,27 @@ TUNING_BODIES = {
 }
 
 
-def context(s: dict, basis: str = "portfolio") -> dict:
-    """The numbers a formula quotes, from a run's settings."""
-    return {"basis": basis, "cash": f"{s['cash_pct']:g}", "notional": rf"\${S.execution(s).notional:,.2f}",
+PERIOD_NAMES = {"tune": "the tuning period", "est": "the estimation period", "sim": "the simulation"}
+
+
+def _cash_text(s: dict, period: str | None) -> str:
+    """How a Sharpe or Sortino's cash rate reads: the USD policy rate's average over the hours measured."""
+    if period is None:  # tuning scores each window against cash over that window
+        return "its average over the hours scored, so each window has its own (Data page)"
+    avg = compute.cash_pct(s, period)
+    if avg is None:
+        return "its average over the same hours (Data page)"
+    return f"{avg:.2f}% a year on average over {PERIOD_NAMES[period]} (Data page)"
+
+
+def context(s: dict, basis: str = "portfolio", period: str | None = None) -> dict:
+    """The numbers a formula quotes, from a run's settings. period: the settings' period that a "strategy" basis
+    measures (the Strategy trades page's choice); a "portfolio" basis is the simulation."""
+    period = "sim" if basis == "portfolio" else period if basis == "strategy" else None
+    est = compute.cash_pct(s, "est")
+    c_i = ("what a dollar of idle cash earned at the USD policy rate while trade $i$ was open, hour by hour"
+           + (f"; the rate averaged {est:.2f}% a year over the estimation period" if est is not None else ""))
+    return {"basis": basis, "cash": _cash_text(s, period), "c_i": c_i, "notional": rf"\${S.execution(s).notional:,.2f}",
             "cap": f"{s['leverage_cap']:g}", "margin": f"{1 / s['leverage_cap']:g}", "expo": f"{s['expo_cap']:g}",
             "risk_cap": f"{s['risk_cap_pct']:g}", "floor": f"{s['floor_pct']:g}", "measure": s["measure"],
             "objective": s["objective"], "P": str(len(s["pairs"] or [])), "folds": str(s["folds"]),

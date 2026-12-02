@@ -1949,3 +1949,133 @@ these numbers as they are.
 - **How it was checked.** In headless Edge at 1440 and 1000px wide: 8 tiles in 2 rows of 4, no text
   overflow, no JavaScript errors; at 560px, 4 rows of 2. The exe rebuilt.
 
+### 34. Real interest rates: each central bank's policy rate, day by day
+
+- **Why.** Austin: "Real interest rates for Carry, both historic timeseries and forward projection
+  of the current rate held constant." Asked which projection he meant, he settled on history
+  only ("we just need historic data"). He chose central bank policy rates over overnight market
+  rates, and chose that idle cash earn the USD rate's history instead of a constant setting.
+- **The data.** `ratesdata/policy_rates.csv`, in the repository (public data, 661 rows): one row
+  per change, with the currency, the date it took effect and the new rate in % a year.
+  - It covers USD, EUR, GBP, JPY, CHF, AUD, NZD, CAD, SEK and NOK from 2000-01-01 (the rate in
+    effect that day) to the latest decision as fetched on 1 Dec 2026 (SEK, 11 Nov 2026). The
+    extra four currencies mean a new pair's file works with no further step.
+  - The rates (`fxsim.rates.SOURCES`): the Fed's federal funds target range, midpoint; the ECB's
+    deposit facility rate; Bank Rate; the BoJ's short-term policy rate (−0.10% to 20 Mar 2024),
+    then its overnight call rate target (0–0.1% as 0.05%); the SNB policy rate; the RBA cash rate
+    target; the RBNZ official cash rate; the BoC overnight target; the Riksbank and Norges Bank
+    policy rates.
+  - Sources: the BIS central bank policy rates (daily, dataset WS_CBPOL) for all but EUR, and the
+    ECB Data Portal's deposit facility rate for EUR. The BIS euro series is the main refinancing
+    rate until 17 Sep 2024 and the deposit rate after. From 2019 until that switch the
+    refinancing rate ran 0.50 points above the deposit rate, so its 2023 euro rates, the
+    estimation year, would be half a point too high. The deposit rate is what overnight euro money
+    earned throughout (it was −0.50% until July 2022, when the refinancing rate was 0%), and it is
+    the rate the old EUR placeholder (2.00%) stood for.
+  - `python tools/fetch_rates.py` rebuilds the file. Only that tool goes online; a run reads the
+    file. The exe bundles it, and a `ratesdata` folder next to the exe replaces it, as
+    `currencydata_raw` does for the candles.
+- **The rule.** A rate holds from 00:00 UTC on the day it took effect until the next change. On
+  the bar clock each bar has the rate in effect when it opens. Carry and cash for the time since
+  the previous bar accrue at the previous bar's rate, so a weekend accrues at Friday's rate.
+  Before a currency's first row its first rate applies. A currency the file doesn't list counts
+  as 0%, and the Data page says so. History only: after the last change the rate simply stays.
+- **Where the rates are used.**
+  - **Carry**, in the engine and in the portfolio: each hour at that hour's gap between the
+    pair's two rates (was one constant gap per pair).
+  - **The Carry strategy.** The gap at each bar sets its side and whether it clears the
+    0.5-point minimum, so a pair can start or stop trading, or turn around, when a central bank
+    moves. With the placeholders, GBP/USD and AUD/USD never traded and every other pair kept one
+    side.
+  - **Idle cash** earns the USD rate. The Settings box for a cash rate (4%) is gone.
+  - **The estimates' cash hurdle.** Each trade's return, less 1 ÷ the leverage cap × what a
+    dollar of cash earned at the USD rate while that trade was open. It was the cash rate × the
+    average hours held ÷ 8,766; with a constant rate the two are the same.
+  - **Sharpe and Sortino** measure above the USD rate's time-weighted average over the same hours:
+    4.92% over the simulation, 5.07% over the estimation period, 0.77% over the tuning period, and
+    each tuning window or fold its own.
+- **Code.**
+  - New `fxsim/rates.py`: the file's path, `SOURCES`, `load_changes`, `on_clock` (each currency's
+    rate at each bar), `policy_rates(market)`, `cash_rate`, `accrued` and `mean_rate`.
+  - `fxsim/engine.py`: `carry_diff_pct` is one value per bar (a constant still works).
+    `fxsim/strategies/base.py`: `carry_diff` returns the gap bar by bar.
+    `fxsim/strategies/carry.py`: the side and the minimum per bar.
+  - `fxsim/portfolio.py`: carry per asset per bar; interest at the USD rate; `simulate` no
+    longer takes `cash_rate`.
+  - `fxsim/estimation.py`: `cash_while_open(trades, cash, dt)`; `estimate_asset` takes each
+    trade's cash in place of a rate. `HOURS_PER_CALENDAR_YEAR` is gone.
+  - `fxsim/tuning.py`: each window, fold and full-period score above that stretch's cash;
+    `tune` returns `oos_score`, the stitched out-of-sample score.
+  - `fxsim/pipeline.py`: `TuningSettings` and `PortfolioSettings` lose `cash_rate`,
+    `PipelineConfig` loses `rates`, `estimate_stage` loses `cash_rate`, and `run_pipeline` takes
+    `rates=` (the history by default; constants for a what-if). `fxsim/config.py`:
+    `PLACEHOLDER_RATES` is gone.
+  - The app: `compute.py` loads the rates with the candles and keeps each period's average cash
+    rate; `paths.py` finds the file; `settings.py` drops `rates` and `cash_pct` (saved settings
+    that still have them are read without them). Settings shows a note in place of the rate and
+    cash boxes. The Data page has a new card: each currency's policy rate over the data, day by
+    day, with its central bank, the rate used, the source, the changes inside the data's span,
+    the low and high, and the latest in the file. Home's Sharpe tile says the cash rate it is
+    measured above, and the idle-cash line follows the USD rate. About, the diagram, the
+    Estimation text and the ƒx formulas (Sharpe, Sortino, and the three estimate formulas, now
+    with each trade's cash $c_i$) say the same. Unused `.rates` styles removed.
+    `FXPortfolio.spec` bundles `ratesdata/`.
+- **Effect on results.** The default run:
+
+  | | Placeholder rates, cash 4% | Policy rates |
+  |---|---|---|
+  | Final equity | $99,696.20 (−0.30%) | **$127,895.91 (+27.90%)** |
+  | Sharpe | −0.26 | 0.77 |
+  | Max drawdown | 19.56% | 11.18% |
+  | Trades / fills | 317 / 975 | 242 / 607 |
+  | Costs | $15,208.72 | $14,144.17 |
+  | Carry / interest | $5,958.97 / $1,348.66 | $7,705.79 / $2,423.70 |
+  | Blind book | $91,153.61 | $121,870.05 |
+  | Strategy–pairs sending signals | 3 of 20 | 2 of 20: SMA x MACD and Carry on USD/JPY |
+
+  - **Most of the change is one strategy–pair dropping out.** Carry on EUR/USD's 2023 estimate
+    went from +0.68 bp a trade to −0.45 bp. After costs it earns 2.08 bp, not 2.65: from 8 February
+    2023 the real EUR–USD gap (−2.125 points then, narrowing to −1.375 by late September) was
+    smaller than the placeholder's −2.33. Its cash hurdle rose from 1.97 bp to 2.53 bp, at 2023's 5.07% instead of
+    4%. In the simulation it had lost $18,319.64, so without it the portfolio is only USD/JPY.
+  - Forcing it back in, with the real rates, ends at $102,109.79. So about $25,800 of the $28,200
+    gain is Carry on EUR/USD dropping out, and about $2,400 is the real carry and cash on the same
+    trades. With the real carry but cash kept at 4%, it still qualifies and the run ends at
+    $106,831.23.
+  - **The flip is small against the noise.** That estimate's standard error is 9.2 bp, so a
+    1.1 bp move across zero is well inside it. The +27.90% rests on one strategy–pair being just
+    below the line. Recorded as `OPEN_ITEMS.md` P15.
+  - Carry on USD/JPY: +6.78 bp (was +5.92), $21,450.15 in the simulation (was $15,612.99). SMA x
+    MACD on USD/JPY: +0.75 bp, $4,022.07. Tuning picks the same parameters as before for all four
+    strategies.
+  - Rebalancing: 2 hours now has the best Sharpe (0.83, $129,675.80); the default 4 hours gives
+    0.77. Highest expected return ends at $129,636.70.
+- **How it was checked.**
+  - **Nothing else moved.** The committed code with the placeholder rates and cash at 4.33% (the
+    USD placeholder) against the new code with the same constants, given as numbers and as
+    per-bar arrays: the same 317 trades, 981 fills, carry, interest, interval sweep and
+    optimizer steps. Equity agrees within $0.00000002 over 9,323 hours, which is float rounding
+    from taking the cash hurdle per trade.
+  - **82 rate checks** (`rates_checks.py`, in the scratch folder):
+    - the file: its columns, every currency, increasing dates, every row a change, and a 2000-01-01 start;
+    - 12 published decisions;
+    - the step at midnight: USD 5.375% at 23:00 on 18 Sep 2024, 4.875% at 00:00 on the 19th;
+    - engine carry on a flat price, long and short across five rate changes: equal to the
+      notional × the exact integral of the gap, to 1e-9;
+    - cash while a trade is open, and the average cash rate, against the integral of the USD rate;
+    - an account holding nothing compounds at the USD rate, within 2e-5 of continuous compounding;
+    - on all five pairs, the Carry signal is flat while the gap is under 0.5 and otherwise holds the higher-rate side.
+  - **The formula recheck** recomputed every metric from the ƒx formulas, reading the USD rate
+    from the file by its own lookup: 1,363 comparisons, none failed. That covers:
+    - the cash rate over each period;
+    - all 60 strategy runs' Sharpe and Sortino;
+    - all 20 estimates (μ and δ, with each trade's $c_i$);
+    - every tuning window, fold, full-period and stitched score.
+  - **In the browser:**
+    - the HTTP checks;
+    - 246 ƒx overlays;
+    - the chart, colour, side, Optimizer and finalize checks.
+
+    Tests that pinned the old run's figures were updated to the new ones, each checked first
+    against an engine-level run. The Data page's new card and the Settings note were looked at in
+    both themes. The rebuilt exe passed the same checks.

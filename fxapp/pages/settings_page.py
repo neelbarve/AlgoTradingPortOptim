@@ -1,5 +1,5 @@
 """Settings: every control, applied when you run."""
-from dash import ALL, Input, Output, State, dcc, html, no_update
+from dash import Input, Output, State, dcc, html, no_update
 
 from .. import compute
 from .. import formulas as F
@@ -21,7 +21,6 @@ NUMBERS = [  # (field, label, step, help)
     ("embargo", "K-fold: embargo (bars each side of the test block)", 1, ""),
     ("capital", "Starting capital (USD)", 10000, ""),
     ("leverage_cap", "Leverage cap (total notional ÷ equity)", 0.5, ""),
-    ("cash_pct", "Cash rate on idle equity (% a year)", 0.25, ""),
     ("risk_cap_pct", "Risk cap (per-trade std, % of equity)", 0.05, 'Used only by "most reward with risk under a cap".'),
     ("floor_pct", "Reward floor (per-trade return, % of equity)", 0.01, 'Used only by "least risk with reward above a floor".'),
     ("expo_cap", "Max net exposure per currency (× equity)", 0.5, "Applies to non-USD currencies."),
@@ -97,11 +96,11 @@ def form(s: dict) -> list:
                                "next bar's open instead of waiting.", className="help")]
         groups.append(html.Fieldset([html.Legend(title), *extra] + [_num(f, label, step, h, s[f]) for f, label, step, h in fields],
                                     className="card group"))
-    groups.append(html.Fieldset([html.Legend("Interest rates (placeholders)"),
-                                 html.Span("Constant % a year per currency. Not from the dataset; replace with real series.", className="help"),
-                                 html.Div([html.Label([c, dcc.Input(id={"type": "set-rate", "ccy": c}, type="number", value=v, step="any", debounce=True,
-                                                                    className="input")], className="field small")
-                                           for c, v in s["rates"].items()], className="rates")], className="card group"))
+    groups.append(html.Fieldset([html.Legend("Interest rates"),
+                                 html.Span(["Each currency's central bank policy rate, day by day as it was: carry accrues at the "
+                                            "gap between a pair's two rates, and idle cash earns the USD rate. They come from a "
+                                            "file, not from Settings; the ", dcc.Link("Data page", href="/data"),
+                                            " charts them."], className="help")], className="card group"))
     return groups
 
 
@@ -137,17 +136,14 @@ def register(app):
         return formula_content("objective", F.context({**s, "objective": objective}))
 
     @app.callback(Output("active", "data", allow_duplicate=True), Output("url", "pathname", allow_duplicate=True),
-                  Input("set-run", "n_clicks"), [State(f"set-{f}", "value") for f in fields] +
-                  [State({"type": "set-rate", "ccy": ALL}, "value"), State({"type": "set-rate", "ccy": ALL}, "id"),
-                   State("active", "data")], prevent_initial_call=True)
+                  Input("set-run", "n_clicks"), [State(f"set-{f}", "value") for f in fields] + [State("active", "data")],
+                  prevent_initial_call=True)
     def run(n, *values):
         if not n:
             return no_update, no_update
         active = values[-1] or {}
         vals = dict(zip(fields, values[:len(fields)]))
         vals["enter_between"] = "on" in (vals.get("enter_between") or [])
-        rate_values, rate_ids = values[len(fields)], values[len(fields) + 1]
-        vals["rates"] = {i["ccy"]: v for i, v in zip(rate_ids, rate_values) if v is not None}
         new = {**active, **{k: v for k, v in vals.items() if v is not None}}
         new["frozen"] = active.get("frozen", {})
         compute.ensure(new)
