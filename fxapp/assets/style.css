@@ -285,3 +285,19 @@ details.details[open] > summary { margin-bottom: 10px; }
   .control { min-width: 100%; }
   .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Stress test */
+.stress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 18px; margin-top: 12px; }
+.stress-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stress-control { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.stress-label { font-weight: 600; color: var(--ink-2); }
+/* the controls stay in view on the left while the results change on the right */
+.stress-layout { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.stress-layout > .card { position: sticky; top: 112px; max-height: calc(100vh - 124px); overflow-y: auto; }
+.stress-layout .stress-grid { grid-template-columns: 1fr; }
+.stress-layout .control { min-width: 100%; }
+.stress-results { min-width: 0; }
+@media (max-width: 1000px) {
+  .stress-layout { grid-template-columns: 1fr; }
+  .stress-layout > .card { position: static; max-height: none; }
+}

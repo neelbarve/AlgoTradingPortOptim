@@ -25,6 +25,7 @@ from fxsim.rates import accrued, cash_rate, load_changes, mean_rate, on_clock
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
+from fxsim.stress import run_stressed
 
 from . import cache
 from . import settings as S
@@ -391,3 +392,62 @@ def strategy_runs(run: Run, key: str, period: str) -> dict:
         return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex"].kwargs())
                 for p in r["pairs_of"][key]}
     return _cached(run, f"strategy:{key}:{period}", make)
+
+
+# ---- Stress tests (fxsim.stress; the scenarios in fxapp/scenarios.py) ---------------------------------------------
+_STRESS_LOCK = threading.Lock()
+
+
+def stress(run: Run, shock) -> dict:
+    """The portfolio on a shocked market, about two seconds a run; the last 40 shocks are kept per run."""
+    if shock.is_none():
+        return run.result["sim"]
+    memo = run.cache.setdefault("stress", {})
+    if shock not in memo:
+        r, md = run.result, market()
+        sim = run_stressed(md["market"], md["frames"], r["assets"], {k: v[1] for k, v in r["frozen"].items()},
+                           r["rates"], r["ranges"]["sim"], r["ex"], r["ps"], shock)
+        with _STRESS_LOCK:
+            if len(memo) >= 40:
+                memo.pop(next(iter(memo)))
+            memo[shock] = sim
+    return memo[shock]
+
+
+def stress_measures(run: Run, sim: dict, at=None) -> dict:
+    """What a stressed run comes to: return, deepest drawdown, worst day, lowest equity, and the first day's change
+    from the shock on."""
+    h = sim["hourly"]
+    eq = h["equity"]
+    cap = float(run.settings["capital"])
+    daily = eq.resample("1D").last().dropna()
+    day = daily.pct_change().fillna(daily.iloc[0] / cap - 1) * 100
+    t0 = pd.Timestamp(at, tz="UTC") if at else eq.index[0]
+    before = eq[eq.index < t0]
+    start = float(before.iloc[-1]) if len(before) else cap
+    after = eq[(eq.index >= t0) & (eq.index < t0 + pd.Timedelta(days=1))]
+    return {"final": float(eq.iloc[-1]), "ret": (float(eq.iloc[-1]) / cap - 1) * 100,
+            "mdd": float(h["drawdown"].min()) * -100, "worst_day": float(day.min()), "worst_date": day.idxmin(),
+            "low": float(eq.min()), "first_day": (float(after.iloc[-1]) / start - 1) * 100 if len(after) else 0.0}
+
+
+def scenario_results(run: Run, at: str) -> dict:
+    """Every scenario hitting on `at`, worked through in the background (about two seconds each); the page polls this.
+    {"done": n, "total": N, "rows": {scenario id: stress_measures}}."""
+    from .scenarios import FUTURE, PAST, shock_of
+    jobs = run.cache.setdefault("scenarios", {})
+    with _STRESS_LOCK:
+        job = jobs.get(at)
+        if job is None:
+            ids = [x[0] for x in PAST] + [x[0] for x in FUTURE]
+            job = jobs[at] = {"done": 0, "total": len(ids), "rows": {}}
+
+            def work():
+                for sid in ids:
+                    try:
+                        job["rows"][sid] = stress_measures(run, stress(run, shock_of(sid, at)), at)
+                    except Exception:   # one scenario failing leaves the others
+                        traceback.print_exc()
+                    job["done"] += 1
+            threading.Thread(target=work, daemon=True).start()
+    return job
