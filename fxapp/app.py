@@ -65,6 +65,7 @@ def layout():
         dcc.Store(id="theme", data=prefs.theme()),
         dcc.Store(id="chart-pick"),  # a click on a trade marker (assets/chart-picks.js; fxapp/charts.py)
         dcc.Interval(id="poll", interval=1000, disabled=True),
+        dcc.Store(id="run-state"),
         html.Div(id="header"),
         html.Main(id="page", className="main"),
     ], className="app")
@@ -77,12 +78,23 @@ def create_app() -> Dash:
     app.layout = layout
 
     @app.callback(Output("page", "children"), Output("header", "children"), Output("poll", "disabled"),
-                  Input("url", "pathname"), Input("url", "search"), Input("active", "data"), Input("poll", "n_intervals"),
+                  Input("url", "pathname"), Input("url", "search"), Input("active", "data"), Input("run-state", "data"),
                   State("theme", "data"))
-    def route(path, query, active, _tick, mode):
+    def route(path, query, active, _state, mode):
         mode = T.use(mode)
         content, polling = render(path or "/", active, query or "")
         return content, header(path if path in TITLES else "/", mode), not polling
+
+    # The 1 s tick only runs this cheap check. Ticking route directly broke the page: a finished page takes
+    # longer than 1 s to draw, so each tick replaced the last one's answer and the page (and tab clicks) never landed.
+    @app.callback(Output("run-state", "data"), Output("poll", "disabled", allow_duplicate=True),
+                  Input("poll", "n_intervals"), State("active", "data"), State("run-state", "data"),
+                  prevent_initial_call=True)
+    def watch(tick, active, last):
+        run = compute.ensure(active)
+        finished = run.done or run.status == "error"
+        state = f"{id(run)}:{run.status}" if finished else tick  # a new tick each second keeps the progress page live
+        return (no_update if state == last else state), finished
 
     @app.callback(Output("theme", "data"), Input("theme-light", "n_clicks"), Input("theme-dark", "n_clicks"),
                   State("theme", "data"), prevent_initial_call=True)
