@@ -22,6 +22,7 @@ a = Analysis(
     pathex=["."],
     datas=datas,
     hiddenimports=["fxsim.strategies.sma", "fxsim.strategies.macd", "fxsim.strategies.sma_macd", "fxsim.strategies.carry",
+                   "fxsim.strategies.sharp_moves",
                    "webview.platforms.edgechromium", "webview.platforms.winforms"],
     # Nothing in the app imports these; excluded so an install that has them doesn't bundle them.
     excludes=["numba", "llvmlite", "streamlit", "statsmodels", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5",

@@ -104,6 +104,7 @@ register(Momentum(
 | `notes` | Optional `(topic, rule)` pairs; their text is added to its description on About |
 | `no_trade_hint` | Optional; shown on Strategy trades when a pair has no trades (Carry: "the interest-rate gap is under 0.5 percentage points") |
 | `order` | Optional position in lists: SMA 10, MACD 15, Carry 20 |
+| `on_by_default` | Optional; `False` lists it in Settings unticked, so the default run leaves it out (the two sharp-move strategies) |
 
 ## A strategy with its own logic
 

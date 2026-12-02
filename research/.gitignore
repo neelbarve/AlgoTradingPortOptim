@@ -1,0 +1,4 @@
+# Large outputs the research scripts rebuild (python research/<name>/...)
+nelstein2/results/picked_curves.pkl
+nelstein2/results/trades.csv
+sharp_moves/results/grid.csv

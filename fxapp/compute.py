@@ -15,6 +15,7 @@ import fxsim.strategies.carry  # noqa: F401  explicit imports register the app's
 import fxsim.strategies.macd  # noqa: F401
 import fxsim.strategies.sma_macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
+import fxsim.strategies.sharp_moves  # noqa: F401
 from fxsim.data import align, build_market, currencies, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,

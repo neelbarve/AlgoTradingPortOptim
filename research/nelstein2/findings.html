@@ -1,0 +1,30 @@
+<h2>What the test says</h2>
+<ul>
+<li><b>No version makes money after 2015, after costs.</b> Each variant at its best pre-2016 setting loses
+1.7% to 3.1% a year on average across the six pairs, with drawdowns of 30-40% of notional. Of all 480
+setting-pair runs, only 6% to 17% (depending on the variant) are profitable after 2015.</li>
+<li><b>It is not just costs.</b> The same trades with no commission, slippage or carry still lose about 1% to
+1.8% a year on average. On 2-hour bars since 2016, following a reversal-defined trend has had no edge on these
+pairs: the trend has reversed about as often as it has run.</li>
+<li><b>Tuning did not carry over.</b> Settings that did best before 2016 did no better afterwards: the rank
+correlation between pre- and post-2016 Sharpe is about zero (from -0.33 to +0.18 by variant). Picking k, m and b on the
+past is not finding something stable.</li>
+<li><b>The 5-minute band entry adds little over plain swings.</b> "Breakout, flip exit only" ends up taking about
+one trade per 2-hour swing and tracks A swing closely (average -1.7% vs -2.1% a year). The band mostly delays the
+entry by a few bars; it does not pick better swings.</li>
+<li><b>A stop at the band's other edge hurts.</b> 84% of those trades end at the band stop; win rate 13%, about 74
+trades a year. Costs then take the result from -1.0% to -3.1% a year. If a band is used, the 2-hour reversal is the
+better exit.</li>
+<li><b>Sizing by volatility instead of a flat 2% changes little.</b> The flat 2% (your original rule, untuned) does
+as badly as the volatility-scaled version on average (-1.9% vs -2.1% a year).</li>
+<li><b>Implied volatility (EVZ) does not help.</b> On EUR/USD it fits the pre-2016 years better than realized
+volatility (best Sharpe 0.30 vs 0.15) but does worse after (median -0.46 vs -0.41 for swings, -0.53 vs -0.37 for
+flip-exit breakouts).</li>
+<li><b>The exception is USD/JPY.</b> Breakout with flip exit made +3.2% a year after costs from 2016 (Sharpe 0.39), and
+the swing at k=12 also did well there. That fits the long yen trend of 2021-2024 (rate gap, BoJ), and the median
+setting on USD/JPY is only slightly positive (0.14). It is the best of 72 settings on one pair, so it should not be
+read as an edge without a separate test.</li>
+</ul>
+<p class="note">If you want to keep going with this idea, ideas worth a test: trade the 2-hour swings only when the
+daily trend agrees, or only on USD/JPY-like pairs with a large rate gap (carry pointing the same way); or turn
+it around and fade 2-hour reversals inside a 5-minute band (mean reversion), which is what the losses suggest.</p>

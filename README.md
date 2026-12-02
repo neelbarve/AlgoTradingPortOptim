@@ -45,7 +45,9 @@ likewise replaces the bundled rates file. Its icon is the app's logo,
 
 The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
 trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
-It runs SMA, MACD, SMA x MACD and Carry. Settings apply when you press "Run with these
+It runs SMA, MACD, SMA x MACD and Carry. Two sharp-move strategies (reversal and follow,
+`fxsim/strategies/sharp_moves.py`, each pair on its own bar length from `research/sharp_moves/study.py`)
+are listed in Settings unticked. Settings apply when you press "Run with these
 settings". A run takes about half a minute and is kept, so switching pages is
 instant. Settings warns when the periods overlap and marks changes not yet run. The
 Trades page's tables filter and download as CSV, and clicking a day with trades on a chart

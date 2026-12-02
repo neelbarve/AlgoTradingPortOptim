@@ -11,7 +11,7 @@ from fxsim.strategies import STRATEGIES
 REBALANCE_CHOICES = (1, 2, 4, 6, 8, 12, 24, 30, 48)
 
 DEFAULTS = {
-    "strategies": None,            # None = every registered strategy
+    "strategies": None,            # None = every registered strategy that is on by default
     "pairs": None,                 # None = every pair that has data
     "tune_from": "2020-07-01", "tune_to": "2022-12-31",
     "est_from": "2023-01-01", "est_to": "2023-12-31",
@@ -34,7 +34,8 @@ def normalize(s: dict | None, available_pairs) -> dict:
             out[k] = v
     pairs = list(available_pairs)
     out["pairs"] = [p for p in (out["pairs"] or pairs) if p in pairs]
-    out["strategies"] = [k for k in (list(STRATEGIES) if out["strategies"] is None else out["strategies"]) if k in STRATEGIES]
+    on = [k for k, v in STRATEGIES.items() if v.on_by_default]
+    out["strategies"] = [k for k in (on if out["strategies"] is None else out["strategies"]) if k in STRATEGIES]
     out["frozen"] = {k: v for k, v in out["frozen"].items() if k in out["strategies"] and v}
     for k in ("commission_pct", "slip_vol_mult", "trail_pct", "target_pct", "capital", "leverage_cap", "risk_cap_pct",
               "floor_pct", "expo_cap", "min_trade_pct"):
