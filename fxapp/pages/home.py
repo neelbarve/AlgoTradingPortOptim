@@ -1,4 +1,5 @@
 """Overview: the simulation result at a glance, five numbers and the few charts that matter, each linking to its step."""
+import plotly.graph_objects as go
 from dash import Input, Output, dcc, html, no_update
 
 from .. import charts
@@ -13,6 +14,38 @@ def _more(text, href):
     return html.P(dcc.Link(text + " →", href=href), className="note")
 
 
+def contribution(run):
+    """Each pair's net P&L (after costs, with carry) and its share of the total gain; interest on idle cash is the rest,
+    so the bars add up to final equity minus the starting capital. Also each pair's P&L built up over time."""
+    sim = run.result["sim"]
+    pnl = sim["pair_pnl"]
+    last = pnl.iloc[-1]
+    order = sorted(last.index, key=lambda p: last[p])
+    gain = float(last.sum() + sim["totals"]["interest"])
+    # Plotly draws a horizontal bar chart bottom up: interest at the bottom, the biggest pair at the top.
+    interest = float(sim["totals"]["interest"])
+    names = ["Interest on idle cash"] + [T.pair_name(p) for p in order]
+    vals = [interest] + [float(last[p]) for p in order]
+    traded = (sim["positions"].abs() > 1e-9).any()
+    share = lambda v: T.money(v, 0, signed=True) + (f" · {v / gain * 100:.0f}% of the gain" if gain > 0 else "")  # noqa: E731
+    text = [share(interest)] + ["not traded" if not traded.get(p, True) else share(float(last[p])) for p in order]
+    colors = [T.MUTED] + [T.pair_color(p) if last[p] else T.GRID for p in order]
+    bar = go.Figure(go.Bar(x=vals, y=names, orientation="h", text=text, textposition="outside", cliponaxis=False,
+                           marker=dict(color=colors, line=dict(color=[T.GAIN if v >= 0 else T.LOSS for v in vals], width=2)),
+                           textfont=dict(color=T.INK2, size=12),
+                           hovertemplate="%{y}: %{x:$,.2f}<extra></extra>"))
+    T.style(bar, height=250, legend=False, hover="closest")
+    reach = max(abs(v) for v in vals) or 1
+    bar.update_layout(xaxis=dict(tickprefix="$", tickformat=",.0f", zeroline=True, zerolinecolor=T.AXIS,
+                                 range=[min(0, min(vals)) - reach * 0.05, max(0, max(vals)) + reach * 0.55]),
+                      yaxis=dict(automargin=True))
+    daily = pnl.resample("1D").last().dropna(how="all")
+    held = [p for p in daily.columns if traded.get(p, True)]
+    path = T.lines(daily.index, [{"name": T.pair_name(p), "y": daily[p].values, "color": T.pair_color(p), "signed": True}
+                                 for p in held], height=250, yprefix="$", legend=True)
+    return bar, path, gain
+
+
 def layout(run):
     r, s = run.result, run.settings
     sm = compute.summary(run)
@@ -21,6 +54,7 @@ def layout(run):
     names = ", ".join(compute.STRATEGIES[k].name.split(" (")[0] for k in r["keys"])
     by_month = monthly_pnl(run)
     dd = r["sim"]["hourly"]["drawdown"].resample("1D").min().dropna() * 100
+    bar, path, gain = contribution(run)
     return page(
         "Overview",
         f"{r['ranges']['sim'][0]} to {r['ranges']['sim'][1]} · starting with {T.money(s['capital'])} · "
@@ -38,6 +72,13 @@ def layout(run):
         card("Portfolio equity", charts.time_chart("home", run),
              note="Triangles are buys, circles are sales and crosses are stops; click one to open its trades.",
              extra="Dotted line: starting capital"),
+        card("What each pair contributed",
+             grid(graph(bar), graph(path), min_width=420),
+             _more("P&L, positions and exposure by pair on the Portfolio page", "/portfolio"),
+             extra=f"Total gain {T.money(gain, 0, signed=True)}",
+             note="Left: each pair's net P&L over the whole period, after slippage and transaction costs and with carry, "
+                  "and its share of the total gain; interest earned on idle cash makes up the rest, so the bars add up "
+                  "to the gain. Right: how each traded pair's P&L built up over time."),
         grid(
             card("Net P&L by month", graph(month_chart(by_month, height=230)),
                  _more("Returns, P&L and risk on the Portfolio page", "/portfolio"),
