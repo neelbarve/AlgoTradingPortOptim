@@ -1,5 +1,8 @@
 """Portfolio: the account, its P&L split, positions and currency exposure."""
+import numpy as np
+import plotly.graph_objects as go
 from dash import dcc, html
+from plotly.subplots import make_subplots
 
 from .. import compute
 from .. import formulas as F
@@ -24,6 +27,67 @@ def _conversion(pairs) -> str:
         p = T.pair_name(usd_base[-1])
         text += f": a $100,000.00 long {p} that gains 1% books $990.10, not $1,000.00"
     return text + "."
+
+
+def allocation(run, frames: int = 40) -> go.Figure:
+    """Where the equity sat, replayed week by week: each pair's position as % of equity stacked over time (with what
+    was not invested), the split at that moment as a ring, and each pair's long or short position as a bar."""
+    pos = run.result["sim"]["positions"] * 100                      # signed, % of equity
+    size = pos.abs().resample("W").mean().fillna(0.0)
+    side = pos.resample("W").mean().fillna(0.0)                     # the week's average: + long, − short
+    pairs = [p for p in size.columns if size[p].max() > 0.05]
+    x = size.index
+    free = (100 - size[pairs].sum(axis=1)).clip(lower=0)
+    top = max(float(size[pairs].sum(axis=1).max()), 100) * 1.08
+    reach = max(float(side[pairs].abs().max().max()), 1) * 1.15
+    ends = np.unique(np.linspace(4, len(x), frames).astype(int))
+
+    def frame(n):
+        t = x[:n]
+        out = [go.Scatter(x=t, y=size[p].iloc[:n], mode="lines", name=T.pair_name(p), stackgroup="pairs",
+                          legendgroup=p, line=dict(color=T.pair_color(p), width=0.8), fillcolor=T._rgba(T.pair_color(p), 0.6),
+                          hovertemplate="%{y:.0f}% of equity<extra>" + T.pair_name(p) + "</extra>") for p in pairs]
+        out.append(go.Scatter(x=t, y=free.iloc[:n], mode="lines", name="Not invested", stackgroup="pairs",
+                              line=dict(color=T.MUTED, width=0.5), fillcolor=T._rgba(T.MUTED, 0.18),
+                              hovertemplate="%{y:.0f}% of equity<extra>Not invested</extra>"))
+        now = {p: float(size[p].iloc[n - 1]) for p in pairs if size[p].iloc[n - 1] > 0.5}
+        gross = sum(now.values())
+        labels = [T.pair_name(p) for p in now] + (["Not invested"] if free.iloc[n - 1] > 0.5 else [])
+        values = list(now.values()) + ([float(free.iloc[n - 1])] if free.iloc[n - 1] > 0.5 else [])
+        colors = [T.pair_color(p) for p in now] + ([T.GRID] if free.iloc[n - 1] > 0.5 else [])
+        out.append(go.Pie(labels=labels, values=values, hole=0.58, sort=False, textinfo="percent", showlegend=False,
+                          marker=dict(colors=colors, line=dict(color=T.SURFACE, width=2)), textfont=dict(size=11),
+                          title=dict(text=f"{t[-1]:%d %b %Y}<br>{gross:.0f}% of equity<br>in positions",
+                                     font=dict(color=T.INK2, size=12)),
+                          hovertemplate="%{label}: %{value:.0f}% of equity<extra></extra>"))
+        v = [float(side[p].iloc[n - 1]) for p in pairs]
+        out.append(go.Bar(x=v, y=[T.pair_name(p) for p in pairs], orientation="h", showlegend=False,
+                          marker=dict(color=[T.pair_color(p) for p in pairs], line=dict(color=T.SURFACE, width=1)),
+                          text=[f"{'long' if a > 0.5 else 'short' if a < -0.5 else 'flat'} {abs(a):.0f}%" for a in v],
+                          textposition="outside", textfont=dict(color=T.INK2, size=11), cliponaxis=False,
+                          hovertemplate="%{y}: %{x:+.0f}% of equity<extra></extra>"))
+        return out
+
+    fig = make_subplots(rows=2, cols=2, column_widths=[0.7, 0.3], row_heights=[0.62, 0.38], vertical_spacing=0.12,
+                        horizontal_spacing=0.05, specs=[[{"type": "xy"}, {"type": "domain", "rowspan": 2}], [{"type": "xy"}, None]])
+    first = frame(ends[0])
+    for tr in first[:len(pairs) + 1]:
+        fig.add_trace(tr, row=1, col=1)
+    fig.add_trace(first[-2], row=1, col=2)
+    fig.add_trace(first[-1], row=2, col=1)
+    fig.frames = [go.Frame(data=frame(n), name=f"{x[n - 1]:%b %Y}") for n in ends]
+    T.style(fig, height=560, hover="x unified")
+    fig.update_xaxes(range=[x[0], x[-1]], row=1, col=1)
+    fig.update_yaxes(range=[0, top], ticksuffix="%", title=dict(text="% of equity"), row=1, col=1)
+    # add_hline fails on a figure that also holds a pie, so the 100% line is a plain shape on the first axes
+    fig.add_shape(type="line", xref="x domain", yref="y", x0=0, x1=1, y0=100, y1=100,
+                  line=dict(color=T.MUTED, width=1, dash="dot"))
+    fig.add_annotation(xref="x domain", yref="y", x=0, y=100, text="all of equity", showarrow=False, xanchor="left",
+                       yanchor="bottom", font=dict(size=11, color=T.INK2))
+    fig.update_xaxes(range=[-reach, reach], ticksuffix="%", zeroline=True, zerolinecolor=T.AXIS, showgrid=True,
+                     gridcolor=T.GRID, title=dict(text="← short · long →"), row=2, col=1)
+    fig.update_yaxes(autorange="reversed", row=2, col=1)
+    return T.anim_controls(fig, [f.name for f in fig.frames], "", 300, smooth=False)
 
 
 def layout(run):
@@ -102,6 +166,10 @@ def layout(run):
                                                                 height=220, ysuffix="%", dec=1)),
              note=f"Deepest drawdown {abs(sm['dd']['deepest']):.2f}% on {sm['dd']['date']:%Y-%m-%d}. Longest stretch below a "
                   f"previous peak: {sm['dd']['days']:,.0f} trading days. Now {abs(sm['dd']['now']):.2f}% below peak."),
+        card("Where the equity sits, by pair", graph(allocation(run)), extra="Press play, or drag the slider to a month",
+             note="Top: each pair's position as % of equity (weekly average), stacked, with what was not invested; above "
+                  "the dotted line the book is using leverage. Right: the split at that moment. Bottom: each pair long "
+                  "(right) or short (left)."),
         grid(
             card("Cumulative net P&L by pair", graph(pnl_fig), note="After costs."),
             card("Position in each pair", graph(pos_fig),
