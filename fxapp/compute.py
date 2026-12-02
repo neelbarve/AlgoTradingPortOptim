@@ -146,13 +146,15 @@ def _compute(s: dict, progress) -> dict:
         raise RuntimeError("No hourly candle data was found.")
     chosen = tuple(p for p in s["pairs"] if p in frames)
     # Each strategy runs on the chosen pairs that its file lists.
-    pairs_of = {k: strategy_pairs(k, chosen) for k in s["strategies"] if k in STRATEGIES}
+    pairs_of = {k: strategy_pairs(k, S.own(s, k)["pairs"]) for k in s["strategies"] if k in STRATEGIES}
+    pairs_of = {k: tuple(p for p in ps if p in chosen) for k, ps in pairs_of.items()}
     keys = tuple(k for k, ps in pairs_of.items() if ps)
     pairs = tuple(p for p in chosen if any(p in pairs_of[k] for k in keys))
     if not keys:
         raise ValueError("Select at least one strategy and one of the pairs it trades in Settings.")
     rates = md["rates"]
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
+    ex_of = {k: S.execution(s, k) for k in keys}  # each strategy's own stops; costs are the same for all
     ranges = {"tune": (s["tune_from"], s["tune_to"]), "est": (s["est_from"], s["est_to"]),
               "sim": (s["sim_from"], s["sim_to"])}
     # Idle cash earns the USD rate; Sharpe and Sortino measure above its average over the same hours.
@@ -160,15 +162,17 @@ def _compute(s: dict, progress) -> dict:
     tuned, frozen = {}, {}
     for k in keys:
         progress(f"Tuning {STRATEGIES[k].name}")
-        rep = tune_stage(mk, frames, k, pairs_of[k], rates, ranges["tune"], ex, ts)["report"]
+        rep = tune_stage(mk, frames, k, pairs_of[k], rates, ranges["tune"], ex_of[k], S.tuning(s, k))["report"]
         label = s["frozen"].get(k)
         if label not in rep["labels"]:
             label = rep["suggested"]
         tuned[k] = rep
         frozen[k] = (label, STRATEGIES[k].grid[rep["labels"].index(label)])
-    specs = tuple((k, p, frozen[k][1]) for k in keys for p in pairs_of[k])
     progress("Estimating each strategy–pair's return and risk")
-    assets, est = estimate_stage(mk, frames, specs, rates, ranges["est"], ranges["sim"], ex, ps.leverage_cap)
+    parts = [estimate_stage(mk, frames, tuple((k, p, frozen[k][1]) for p in pairs_of[k]), rates, ranges["est"],
+                            ranges["sim"], ex_of[k], ps.leverage_cap) for k in keys]
+    assets = [a for part, _ in parts for a in part]
+    est = pd.concat([e for _, e in parts], ignore_index=True)
     progress("Simulating the portfolio")
     sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
     progress("Comparing check intervals")
@@ -176,7 +180,7 @@ def _compute(s: dict, progress) -> dict:
     progress("Following the same signals blindly")
     steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, portfolio=sim)
     return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "cash": cash,
-            "ex": ex, "ps": ps, "ranges": ranges,
+            "ex": ex, "ex_of": ex_of, "ps": ps, "ranges": ranges,
             "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep, "steps": steps}
 
 
@@ -390,7 +394,7 @@ def strategy_runs(run: Run, key: str, period: str) -> dict:
         mk, frames = md["market"], md["frames"]
         i0, i1 = mk.window(*r["ranges"][period])
         params = r["frozen"][key][1]
-        return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex"].kwargs())
+        return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex_of"][key].kwargs())
                 for p in r["pairs_of"][key]}
     return _cached(run, f"strategy:{key}:{period}", make)
 
@@ -407,7 +411,7 @@ def stress(run: Run, shock) -> dict:
     if shock not in memo:
         r, md = run.result, market()
         sim = run_stressed(md["market"], md["frames"], r["assets"], {k: v[1] for k, v in r["frozen"].items()},
-                           r["rates"], r["ranges"]["sim"], r["ex"], r["ps"], shock)
+                           r["rates"], r["ranges"]["sim"], r["ex"], r["ps"], shock, exec_of=r["ex_of"])
         with _STRESS_LOCK:
             if len(memo) >= 40:
                 memo.pop(next(iter(memo)))

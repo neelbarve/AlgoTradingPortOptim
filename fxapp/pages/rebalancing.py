@@ -10,9 +10,6 @@ from .. import formulas as F
 from .. import theme as T
 from ..components import card, graph, grid, metric, page, ret, simple_table, tiles
 
-FRAMES = 40   # replay steps over the simulation period
-
-
 def _held(run, hours: int, key: str) -> dict:
     """Each currency pair's position size as % of equity, week by week: every strategy added up for "all", else only
     strategy `key`."""
@@ -33,7 +30,7 @@ def _held(run, hours: int, key: str) -> dict:
 
 def replay(run, hours: int, key: str) -> go.Figure:
     """The portfolio replayed week by week: equity (green above the starting capital, red below), what it held, and
-    a pie of the mix at that moment. Play runs it; the slider jumps to any month."""
+    a pie of the mix at that moment, one step a week so it moves slowly. Play runs it; the slider jumps to any week."""
     r, s = run.result, run.settings
     sim = r["sweep"].get(hours, r["sim"])
     cap = float(s["capital"])
@@ -41,7 +38,7 @@ def replay(run, hours: int, key: str) -> go.Figure:
     x = eq.index
     held = {n: (v.reindex(x).fillna(0.0), c) for n, (v, c) in _held(run, hours, key).items()}
     total = sum((v for v, _ in held.values()), pd.Series(0.0, index=x))
-    ends = np.unique(np.linspace(8, len(x), FRAMES).astype(int))
+    ends = range(min(8, len(x)), len(x) + 1)   # one frame a week, from the eighth
 
     def frame(n):
         e, t = eq.iloc[:n], x[:n]
@@ -79,7 +76,7 @@ def replay(run, hours: int, key: str) -> go.Figure:
     for tr, row in zip(first[:-1], [1] * 6 + [2] * len(held)):
         fig.add_trace(tr, row=row, col=1)
     fig.add_trace(first[-1], row=1, col=2)
-    fig.frames = [go.Frame(data=frame(n), name=f"{x[n - 1]:%b %Y}") for n in ends]
+    fig.frames = [go.Frame(data=frame(n), name=f"{x[n - 1]:%d %b %Y}") for n in ends]   # names must be unique
     T.style(fig, height=540, hover="x unified")
     lo, hi = float(eq.min()), float(eq.max())
     pad = (hi - lo) * 0.08 + 1
@@ -109,7 +106,7 @@ def replay_card(run):
     return card("The portfolio over time", controls,
                 dcc.Loading(html.Div(id="rb-replay", children=graph(replay(run, mine, "all"))), type="dot",
                             color="var(--accent)"),
-                extra="Press play, or drag the slider to a month",
+                extra="Press play, or drag the slider to a week",
                 note="Top: equity, shaded green above the starting capital and red below. Bottom: what was held, as % of "
                      "equity (weekly average), one colour per currency pair. Right: the mix of pairs held at that "
                      "moment. Pick one strategy or another check interval to replay that.")

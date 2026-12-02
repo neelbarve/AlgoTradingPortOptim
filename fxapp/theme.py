@@ -303,6 +303,7 @@ def anim_controls(fig, steps, prefix, duration=500, smooth=True):
     number of points changes from frame to frame would otherwise be drawn half-way."""
     duration = max(700, duration * 2)   # every animation at half its old speed, none faster than 0.7 s a frame
     tween = duration // 2 if smooth else 0
+    crowded = len(steps) > 40   # too many step labels to read: hide them and show only the current one
     fig.update_layout(
         updatemenus=[dict(type="buttons", direction="left", x=0, y=-0.2, xanchor="left", yanchor="top", showactive=False,
                           pad=dict(r=8, t=0), **BUTTONS, buttons=[
@@ -312,7 +313,8 @@ def anim_controls(fig, steps, prefix, duration=500, smooth=True):
                               dict(label="❚❚ Pause", method="animate",
                                    args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
         sliders=[dict(active=0, x=0.2, len=0.76, y=-0.2, yanchor="top", pad=dict(t=0),
-                      currentvalue=dict(prefix=prefix, xanchor="right", font=dict(color=INK2)), font=dict(color=INK2),
+                      currentvalue=dict(prefix=prefix, xanchor="right", font=dict(color=INK2)),
+                      font=dict(color="rgba(0,0,0,0)" if crowded else INK2), ticklen=2 if crowded else 7,
                       bgcolor=GRID, bordercolor=AXIS, activebgcolor=BLUE, tickcolor=AXIS,
                       steps=[dict(label=s, method="animate", args=[[s], dict(mode="immediate", frame=dict(duration=0,
                                   redraw=True), transition=dict(duration=0))]) for s in steps])])

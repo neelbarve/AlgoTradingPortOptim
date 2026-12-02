@@ -16,7 +16,7 @@
         var step = parseFloat(box.getAttribute("data-step"));
         if (!input || !isFinite(step)) { return; }
         var value = parseFloat(input.value);
-        if (!isFinite(value)) { value = 0; }
+        if (!isFinite(value)) { value = parseFloat(input.placeholder) || 0; }  // a blank strategy box starts from the general value it shows
         var next = value + dir * step;
         if (dir < 0 && value >= 0 && next < 0) { next = 0; }  // stepping down stops at 0; a typed negative is left alone
         next = parseFloat(next.toFixed(Math.min(10, Math.max(places(step), places(value)))));

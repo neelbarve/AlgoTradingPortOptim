@@ -64,7 +64,7 @@ def layout(run):
     return page(
         "Strategy trades",
         f"Each strategy on its own, outside the portfolio: every trade at a fixed {T.money(r['ex'].notional)} notional, with "
-        f"{'a ' + format(r['ex'].trail_pct, 'g') + '% trailing stop' if r['ex'].trail_pct > 0 else 'no trailing stop'}, "
+        f"its own trailing stop and take-profit (Settings), "
         f"{r['ex'].commission_pct:g}% transaction cost per fill and slippage that follows the hour.",
         controls,
         dcc.Loading(html.Div(id="st-body", children=body(run, first, "sim", pair)), type="dot", color="var(--accent)"),
@@ -73,6 +73,11 @@ def layout(run):
 
 def _pair_options(pairs):
     return [{"label": T.pair_name(p), "value": p} for p in pairs]
+
+
+def _stops(ex) -> str:
+    stop = f"Trailing stop {ex.trail_pct:g}%" if ex.trail_pct > 0 else "No trailing stop"
+    return stop + (f", take-profit {ex.target_pct:g}%." if ex.target_pct > 0 else ", no take-profit.")
 
 
 def body(run, key, period, pair):
@@ -99,7 +104,7 @@ def body(run, key, period, pair):
                 simple_table(["Pair", "Trades", metric("Win rate", "win_rate", ctx), metric("Profit factor", "profit_factor", ctx),
                               "Net P&L", metric("Return", "total_return", ctx), metric("Max drawdown", "max_drawdown", ctx),
                               metric("Sharpe", "sharpe", ctx), "Costs", "Stopped out"], rows),
-                extra=f"{s.description} Frozen parameters: {r['frozen'][key][0]}.")
+                extra=f"{s.description} Frozen parameters: {r['frozen'][key][0]}. {_stops(r['ex_of'][key])}")
     return html.Div([over, one_pair(run, key, period, pair, runs[pair])], className="stack")
 
 

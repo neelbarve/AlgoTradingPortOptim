@@ -3,6 +3,7 @@ from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
 
 from .. import compute
 from .. import formulas as F
+from .. import settings as S
 from .. import theme as T
 from ..components import card, graph, grid, metric, page, signed, simple_table, tiles
 from fxsim.measures import MEASURES
@@ -10,17 +11,18 @@ from fxsim.measures import MEASURES
 
 def layout(run):
     r, s = run.result, run.settings
-    measure = MEASURES[s["measure"]][0]
-    is_risk = MEASURES[s["measure"]][1] == "Risk"  # std, downside, max drawdown, CVaR: lower is better, never below zero
-    ctx = F.context(s, "tuning")
-    is_return = s["measure"] in ("total_return", "annual_return")  # then the scores are returns: gain and loss colors
-
-    def score(v):
-        text = T.num(v, signed=True)
-        return signed(text, v) if is_return else text
-
     sections = []
     for k in r["keys"]:
+        mk = S.own(s, k)["measure"]  # a strategy may be tuned on its own objective
+        measure = MEASURES[mk][0]
+        is_risk = MEASURES[mk][1] == "Risk"  # std, downside, max drawdown, CVaR: lower is better, never below zero
+        ctx = F.context({**s, "measure": mk}, "tuning")
+        is_return = mk in ("total_return", "annual_return")  # then the scores are returns: gain and loss colors
+
+        def score(v, is_return=is_return):
+            text = T.num(v, signed=True)
+            return signed(text, v) if is_return else text
+
         rep = r["tuned"][k]
         strat = compute.STRATEGIES[k]
         frozen = r["frozen"][k][0]
@@ -66,12 +68,13 @@ def layout(run):
                                             [[str(x["Test from"]), x["Chosen parameters"], score(x["In-sample"]),
                                               score(x["Out-of-sample"])] for x in wf.to_dict("records")], right=[2, 3]),
                                min_width=420)], className="details"),
-            extra=f"{len(rep['labels'])} parameter sets in the grid",
+            extra=f"{len(rep['labels'])} parameter sets in the grid · scored by {measure}",
         ))
     return page(
         "Strategy tuning",
         f"Each parameter set is backtested over the tuning period ({r['ranges']['tune'][0]} to {r['ranges']['tune'][1]}) on the "
-        f"pairs each strategy trades, pooled at equal notional, with all costs and the trailing stop, and scored by {measure}. The frozen set "
+        f"pairs each strategy trades, pooled at equal notional, with all costs and its trailing stop, and scored by its tuning "
+        f"objective ({MEASURES[s['measure']][0]} unless the strategy sets its own in Settings). The frozen set "
         f"is walk-forward's next pick: the best set over the last {s['train_months']} months of the tuning period. The earlier "
         f"walk-forward windows and {s['folds']}-fold cross-validation show how that way of choosing holds up out of sample. "
         "Picking another set re-runs the portfolio with it.",

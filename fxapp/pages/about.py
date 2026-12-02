@@ -37,6 +37,8 @@ def layout(run, s):
     objective = OBJECTIVES[s["objective"]]
     measure = MEASURES[s["measure"]][0]
     stop = f"{s['trail_pct']:g}% trailing stop on every trade" if s["trail_pct"] > 0 else "no stop-loss"
+    if any("trail_pct" in o for o in s["by_strategy"].values()):
+        stop += " (some strategies set their own)"
     ctx = F.context(s)
     quotes = sorted({currencies(p)[1] for p in s["pairs"]} - {"USD"})  # profits earned in these convert to USD
 
@@ -102,7 +104,8 @@ def layout(run, s):
                              "No trailing stop is set; positions close only on the strategy's exit signal.",
                              (f"Take-profit {s['target_pct']:g}% from entry; if one bar reaches both stop and target, the stop fills.")
                              if s["target_pct"] > 0 else "Take-profit is off.",
-                             "After a stop, the strategy stays flat until its signal changes."]),
+                             "After a stop, the strategy stays flat until its signal changes.",
+                             "These are the general stops; a strategy can set its own in Settings."]),
         ("Costs on every fill", [f"Transaction cost: {s['commission_pct']:g}% of the traded notional.",
                                  f"Slippage: {s['slip_vol_mult']:g} × the volatility expected for that hour (the standard deviation of "
                                  f"the previous {VOL_WINDOW} hourly returns × an hour-of-day factor from that hour's last "

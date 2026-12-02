@@ -109,8 +109,9 @@ def stressed_rates(rates: dict, index, shock: Shock, i0: int, i1: int) -> dict:
 
 
 def run_stressed(market, frames, assets, params_of: dict, rates: dict, sim_range, execution, settings,
-                 shock: Shock) -> dict:
-    """The portfolio on the shocked market. params_of: strategy key -> its frozen parameters. Returns the simulation
+                 shock: Shock, exec_of: dict | None = None) -> dict:
+    """The portfolio on the shocked market. params_of: strategy key -> its frozen parameters; exec_of: strategy key ->
+    its own Execution (stops), else `execution` for all. Returns the simulation
     (as portfolio_stage does) plus the shocked closes and the shock's bar."""
     i0, i1 = market.window(*sim_range)
     frames2 = stressed_frames(frames, market.dt_years, shock, i0, i1)
@@ -129,7 +130,8 @@ def run_stressed(market, frames, assets, params_of: dict, rates: dict, sim_range
     ps = settings if shock.leverage_cap is None else replace(settings, leverage_cap=shock.leverage_cap)
     # Only assets with a positive estimate ever trade; the others keep their (unused) trades.
     assets2 = [replace(a, trades=backtest(market2, frames2, a.strategy, a.pair, params_of[a.strategy], rates2, i0, i1,
-                                          **ex.kwargs()).trades) if a.qualifies else a for a in assets]
+                                          **(exec_of or {}).get(a.strategy, ex).kwargs()).trades)
+               if a.qualifies else a for a in assets]
     sim = portfolio_stage(market2, assets2, sim_range, rates2, ex, ps)
     sim["closes"] = pd.DataFrame({p: f["close"].iloc[i0:i1] for p, f in frames2.items()})
     sim["shock_bar"] = market.index[_bar(market.index, shock.at, i0, i1)]
