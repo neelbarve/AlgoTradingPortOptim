@@ -1,0 +1,98 @@
+# Sharp moves: which candle length, and which side?
+
+Longer candles hide the small moves, so fewer, bigger swings are left to pay the costs. For each pair we tried candles from 1 to 96 hours, found the swings with a trailing reversal, and traded only the sharp ones: against the move (reversal) or with it (follow), each with its own stop.
+
+Settings were picked on 2003–2012 and checked on 2013–2019, on hourly bars built from 5-minute HistData; the app's own data (July 2020 on) was not used to pick anything. The two strategies are in Settings as **Sharp-move reversal** and **Sharp-move follow**, unticked by default.
+
+## Longer candles hide the small moves
+
+One year of EUR/USD. Press play or drag the slider: as each candle covers more hours, the wiggles inside it disappear and only the big swings are left.
+
+<!-- chart: anim_candles -->
+
+## The rule, bar by bar
+
+The follow rule on EUR/USD daily candles, 2022–23. The blue line joins the swings found so far; the dashed red line is the trailing line, the running peak (or bottom) moved back by the reversal size. A close past it ends the swing. A star marks a swing big enough to count as sharp, and a triangle is the trade it opens: up for a long, down for a short.
+
+<!-- chart: anim_swings -->
+
+## Fewer swings, bigger swings
+
+Each pair at each candle length, on the app's data: how many swings a year against how big they are. The slider changes the reversal size that ends a swing. Longer candles move each pair down and to the left: fewer swings, and a round trip (about 0.03%) costs a smaller share of each one. Hover over a point for that share.
+
+<!-- chart: tradeoff_bubbles -->
+
+## Which candle length worked
+
+The median Sharpe, after costs, of every reversal size, sharp-move size and stop at each candle length, in the check years (2013–2019). The buttons switch between follow and reversal.
+
+<!-- chart: heatmap_bar_length -->
+
+- **Follow:** about half of all settings made money in the check years (median Sharpe +0.02).
+- **Reversal:** a quarter did (median −0.24). After a sharp move has peaked, the price has more often gone back the way it was going than reversed.
+- **No candle length wins everywhere.** Each pair's best length differs, and it moves from one period to the next.
+
+## The stop, for each pair
+
+The app tunes one parameter set per strategy, shared by all its pairs, so each pair's stop was tuned here, with its candle length and sizes. The chart shows the Sharpe in the picking years for each stop, at each pair's picked settings; a star is the stop picked.
+
+<!-- chart: stop_lines -->
+
+- **Follow does better with wider stops.** Median check Sharpe is −0.08 at 1.5% and +0.12 at 6%.
+- **Reversal loses at every stop.**
+- **In the app,** the Tuning page tunes a scale on these stops: ×0.75, ×1 or ×1.5. Each pair's stop % is in the table below.
+
+## How sharp is sharp?
+
+The follow strategy's Sharpe in the picking years over the reversal size and the sharp-move size, at each pair's picked candle length and stop. Pick a pair from the menu, and drag to turn the surface.
+
+<!-- chart: surface_thresholds -->
+
+- **Smaller "sharp" thresholds trade more but earn less.** At 1% a pair makes about 56 trades a year, with median check Sharpe −0.14 (follow). At 6% it makes about 4 a year, at +0.15.
+- **So milder moves are not the fix.** The edge, where there is one, is in the rarer, bigger moves.
+
+## On the app's data, July 2020 to June 2025
+
+Every pair under both strategies at the picked settings, with costs, carry and each pair's stop. This is data the settings never saw. Press play for the race; the second chart shows the same returns as lines.
+
+<!-- chart: equity_race -->
+
+<!-- chart: equity_lines -->
+
+## The trades
+
+Each trade: the size of the sharp swing before it, against what it made after costs. Then all trades by strategy, pair and how they ended (click a ring to zoom in), and how long they lasted.
+
+<!-- chart: leg_vs_return -->
+
+<!-- chart: trades_sunburst -->
+
+<!-- chart: hold_violins -->
+
+## When sharp moves happen
+
+Sharp swings by month, all pairs, at the follow settings: 2022 had the most. Then the hour of the day when peaks and bottoms come, on hourly closes with a 0.5% reversal: most fall between 12:00 and 15:00 UTC, when London and New York are both open, and few in the Asian night.
+
+<!-- chart: calendar_heat -->
+
+<!-- chart: peak_clock -->
+
+## The settings for each pair
+
+| Pair | Follow: candle, reversal, sharp, stop | Reversal: candle, reversal, sharp, stop |
+| --- | --- | --- |
+| EUR/USD | 24 h, 1%, 4%, 4% | 36 h, 0.5%, 1.5%, 1.5% |
+| GBP/USD | 1 h, 1.5%, 4%, 6% | 16 h, 1.5%, 2%, 6% |
+| AUD/USD | 24 h, 1%, 6%, 1.5% | 36 h, 3%, 4%, 3% |
+| USD/CAD | 12 h, 0.5%, 2%, 3% | 48 h, 1%, 2%, 2% |
+| USD/JPY | 96 h, 0.5%, 3%, 1.5% | 72 h, 0.5%, 1.5%, 3% |
+| EUR/JPY | 24 h, 0.5%, 4%, 1.5% | 8 h, 1.5%, 2%, 2% |
+
+On average across pairs, the picked settings had a Sharpe of 0.69 (follow) and 0.42 (reversal) in the picking years. In the check years they had −0.02 and −0.10, and from 2020 on, −0.10% and −1.29% a year. The picks do not hold up out of sample, so treat these strategies as research, not as an edge.
+
+## How it was tested
+
+- **Swings.** A swing ends when a candle closes the reversal size past its peak (or bottom). A swing that moved at least the sharp size opens a trade, held until the next swing ends.
+- **Execution.** The project's engine fills at the next hour's open, with 0.01% per fill, slippage that scales with volatility, carry at the policy-rate gap, and the trailing stop.
+- **Grid.** Candles of 1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72 and 96 hours. Reversal 0.5–3%, sharp move 1–6%, stop 1.5–6%. Six pairs, both sides: 12,650 settings in all.
+- **Picks.** For each pair, the candle length with the best median Sharpe over its settings, then the best settings at that length; settings with fewer than 30 trades in 2003–2012 were skipped.

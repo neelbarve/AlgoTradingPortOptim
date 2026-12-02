@@ -13,11 +13,13 @@ Rules, on that pair's bars:
 - When a swing ends, and it moved at least `sharp`% from start to end, trade: against it (reversal) or with it
   (follow). A swing smaller than that leaves the strategy flat.
 - Hold until the next swing ends: it then trades again if that swing was sharp too, or goes flat.
-- A trailing stop of STOP_PCT (4% by default) protects every trade; it replaces the app's 2.5% stop for these two.
+- A trailing stop protects every trade; it replaces the app's 2.5% stop for these two. Each pair has its own stop %,
+  tuned with the rest in the study, because the app tunes one parameter set per strategy, shared by its pairs. The
+  app's parameter is a scale on those stops (Tuning page): 1 keeps each pair's stop, 1.5 widens all by half.
 - A bar counts once its last hour has closed; the hourly engine fills at the next hour's open.
 
-Both are listed in Settings unticked. Ticked, five of their strategy-pairs pass the 2023 estimate on 4-33 trades and
-take money in the simulation; the default run then ends at $100,789 instead of $127,896 (2 Dec 2026).
+Both are listed in Settings unticked, so the default run is unchanged; ticked, a few of their strategy-pairs pass the
+2023 estimate on a handful of trades and change the result (research/sharp_moves).
 """
 from dataclasses import dataclass
 
@@ -27,25 +29,24 @@ import pandas as pd
 from ..engine import run_backtest
 from .base import Strategy, carry_diff, register
 
-STOP_PCT = 4.0   # the trailing stop-loss in %, for both strategies. Change it here.
-STOP_CHOICES = (STOP_PCT,)   # list several, e.g. (2.0, 4.0, 6.0), to let the tuner choose (each adds a backtest per pair)
+STOP_SCALES = (0.75, 1.0, 1.5)   # the app tunes this: each pair's stop % times the scale. Edit to try others.
 
-# Per pair: (bar hours, reversal %, sharp-move %), from research/sharp_moves/results/chosen.csv.
+# Per pair: (bar hours, reversal %, sharp-move %, stop %), from research/sharp_moves/results/chosen.csv.
 REVERSAL_SETTINGS = {
-    "EURUSD": (96, 3.0, 4.0),
-    "GBPUSD": (16, 1.5, 2.0),
-    "AUDUSD": (48, 1.5, 3.0),
-    "USDCAD": (6, 2.0, 4.0),
-    "USDJPY": (8, 1.5, 6.0),
-    "EURJPY": (8, 1.0, 6.0),
+    "EURUSD": (36, 0.5, 1.5, 1.5),
+    "GBPUSD": (16, 1.5, 2, 6),
+    "AUDUSD": (36, 3, 4, 3),
+    "USDCAD": (48, 1, 2, 2),
+    "USDJPY": (72, 0.5, 1.5, 3),
+    "EURJPY": (8, 1.5, 2, 2),
 }
 FOLLOW_SETTINGS = {
-    "EURUSD": (24, 1.0, 4.0),
-    "GBPUSD": (1, 2.0, 4.0),
-    "AUDUSD": (2, 0.5, 4.0),
-    "USDCAD": (12, 0.5, 2.0),
-    "USDJPY": (1, 1.0, 2.0),
-    "EURJPY": (24, 1.0, 4.0),
+    "EURUSD": (24, 1, 4, 4),
+    "GBPUSD": (1, 1.5, 4, 6),
+    "AUDUSD": (24, 1, 6, 1.5),
+    "USDCAD": (12, 0.5, 2, 3),
+    "USDJPY": (96, 0.5, 3, 1.5),
+    "EURJPY": (24, 0.5, 4, 1.5),
 }
 BAR_OFFSET = pd.Timedelta(hours=22)   # bars start at 22:00 UTC, near the New York close, so a daily bar is a trading day
 
@@ -98,20 +99,20 @@ def signal(frame: pd.DataFrame, hours: int, rev_pct: float, sharp_pct: float, si
 @dataclass(frozen=True)
 class SharpMoves(Strategy):
     side: int = -1            # -1 reversal, +1 follow
-    settings: tuple = ()      # (pair, (bar hours, reversal %, sharp-move %)) pairs
+    settings: tuple = ()      # (pair, (bar hours, reversal %, sharp-move %, stop %)) pairs
 
     def backtest(self, market, frames, pair, params, rates, i0, i1, **options):
-        (stop_pct,) = params
-        hours, rev, sharp = dict(self.settings)[pair]
+        (scale,) = params
+        hours, rev, sharp, stop = dict(self.settings)[pair]
         sig = signal(frames[pair], hours, rev, sharp, self.side)
         shared = {k: options[k] for k in ("notional", "commission_pct", "slip_vol_mult") if k in options}
-        return run_backtest(market, pair, sig, i0, i1, trail_pct=stop_pct, carry_diff_pct=carry_diff(pair, rates),
+        return run_backtest(market, pair, sig, i0, i1, trail_pct=stop * scale, carry_diff_pct=carry_diff(pair, rates),
                             **shared)
 
 
 def _notes(settings):
-    return tuple((p, f"{h}-hour bars; a swing ends after a {r:g}% reversal; trades swings of at least {s:g}%")
-                 for p, (h, r, s) in settings.items())
+    return tuple((p, f"{h}-hour bars; a swing ends after a {r:g}% reversal; trades swings of at least {s:g}%; "
+                     f"{st:g}% trailing stop") for p, (h, r, s, st) in settings.items())
 
 
 for _key, _name, _short, _side, _settings, _what, _order in (
@@ -122,8 +123,9 @@ for _key, _name, _short, _side, _settings, _what, _order in (
     register(SharpMoves(
         key=_key, name=_name, short=_short,
         description=(f"On each pair's own bar length (1 to 96 hours), waits for a sharp move to peak, confirmed by "
-                     f"a trailing reversal, and {_what}. Holds until the next swing ends; {STOP_PCT:g}% trailing stop."),
-        param_names=("stop %",), grid=tuple((s,) for s in STOP_CHOICES), default=(STOP_PCT,),
+                     f"a trailing reversal, and {_what}. Holds until the next swing ends; each pair has its own trailing stop, "
+                     f"times the tuned stop scale."),
+        param_names=("stop scale",), grid=tuple((s,) for s in STOP_SCALES), default=(1.0,),
         pairs=tuple(_settings), no_trade_hint="no swing on its bars was sharp enough",
         notes=_notes(_settings), order=_order, side=_side, settings=tuple(_settings.items()),
         on_by_default=False))   # unticked in Settings: they would change the default run (research/sharp_moves)

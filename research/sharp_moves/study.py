@@ -1,8 +1,9 @@
 """Which bar length suits each pair for the sharp-move reversal (fxsim/strategies/sharp_moves.py)?
 
 Longer bars hide small moves: fewer trades, each moving more, so costs take a smaller share. This runs the strategy's
-own rules through the project's engine (next-open fills, costs, carry, 4% trailing stop) on hourly bars built from the
-5-minute HistData files, for every bar length and threshold below.
+own rules through the project's engine (next-open fills, costs, carry, trailing stop) on hourly bars built from the
+5-minute HistData files, for every bar length, threshold and stop below. The stop is tuned per pair here because the
+app tunes one set per strategy, shared by its pairs.
 
 Both sides of the same signals are tested: "reversal" (fade the sharp move once its peak is confirmed) and
 "follow" (the mirror: buy the dip of a sharp rise, sell the bounce of a sharp fall).
@@ -10,7 +11,7 @@ Both sides of the same signals are tested: "reversal" (fade the sharp move once 
 Periods: pick on 2003-2012, check on 2013-2019. The app's periods (2020-07 on) are not used to pick anything; the
 picked setting is also shown on 2020 to Nov 2026 as a last out-of-sample look.
 Pick: per pair, the bar length with the best median Sharpe over its thresholds (a region, not one lucky cell), then
-the best thresholds at that length. Settings with under 30 trades in 2003-2012 are skipped.
+the best thresholds and stop at that length. Settings with under 30 trades in 2003-2012 are skipped.
 
 Run:  python research/sharp_moves/study.py      (writes research/sharp_moves/results/)
 """
@@ -28,7 +29,7 @@ from fxsim.data import align, build_market  # noqa: E402
 from fxsim.engine import run_backtest  # noqa: E402
 from fxsim.rates import policy_rates  # noqa: E402
 from fxsim.strategies.base import carry_diff  # noqa: E402
-from fxsim.strategies.sharp_moves import STOP_PCT, signal  # noqa: E402
+from fxsim.strategies.sharp_moves import signal  # noqa: E402
 
 FIVE_MIN = ROOT / "currencydata_raw" / "5m"
 CACHE = ROOT / "currencydata_raw" / "1h_from_5m.pkl"   # data stays in the git-ignored data folder
@@ -36,7 +37,8 @@ OUT = Path(__file__).resolve().parent / "results"
 PAIRS = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "EURJPY"]
 HOURS = (1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72, 96)
 REV = (0.5, 1.0, 1.5, 2.0, 3.0)
-SHARP = (2.0, 3.0, 4.0, 6.0, 8.0)
+SHARP = (1.0, 1.5, 2.0, 3.0, 4.0, 6.0)   # down to 1%: milder moves than the first run (2-8%)
+STOPS = (1.5, 2.0, 3.0, 4.0, 6.0)        # trailing stop-loss, %
 PERIODS = {"pick": ("2003-01-01", "2012-12-31"), "check": ("2013-01-01", "2019-12-31"),
            "after": ("2020-01-01", "2026-11-30")}
 MIN_TRADES = 30
@@ -92,12 +94,13 @@ def job(args):
     combos = [(side, rev, sharp) for side in (-1, 1) for rev in REV for sharp in SHARP if sharp > rev]
     for side, rev, sharp in combos:
         sig = signal(frames[pair], hours, rev, sharp, side)
-        row = {"pair": pair, "side": "reversal" if side < 0 else "follow", "hours": hours, "rev_%": rev,
-               "sharp_%": sharp}
-        for name, (i0, i1) in _M["win"].items():
-            res = run_backtest(market, pair, sig, i0, i1, trail_pct=STOP_PCT, carry_diff_pct=carry_diff(pair, rates))
-            row.update({f"{name}_{k}": v for k, v in score(res, i0, i1, market).items()})
-        rows.append(row)
+        for stop in STOPS:
+            row = {"pair": pair, "side": "reversal" if side < 0 else "follow", "hours": hours, "rev_%": rev,
+                   "sharp_%": sharp, "stop_%": stop}
+            for name, (i0, i1) in _M["win"].items():
+                res = run_backtest(market, pair, sig, i0, i1, trail_pct=stop, carry_diff_pct=carry_diff(pair, rates))
+                row.update({f"{name}_{k}": v for k, v in score(res, i0, i1, market).items()})
+            rows.append(row)
     return rows
 
 
@@ -133,7 +136,7 @@ def main():
     by_h.to_csv(OUT / "by_bar_length.csv", index=False)
     chosen.to_csv(OUT / "chosen.csv", index=False)
     pd.set_option("display.width", 250)
-    print(chosen[["side", "pair", "hours", "rev_%", "sharp_%", "pick_sharpe", "check_sharpe", "after_sharpe",
+    print(chosen[["side", "pair", "hours", "rev_%", "sharp_%", "stop_%", "pick_sharpe", "check_sharpe", "after_sharpe",
                   "pick_trades_per_year", "check_annual_%", "after_annual_%"]].round(2).to_string(index=False))
 
 
