@@ -2,7 +2,7 @@
 
 For Neel, 30 Nov 2026. Your handover of 25 Nov (commit `bca0cdc`) is in
 `docs/Team_Handover.pdf`. This is the short version of what changed since. `docs/CHANGES.md` has
-every change in depth, entries 1–34.
+every change in depth, entries 1–35.
 
 The next step is yours: building strategies on top of this. Start with
 [`docs/STRATEGY_GUIDE.md`](STRATEGY_GUIDE.md).
@@ -87,7 +87,8 @@ strategies; the last row is the desktop app's default (three strategies).
 - **Pages:** Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy trades, Tuning,
   Estimation, Data and Studies, plus Settings and About.
 - **Settings** apply when you press "Run with these settings". Interest rates aren't a setting
-  any more; the Data page charts them. A run takes about half a minute
+  any more; the Data page charts them. Settings warns when the periods overlap (so does every
+  results page) and marks changes not yet run. A run takes about half a minute
   and is kept, so moving between pages is instant.
 - **About** has two diagrams of how a run works and states every rule once.
 - **Gains are green and losses red** in tiles, tables, notes and chart hovers; the sign stays in the number. In the tables, buy and long are blue, sell and short amber.
@@ -97,6 +98,8 @@ strategies; the last row is the desktop app's default (three strategies).
 - **Optimizer** starts with what the optimizer was worth: the portfolio against a blind book that
   follows the same signals with the leverage cap split equally ($127,895.91 against $121,870.05
   on the default run), split by cause, with every signal's P&L in both books.
+- **Clicks and downloads.** Click a day with trades on a chart to open them in their list. The
+  Trades page's tables have filters and a CSV download; the Optimizer has links to its sections.
 - **Formulas.** The ƒx button beside every metric opens the formula behind it, filled in with
   this run's numbers.
 - **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).
@@ -115,9 +118,6 @@ The full list is in `docs/OPEN_ITEMS.md`.
   comparable.
 - **Carry and cash use policy rates.** A broker's overnight financing adds its own spread,
   which isn't modelled.
-- **Which strategy–pairs get money is decided inside the noise (P15).** The deciding estimates
-  are all within one standard error of zero, and one of them crossing zero moved the default
-  run by about $25,800.
 - **The October plan's open decisions,** D4–D8 and D10–D12, each have a working rule in the
   code, listed there.
 

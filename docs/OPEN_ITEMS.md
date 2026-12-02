@@ -50,8 +50,8 @@ for reference.
     constraint); a gapped stop fills at the open; if one bar hits both stop and target, the stop
     fills.
   - D11 Tuning mechanics: fixed grid per strategy; one parameter set per strategy, shared by the
-    pairs it trades, which are pooled at equal notional; fixed notional per trade. The Streamlit
-    page warned when the periods overlap; the desktop app doesn't (P12).
+    pairs it trades, which are pooled at equal notional; fixed notional per trade. Overlapping
+    periods are flagged in Settings and on the results pages (was P12, `CHANGES.md` entry 35).
   - D12 Launch scope: SMA, MACD, SMA x MACD and Carry, all selected by default, and the three objectives, best
     Sharpe by default. Nelstein1 is gone (removed 30 Nov, `CHANGES.md` entry 20). The handover
     suggested dropping MACD from the default selection; on today's defaults its estimate is below
@@ -61,8 +61,6 @@ for reference.
   clock (Q4 item 1) would change D5 and D6. Nothing reports a margin breach today.
 
 ## Problems
-
-### Code
 
 - **P4 The currency exposure cap does nothing (Austin: "let's discuss further").**
   - **What it's for.** The plan's D3 asked how to handle co-movement between assets: long EUR/USD
@@ -94,48 +92,20 @@ for reference.
 - **P6** Per-trade estimates mix holding times of hours (MACD) and weeks (carry). The max-reward
   and min-risk objectives add those per-trade numbers as if they were comparable. The default
   Sharpe objective is less affected.
-- **P14 Carry's trend filter flickers (found 1 Dec).**
-  - On the placeholder-rate run, the 45 signals the portfolio never held were all Carry signals
-    of 1 to 3 hours: 22 short EUR/USD and 23 long USD/JPY. Each closed on the strategy's own exit
-    before the next 4-hour check. The blind book bought every one, and every one lost:
-    −$10,500.95 in total, $2,418.47 of it costs. The Optimizer page records this as their missed
-    P&L (`CHANGES.md` entry 27).
-  - They cluster in the same sessions: four on USD/JPY on 18 Mar 2024, and more on 19 Sep 2024,
-    13 Feb, 17 Mar and 25 Apr 2025. The filter switches on and off around its threshold.
-  - On real rates (entry 34), 47 signals are never held. 22 are Carry USD/JPY signals of 1 to 3
-    hours that closed before a check (−$5,315.47 in the blind book). The other 25 are SMA x MACD
-    on USD/JPY: 14 closed before a check (−$6,204.68) and 11 got no weight (−$4,028.65; D4 above).
-    Missed P&L in all: −$15,548.80.
-  - The portfolio avoids them only because they close before a check. A minimum time held, or a
-    band the trend must clear before the signal switches, would stop Carry sending them. Not
-    measured yet.
-- **P15 Which strategy–pairs get money rests on estimates inside their own noise (found 1 Dec).**
-  - A strategy–pair sends signals when its 2023 estimate is above zero (entry 25). The estimates
-    that decide it are all within one standard error of zero:
-
-    | Strategy–pair | Estimate per trade | Standard error | Trades |
-    |---|---|---|---|
-    | Carry · USD/JPY | +6.78 bp | 11.97 bp | 63 |
-    | SMA x MACD · USD/JPY | +0.75 bp | 4.62 bp | 136 |
-    | Carry · EUR/USD | −0.45 bp | 9.17 bp | 47 |
-
-  - It matters. With real rates (entry 34), Carry on EUR/USD moved 1.1 bp across zero and the
-    default run moved by about $25,800, most of its jump from $99,696.20 to $127,895.91.
-  - Options: require the estimate to clear some standard errors, shrink estimates toward zero by
-    their noise, estimate over a longer period than one year, or let the optimizer size by
-    confidence. Not measured yet.
-
-### App
-
-- **P11 The header doesn't stay at the top.** It is meant to (`position: sticky`), but it scrolls
-  away because its wrapper `div` is exactly its own height. It has been so since the app was
-  built. Making it stay would change how the app scrolls, so it was offered to Austin (30 Nov).
-- **P12 Overlapping periods aren't flagged.** The Streamlit page warned when the tuning,
-  estimation and simulation periods overlap ("results are not out-of-sample"). The desktop app's
-  Settings only says "Keep the periods apart", and nothing warns when they do overlap.
 
 ## Resolved
 
+- **Overlapping periods are flagged (was P12), 1 Dec.** The Streamlit page warned when the tuning,
+  estimation and simulation periods overlap; the desktop app said only "Keep the periods apart".
+  Now Settings warns under the dates as you type, and every results page warns while the run on
+  screen has periods that overlap or a simulation that comes before its tuning or estimation
+  period (`CHANGES.md` entry 35).
+- **Dismissed by Austin, 1 Dec ("P15, P14, P11 are not problems").** Kept here for the record:
+  - P11: the header scrolls away with the page instead of staying at the top.
+  - P14: Carry's trend filter flickers, sending signals of 1 to 3 hours that close before a
+    check (22 on USD/JPY on real rates; −$5,315.47 in the blind book).
+  - P15: which strategy–pairs get money rests on 2023 estimates that are all within one standard
+    error of zero; Carry on EUR/USD crossing zero moved the default run by about $25,800.
 - **A strategy that couldn't get money still moved the portfolio (was P13), 1 Dec.** Checks run
   on the clock, every 4 hours, and act only if a signal opened or closed since the previous check.
   Signals from strategy–pairs with an estimate at or below zero counted, so they set off

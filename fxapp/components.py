@@ -116,7 +116,7 @@ def tiles(items, min_width: int = 170, columns: int | None = None) -> html.Div:
     return html.Div(out, className="tiles", style={"gridTemplateColumns": f"repeat(auto-fit, minmax({min_width}px, 1fr))"})
 
 
-def card(title=None, *children, note=None, extra=None) -> html.Section:
+def card(title=None, *children, note=None, extra=None, id=None) -> html.Section:
     head = []
     if title or extra:
         head = [html.Div([html.H2(title) if title else None, html.Span(extra, className="card-extra") if extra else None],
@@ -124,7 +124,14 @@ def card(title=None, *children, note=None, extra=None) -> html.Section:
     body = [*head, *children]
     if note:
         body.append(html.P(note, className="note"))
-    return html.Section(body, className="card")
+    return html.Section(body, className="card", **({"id": id} if id else {}))
+
+
+def section_nav(links) -> html.Nav:
+    """A row of links to a long page's sections: (element id, label)."""
+    return html.Nav([html.Span("On this page", className="section-nav-head")]
+                    + [html.A(label, href=f"#{target}", className="section-link") for target, label in links],
+                    className="section-nav", **{"aria-label": "Sections on this page"})
 
 
 def grid(*children, min_width: int = 480) -> html.Div:
@@ -193,6 +200,22 @@ def data_table(df, columns, page_size: int = 15, id: str | None = None) -> html.
 
 def note(text, kind: str = "info") -> html.Div:
     return html.Div(text, className=f"callout {kind}", role="note")
+
+
+def period_warning(problems: list[str], on_results: bool) -> html.Div | None:
+    """The warning for periods that aren't out of sample (settings.period_problems): on the results pages, about the
+    run on screen; in Settings, about the dates being edited."""
+    if not problems:
+        return None
+    if on_results:
+        tail = [" These results use the same or later data, so they look better than the strategies would do. ",
+                dcc.Link("Change the dates in Settings", href="/settings"), "."]
+        lead = "This run is not out of sample. "
+    else:
+        tail = [" A run with these dates works, but its results won't be out of sample."]
+        lead = "Not out of sample. "
+    return html.Div(html.P([html.Strong(lead), " ".join(problems), *tail]), className="callout warn", role="note",
+                    **({"id": "period-warning"} if on_results else {}))
 
 
 def progress(run) -> html.Div:

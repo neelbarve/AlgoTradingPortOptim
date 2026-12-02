@@ -5,7 +5,7 @@ from .. import compute
 from .. import formulas as F
 from .. import settings as S
 from .. import theme as T
-from ..components import formula, formula_content, page
+from ..components import formula, formula_content, page, period_warning
 from fxsim.measures import MEASURES
 from fxsim.optimizer import OBJECTIVES
 
@@ -73,7 +73,9 @@ def form(s: dict) -> list:
                             html.Label(["To", dcc.Input(id=f"set-{k}_to", type="text", value=s[f"{k}_to"], debounce=True,
                                                         className="input", placeholder="YYYY-MM-DD")], className="field small")],
                            className="row")]) for k, name in DATES
-    ] + [html.Span("Dates as YYYY-MM-DD, inside the data. Keep the periods apart so results stay out of sample.", className="help")],
+    ] + [html.Span("Dates as YYYY-MM-DD, inside the data. Keep the periods apart, with the simulation last, so results "
+                   "stay out of sample.", className="help"),
+         html.Div(period_warning(S.period_problems(s), on_results=False), id="set-period-warning")],
         className="card group"))
     for title, fields in GROUPS.items():
         extra = []
@@ -109,9 +111,20 @@ def layout(_run, s):
         "Settings",
         "Changes apply when you run. A full run (tuning, estimation, the simulation and the interval comparison) takes about half a minute.",
         html.Div([html.Button("Reset to defaults", id="set-reset", className="button"),
-                  html.Button("Run with these settings", id="set-run", className="button primary")], className="actions"),
+                  html.Button("Run with these settings", id="set-run", className="button primary"),
+                  html.Span(id="set-dirty", className="dirty-note", role="status", **{"aria-live": "polite"})],
+                 className="actions"),
         html.Div(form(s), id="set-form", className="settings-grid"),
     )
+
+
+def _candidate(fields, values, active: dict) -> dict:
+    """The settings the Run button would start: the form's values over the active run's (Tuning's picks kept)."""
+    vals = dict(zip(fields, values))
+    vals["enter_between"] = "on" in (vals.get("enter_between") or [])
+    new = {**active, **{k: v for k, v in vals.items() if v is not None}}
+    new["frozen"] = active.get("frozen", {})
+    return new
 
 
 def _fields():
@@ -122,6 +135,14 @@ def _fields():
 
 def register(app):
     fields = _fields()
+    date_ids = [f"set-{k}_{e}" for k, _ in DATES for e in ("from", "to")]
+
+    @app.callback(Output("set-period-warning", "children"), [Input(i, "value") for i in date_ids],
+                  prevent_initial_call=True)
+    def period_check(*dates):
+        """Warns as the dates are typed when the periods overlap or the simulation comes before the others."""
+        s = dict(zip([i.removeprefix("set-") for i in date_ids], dates))
+        return period_warning(S.period_problems(s), on_results=False)
 
     @app.callback(Output("set-measure-formula", "children"), Input("set-measure", "value"), State("active", "data"),
                   prevent_initial_call=True)
@@ -141,13 +162,20 @@ def register(app):
     def run(n, *values):
         if not n:
             return no_update, no_update
-        active = values[-1] or {}
-        vals = dict(zip(fields, values[:len(fields)]))
-        vals["enter_between"] = "on" in (vals.get("enter_between") or [])
-        new = {**active, **{k: v for k, v in vals.items() if v is not None}}
-        new["frozen"] = active.get("frozen", {})
+        new = _candidate(fields, values[:-1], values[-1] or {})
         compute.ensure(new)
         return new, "/"
+
+    @app.callback(Output("set-dirty", "children"), Output("set-dirty", "className"), Output("set-run", "className"),
+                  [Input(f"set-{f}", "value") for f in fields] + [State("active", "data")])
+    def changed(*values):
+        """Says when the form differs from the run on screen, so nobody reads its results as these settings'."""
+        active = values[-1] or {}
+        pairs = compute.available_pairs()
+        new = _candidate(fields, values[:-1], active)
+        if S.key(S.normalize(new, pairs)) == S.key(S.normalize(active, pairs)):
+            return "", "dirty-note", "button primary"
+        return "Changed: not run yet. The results pages still show the last run.", "dirty-note on", "button primary pending"
 
     @app.callback(Output("set-form", "children"), Input("set-reset", "n_clicks"), prevent_initial_call=True)
     def reset(n):

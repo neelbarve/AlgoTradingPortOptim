@@ -63,6 +63,7 @@ def main() -> None:
     try:
         import webview
 
+        webview.settings["ALLOW_DOWNLOADS"] = True  # the tables' Download CSV buttons; Windows asks where to save
         # The window shows its background while the page loads: the saved theme's, so a dark start doesn't flash white.
         webview.create_window("FX Strategy Portfolio", url, width=1440, height=920, min_size=(900, 640),
                               background_color=PAGE[prefs.theme()])

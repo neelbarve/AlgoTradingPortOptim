@@ -67,12 +67,12 @@ standardize this across all three". All three now use one builder, `fxapp/charts
 
 | Page | Built from | Section |
 |---|---|---|
-| Home | Overview: heading, eight tiles in two rows of four (entry 33), and the equity chart with its trades (hover a day for them), the blind book (with its trades) and idle cash to switch on, daily when zoomed out and hourly when zoomed in. Gains green, losses red, as everywhere (entry 30). Nothing below the chart. | 1 |
-| Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown) | 2, 10 |
-| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks; each trade's average cost (1 Dec) | 2 |
-| Optimizer (new) | First, the portfolio against a blind book that follows the same signals without the optimizer (added 1 Dec, below). Then trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier | 2, Optimizer page |
-| Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption; tiles for best total return, best Sharpe, lowest costs, smallest max drawdown and your setting | 3 |
-| Strategy trades | As it is now, without Nelstein1 | 5 |
+| Home | Overview: heading, eight tiles in two rows of four (entry 33), and the equity chart with its trades (hover a day for them), the blind book (with its trades) and idle cash to switch on, daily when zoomed out and hourly when zoomed in. Gains green, losses red, as everywhere (entry 30). Click a day with trades to open them in their list (entry 35). Nothing below the chart. | 1 |
+| Portfolio | The account view without its trade and optimizer parts, plus a reworked currency-exposure section (USD and every currency shown). Net P&L by month in place of the equity curve, which is on Home (entry 35) | 2, 10 |
+| Trades (new) | Trade and fill statistics: the Portfolio tab's Trades block and order blotter (now "Orders sent to market"), including entries between checks; each trade's average cost (1 Dec). Filters above each table and a CSV download of the rows shown; opens on the trades picked by a click on Home's chart (entry 35) | 2 |
+| Optimizer (new) | First, the portfolio against a blind book that follows the same signals without the optimizer (added 1 Dec, below). Then trades opened late or closed by checks, fills sent at a check by cause, signals never held; the rebalance log and efficient frontier. Links to its sections under the title; a click on its chart lists that day's signals in the every-signal table (entry 35) | 2, Optimizer page |
+| Rebalancing | The interval comparison, with an average-leverage column and no "Reading it" caption; tiles for best total return, best Sharpe, lowest costs, smallest max drawdown and your setting. Each interval's equity against your setting's, in place of the equity curves (entry 35) | 3 |
+| Strategy trades | As it is now, without Nelstein1. A click on its chart lists that day's trades (entry 35) | 5 |
 | Tuning | As it is now (walk-forward picks), plus each strategy's walk-forward out-of-sample Sharpe | 8 |
 | Estimation | The chart plots the number that decides, with ±2 standard-error bars | 9 |
 | Data | As it is now; no source line, no missing-pair list. Since entry 34 also each currency's policy rate over the data, with where it comes from | 11 |
@@ -82,7 +82,9 @@ standardize this across all three". All three now use one builder, `fxapp/charts
 
 - **About:** the sidebar's About box, plus the Methodology and Assumptions tabs rethought into one
   page: each rule stated once, and one "Not real yet" list of placeholders (sections 4 and 12).
-- **Settings:** every other sidebar control (section 0). The interest-rate boxes and the cash rate
+- **Settings:** every other sidebar control (section 0). Since entry 35 it warns under the dates when the periods
+  overlap or the simulation comes first (so does every results page), and marks the form "Changed: not run yet"
+  when it differs from the run on screen. The interest-rate boxes and the cash rate
   went with entry 34: rates are the policy-rate history, and idle cash earns the USD rate.
 
 **Across the app**

@@ -10,7 +10,13 @@ from .. import formulas as F
 from .. import theme as T
 from ..charts import pair_of as _pair
 from ..charts import price as _price
-from ..components import card, data_table, formula, graph, grid, metric, note, page, pnl, ret, simple_table, tiles
+from ..components import (card, data_table, formula, graph, grid, metric, note, page, pnl, ret, section_nav, simple_table,
+                          tiles)
+
+# The page's sections, for the links under its title (UI: a long page).
+SECTIONS = [("opt-vs", "Against the blind book"), ("opt-equity", "Equity of both books"), ("opt-cause", "The gap by cause"),
+            ("opt-pairs", "By strategy–pair"), ("opt-every-signal", "Every signal"), ("opt-checks", "What the checks decided"),
+            ("opt-never", "Signals never held"), ("opt-log", "Rebalance log"), ("opt-frontier", "Efficient frontier")]
 
 BOOK_COLOR = {"Portfolio": T.BLUE, "Blind book": T.ORANGE}
 # What a position did, in the order a position lives (fxsim.portfolio: positions_log "kind").
@@ -183,7 +189,25 @@ def signal_view(run, sid: str) -> html.Div:
                 extra=["Gap ", pnl(m["net_pnl_p"] - m["net_pnl_b"])])
 
 
-def _versus(run, ctx) -> list:
+def picked_note(picked: list[str], shown: int):
+    if not picked:
+        return None
+    return html.Div([html.Span(f"Showing the {shown:,} signal{'s' if shown != 1 else ''} picked on a chart; the chart "
+                               "below shows the first."),
+                     html.Button("Show every signal", id="opt-show-all", className="button small")], className="picked-note")
+
+
+def signal_table_rows(run, picked):
+    """The every-signal table's rows: the signals picked on a chart, or all of them. Returns (rows, picked kept)."""
+    sig = _signal_rows(compute.versus_signals(run))
+    if picked:
+        mine = sig[sig["id"].isin(picked)]
+        if len(mine):
+            return mine, picked
+    return sig, []
+
+
+def _versus(run, ctx, picked=None) -> list:
     """What the optimizer was worth against following the same signals blindly."""
     r = run.result
     vb = compute.versus_blind(run)
@@ -198,11 +222,11 @@ def _versus(run, ctx) -> list:
              "—" if k == 0 else pnl(s["final"] - steps[k - 1]["final"]), f"{s['fills']:,}",
              T.money(s["costs"]), pnl(s["carry"]), pnl(s["interest"])]
             for k, s in enumerate(steps)]
-    sig = _signal_rows(m)
-    default = sig.loc[pd.to_numeric(sig["gap"]).abs().idxmax(), "id"] if len(sig) else None
+    sig, picked = signal_table_rows(run, picked)
+    default = (sig["id"].iloc[0] if picked else sig.loc[pd.to_numeric(sig["gap"]).abs().idxmax(), "id"]) if len(sig) else None
     interest_p, interest_b = r["sim"]["totals"]["interest"], vb["blind"]["totals"]["interest"]
     return [
-        html.H2("The optimizer against following the signals blindly", className="section-title"),
+        html.H2("The optimizer against following the signals blindly", className="section-title", id="opt-vs"),
         html.P(["The blind book trades the same signals as the portfolio, from the strategy–pairs that qualify, in the same "
                 "account with the same costs, carry and interest. It buys each signal at its own fill and splits the "
                 "leverage cap equally among the signals open, resetting every position whenever one opens or closes ",
@@ -216,16 +240,17 @@ def _versus(run, ctx) -> list:
         card("Equity of both books", charts.time_chart("optimizer", run),
              note=f"Triangles are buys (up for a long, down for a short), circles are sales and crosses are stops; hover a "
                   f"day for both books' equity and every trade in it, with what each sale realized and where its signal's "
-                  f"total stands. Daily points; zoom in to {charts.HOURLY_DAYS} days or less for every hour, and double-click "
-                  f"to see it all again. Click the legend to hide a series or show idle cash.",
-             extra=["What a sale realizes ", formula("sale_pnl", ctx)]),
+                  f"total stands, and click a marker to list its signals below. Daily points; zoom in to {charts.HOURLY_DAYS} "
+                  f"days or less for every hour, and double-click to see it all again. Click the legend to hide a series or "
+                  f"show idle cash.",
+             extra=["What a sale realizes ", formula("sale_pnl", ctx)], id="opt-equity"),
         card("The gap, day by day",
              graph(T.lines(gap.index, [{"name": "Portfolio minus blind book", "y": gap.values, "color": T.BLUE, "area": True,
                                         "signed": True}], height=220, yprefix="$", refs=[(0.0, None)]))),
         card(metric("The gap by cause", "optimizer_effect", ctx), graph(_waterfall(steps, cap)),
              simple_table(["Step", "Final equity", "P&L", "Effect", "Fills", "Costs", "Carry", "Interest"], rows),
              note="Each step is a full run that adds one of the portfolio's rules to the step above; the last is the "
-                  "portfolio. Each effect is measured with the steps above it in place."),
+                  "portfolio. Each effect is measured with the steps above it in place.", id="opt-cause"),
         card("Costs by what the position did", _kind_table(books),
              note="Each count is one position's buy or sale. Orders on one pair are netted before they go to market, "
                   "so these counts can be higher than the fills, and each position pays its share of the order's cost. "
@@ -234,20 +259,23 @@ def _versus(run, ctx) -> list:
              note=["P&L is each signal's price move and carry, less its costs. Interest on idle cash belongs to the account, "
                    "not to a signal: the portfolio's ", pnl(m["net_pnl_p"].sum()), " plus ", pnl(interest_p),
                    " of interest is its P&L, ", pnl(p_final - cap), "; the blind book's ", pnl(m["net_pnl_b"].sum()), " plus ",
-                   pnl(interest_b), " is ", pnl(b_final - cap), "."]),
+                   pnl(interest_b), " is ", pnl(b_final - cap), "."], id="opt-pairs"),
         card("Every signal",
              html.P("Click a row to see that signal's chart below. The chart starts on the signal with the largest gap.",
                     className="note"),
+             html.Div(picked_note(picked, len(sig)), id="opt-picked-note"),
+             dcc.Store(id="opt-picked", data=picked), dcc.Store(id="opt-scrolled"),
              data_table(sig, SIGNAL_COLUMNS, page_size=10, id="opt-signals"),
-             extra=["Average cost: the break-even price at the end ", formula("avg_cost", ctx)]),
+             extra=["Average cost: the break-even price at the end ", formula("avg_cost", ctx)], id="opt-every-signal"),
         dcc.Loading(html.Div(signal_view(run, default) if default else None, id="opt-signal-view"), type="dot",
                     color="var(--accent)"),
-        html.H2("What the rebalance checks decided", className="section-title"),
+        html.H2("What the rebalance checks decided", className="section-title", id="opt-checks"),
     ]
 
 
-def layout(run):
+def layout(run, query=None):
     r = run.result
+    picked = charts.query_refs(query)  # the signals a click on Home's chart picked
     sim = r["sim"]
     o = compute.optimizer_stats(run)
     ctx = F.context(run.settings)
@@ -289,9 +317,11 @@ def layout(run):
         fig.update_yaxes(title=dict(text="Expected return per trade"))
         held = ", ".join(f"{T.asset_name(l)} {w:.2f}×" for l, w in zip(front["labels"], front["weights"]) if w > 0)
         frontier = card(metric("Efficient frontier at the latest rebalance that held a position", "frontier", ctx), graph(fig),
-                        note=f"{front['time']:%Y-%m-%d %H:%M} UTC, {len(front['labels'])} open signals. Held: {held}.")
+                        note=f"{front['time']:%Y-%m-%d %H:%M} UTC, {len(front['labels'])} open signals. Held: {held}.",
+                        id="opt-frontier")
     else:
-        frontier = card("Efficient frontier", html.P("No rebalance held a position, so there is no frontier to show.", className="note"))
+        frontier = card("Efficient frontier", html.P("No rebalance held a position, so there is no frontier to show.", className="note"),
+                        id="opt-frontier")
 
     away_n, away_cost, away_reasons, away_exits = o["away"]
     away_parts = [f"{away_exits:,} strategy exits at a bar with no check"] + \
@@ -304,7 +334,8 @@ def layout(run):
                    "and as ", html.Strong("closed by rebalancing"), " when the optimizer gave it zero weight. Fills are every "
                    "order sent at a check, split by cause. Entries between checks are on the ",
                    dcc.Link("Trades", href="/trades"), " page."]),
-        *_versus(run, ctx),
+        section_nav(SECTIONS),
+        *_versus(run, ctx, picked),
         callout,
         tiles([("Trades opened by rebalancing", f"{o['late']:,}", f"{o['rebuy']:,} buy back a signal the optimizer had dropped"),
                ("Trades closed by rebalancing", f"{o['closed']:,}", "given zero weight by the optimizer"),
@@ -322,7 +353,7 @@ def layout(run):
                        "after costs and cash ", formula("est_excess", ctx), f"). The other {o['n_assets'] - o['n_ok']} sent none: "
                        f"their {o['not_sent']:,} signals in the simulation never reached the portfolio. Missed P&L is what the "
                        "blind book made on these signals, after costs ", formula("blind_book", ctx), ": what holding them would "
-                       "have earned, or cost, at its size."]),
+                       "have earned, or cost, at its size."], id="opt-never"),
             card("Fills sent at a check, by cause",
                  simple_table(["Cause", "Fills", "Costs"], [[c, f"{n:,}", T.money(cost)] for c, n, cost in o["causes"]],
                               total=["Total at a check", f"{o['at_check'][0]:,}", T.money(o["at_check"][1])]),
@@ -335,12 +366,52 @@ def layout(run):
                               ("reward", "Expected return (%)", "signed"), ("risk", "Risk (%)", "num"),
                               ("unreachable", "Unreachable", "text"), ("note", "Note", "text")], page_size=12),
              extra=[f"{len(reb):,} rebalances, {n_unreach:,} flagged unreachable · expected return and risk ",
-                    formula("rebalance", ctx)]),
+                    formula("rebalance", ctx)], id="opt-log"),
         frontier,
     )
 
 
+# Brings the every-signal table into view when a chart click (here or on Home) has picked signals.
+SCROLL_TO_SIGNALS = """
+function (picked) {
+    if (picked && picked.length) {
+        var el = document.getElementById("opt-every-signal");
+        if (el) { setTimeout(function () { el.scrollIntoView({behavior: "smooth", block: "start"}); }, 60); }
+    }
+    return picked ? picked.length : 0;
+}
+"""
+
+
 def register(app):
+    @app.callback(Output("opt-picked", "data"), Input("chart-pick", "data"), prevent_initial_call=True)
+    def chart_pick(pick):
+        """A click on a trade marker lists its signals in the table below."""
+        picked = charts.picked(pick, "optimizer")
+        refs = list(dict.fromkeys(picked.get("Portfolio", []) + picked.get("Blind book", [])))
+        return refs or no_update
+
+    @app.callback(Output("opt-picked", "data", allow_duplicate=True), Input("opt-show-all", "n_clicks"),
+                  prevent_initial_call=True)
+    def show_every_signal(n):
+        return [] if n else no_update
+
+    @app.callback(Output("opt-signals", "data"), Output("opt-signals", "page_current"), Output("opt-picked-note", "children"),
+                  Output("opt-signal-view", "children", allow_duplicate=True), Input("opt-picked", "data"),
+                  State("active", "data"), State("theme", "data"), prevent_initial_call=True)
+    def picked_rows(picked, active, mode):
+        T.use(mode)
+        run = compute.ensure(active)
+        if not run.done:
+            return no_update, no_update, no_update, no_update
+        sig, picked = signal_table_rows(run, picked or [])
+        if not len(sig):
+            return [], 0, None, None
+        first = sig["id"].iloc[0] if picked else sig.loc[pd.to_numeric(sig["gap"]).abs().idxmax(), "id"]
+        return sig.to_dict("records"), 0, picked_note(picked, len(sig)), signal_view(run, first)
+
+    app.clientside_callback(SCROLL_TO_SIGNALS, Output("opt-scrolled", "data"), Input("opt-picked", "data"))
+
     @app.callback(Output("opt-signal-view", "children"), Input("opt-signals", "active_cell"),
                   State("active", "data"), State("theme", "data"), prevent_initial_call=True)
     def show_signal(cell, active, mode):

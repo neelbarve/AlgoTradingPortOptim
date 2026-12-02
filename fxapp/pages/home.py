@@ -1,4 +1,6 @@
 """Home: the simulation result at a glance."""
+from dash import Input, Output, no_update
+
 from .. import charts
 from .. import compute
 from .. import formulas as F
@@ -30,9 +32,25 @@ def layout(run):
         ], columns=4),
         card("Portfolio equity", charts.time_chart("home", run),
              note=["Triangles are buys (up for a long, down for a short), circles are sales and crosses are stops; hover a "
-                   "day for its trades and what each sale realized ", formula("sale_pnl", ctx), ". Daily points; zoom in to "
+                   "day for its trades and what each sale realized ", formula("sale_pnl", ctx), ", and click a marker to "
+                   "open its trades in the trade list (the blind book's, in the Optimizer's list of signals). Daily points; "
+                   "zoom in to "
                    f"{charts.HOURLY_DAYS} days or less for every hour, and double-click to see it all again. Click the "
                    "legend to show the blind book, with its buys and sales (the same signals without the optimizer ",
                    formula("blind_book", ctx), "), or idle cash earning the USD policy rate."],
              extra="Dotted line: starting capital"),
     )
+
+
+def register(app):
+    @app.callback(Output("url", "href", allow_duplicate=True), Input("chart-pick", "data"), prevent_initial_call=True)
+    def open_trades(pick):
+        """A click on a trade marker opens its trades: the portfolio's in the Trades page's trade list, the blind book's
+        (shown from the legend) in the Optimizer's every-signal table."""
+        picked = charts.picked(pick, "home")
+        if picked.get("Portfolio"):
+            return charts.href("/trades", picked["Portfolio"])
+        if picked.get("Blind book"):
+            return charts.href("/optimizer", picked["Blind book"])
+        return no_update
+

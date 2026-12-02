@@ -11,6 +11,41 @@ from fxsim.measures import compute_measures, drawdown_series, longest_underwater
 PERIODS = [("tune", "Tuning"), ("est", "Estimation"), ("sim", "Simulation")]
 
 
+def trade_view(tr):
+    """A strategy's trades as its trade list shows them; "id" is the trade's row, which the chart's markers carry."""
+    view = tr.drop(columns=[c for c in ("entry_i", "exit_i", "pair") if c in tr.columns]).copy()
+    view["id"] = list(range(len(view)))
+    view["direction"] = view["direction"].map({1: "long", -1: "short"})
+    for c in ("entry_time", "exit_time"):
+        view[c] = view[c].dt.strftime("%Y-%m-%d %H:%M")
+    for c in ("ret_gross", "ret_net"):
+        view[c] = (view[c] * 100).round(3)
+    view["hours_held"] = view["hours_held"].round(0)
+    for c in ("price_pnl", "carry", "slippage", "commission", "net_pnl"):
+        view[c] = view[c].round(2)
+    if "avg_cost" in view.columns:
+        view["avg_cost"] = view["avg_cost"].round(5)
+    return view
+
+
+def trade_columns(view):
+    return [("entry_time", "Entry", "text"), ("exit_time", "Exit", "text"), ("direction", "Side", "side"),
+            ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"), ("exit_price", "Exit price", "num"),
+            *([("avg_cost", "Average cost", "num")] if "avg_cost" in view.columns else []),
+            ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L", "pnl"), ("carry", "Carry", "pnl"),
+            ("slippage", "Slippage", "money"), ("commission", "Transaction cost", "money"),
+            ("net_pnl", "Net P&L", "pnl"), ("ret_gross", "Return before costs (%)", "signed"),
+            ("ret_net", "Net return (%)", "signed")]
+
+
+def picked_note(picked, shown: int):
+    if not picked:
+        return None
+    noun = "trade" if shown == 1 else "trades"
+    return html.Div([html.Span(f"Showing the {shown:,} {noun} picked on the chart."),
+                     html.Button("Show every trade", id="st-show-all", className="button small")], className="picked-note")
+
+
 def layout(run):
     r = run.result
     keys = list(r["keys"])
@@ -83,21 +118,12 @@ def one_pair(run, key, period, pair, res):
     eq = hr["equity"].resample("1D").last().dropna()
     ddd = (hr.assign(dd=dd)["dd"].resample("1D").min().dropna()) * 100
     color = T.pair_color(pair)
-    view = tr.drop(columns=[c for c in ("entry_i", "exit_i", "pair") if c in tr.columns]).copy()
-    view["direction"] = view["direction"].map({1: "long", -1: "short"})
-    for c in ("entry_time", "exit_time"):
-        view[c] = view[c].dt.strftime("%Y-%m-%d %H:%M")
-    for c in ("ret_gross", "ret_net"):
-        view[c] = (view[c] * 100).round(3)
-    view["hours_held"] = view["hours_held"].round(0)
-    for c in ("price_pnl", "carry", "slippage", "commission", "net_pnl"):
-        view[c] = view[c].round(2)
-    if "avg_cost" in view.columns:
-        view["avg_cost"] = view["avg_cost"].round(5)
+    view = trade_view(tr)
     return card(title,
                 html.P(["Triangles are entries (up for a long, down for a short), circles are exits and crosses are stops, at "
                         "the price they filled. Hover a day for the price, the trailing stop, the break-even ",
-                        formula("avg_cost", ctx), " and every trade in it, with each exit's P&L. Daily points; zoom in to "
+                        formula("avg_cost", ctx), " and every trade in it, with each exit's P&L, and click a marker to list "
+                        "its trades in the trade list below. Daily points; zoom in to "
                         f"{charts.HOURLY_DAYS} days or less for every hour, and double-click to see it all again."],
                        className="note"),
                 charts.time_chart(f"strategy|{key}|{period}|{pair}", run),
@@ -126,17 +152,51 @@ def one_pair(run, key, period, pair, res):
                 tiles([("Price P&L", pnl(tr["price_pnl"].sum())), ("Carry", pnl(tr["carry"].sum())),
                        ("Slippage paid", T.money(tr["slippage"].sum())), ("Transaction costs paid", T.money(tr["commission"].sum()))],
                       min_width=160),
-                html.H3("Trade list"),
-                data_table(view, [("entry_time", "Entry", "text"), ("exit_time", "Exit", "text"), ("direction", "Side", "side"),
-                                  ("hours_held", "Hours", "num"), ("entry_price", "Entry price", "num"), ("exit_price", "Exit price", "num"),
-                                  *([("avg_cost", "Average cost", "num")] if "avg_cost" in view.columns else []),
-                                  ("exit_reason", "Exit reason", "text"), ("price_pnl", "Price P&L", "pnl"), ("carry", "Carry", "pnl"),
-                                  ("slippage", "Slippage", "money"), ("commission", "Transaction cost", "money"),
-                                  ("net_pnl", "Net P&L", "pnl"), ("ret_gross", "Return before costs (%)", "signed"),
-                                  ("ret_net", "Net return (%)", "signed")], page_size=10))
+                html.H3("Trade list", id="st-trade-list"),
+                html.Div(id="st-picked-note"),
+                dcc.Store(id="st-picked", data=[]), dcc.Store(id="st-scrolled"),
+                data_table(view, trade_columns(view), page_size=10, id="st-trades"))
+
+
+# Brings the trade list into view when a chart click has picked trades.
+SCROLL_TO_TRADES = """
+function (picked) {
+    if (picked && picked.length) {
+        var el = document.getElementById("st-trade-list");
+        if (el) { setTimeout(function () { el.scrollIntoView({behavior: "smooth", block: "start"}); }, 60); }
+    }
+    return picked ? picked.length : 0;
+}
+"""
 
 
 def register(app):
+    @app.callback(Output("st-picked", "data"), Input("chart-pick", "data"), prevent_initial_call=True)
+    def chart_pick(pick):
+        """A click on a trade marker lists its trades in the trade list below the chart."""
+        rows = charts.picked(pick, "strategy|").get("Trades", [])
+        return rows or no_update
+
+    @app.callback(Output("st-picked", "data", allow_duplicate=True), Input("st-show-all", "n_clicks"),
+                  prevent_initial_call=True)
+    def show_every_trade(n):
+        return [] if n else no_update
+
+    @app.callback(Output("st-trades", "data"), Output("st-trades", "page_current"), Output("st-picked-note", "children"),
+                  Input("st-picked", "data"), State("st-key", "value"), State("st-period", "value"), State("st-pair", "value"),
+                  State("active", "data"), prevent_initial_call=True)
+    def picked_rows(picked, key, period, pair, active):
+        run = compute.ensure(active)
+        if not run.done:
+            return no_update, no_update, no_update
+        view = trade_view(compute.strategy_runs(run, key, period)[pair].trades)
+        rows = [int(x) for x in (picked or []) if str(x).isdigit()]
+        shown = view[view["id"].isin(rows)] if rows else view
+        return shown.to_dict("records"), 0, picked_note(rows, len(shown))
+
+    app.clientside_callback(SCROLL_TO_TRADES, Output("st-scrolled", "data"), Input("st-picked", "data"),
+                            prevent_initial_call=True)
+
     @app.callback(Output("st-pair", "options"), Output("st-pair", "value"), Input("st-key", "value"),
                   State("st-pair", "value"), State("active", "data"), prevent_initial_call=True)
     def pairs_for(key, pair, active):

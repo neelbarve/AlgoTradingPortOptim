@@ -317,6 +317,20 @@ def versus_blind(run: Run) -> dict:
     return _cached(run, "versus_blind", make)
 
 
+def trip_signals(run: Run) -> pd.Series:
+    """Each portfolio trade's signal, as "asset|k" (the Optimizer's every-signal ids): the signal of the same
+    strategy–pair that was open when the trade opened (the later one if one closed as the next opened)."""
+    def make():
+        sim = run.result["sim"]
+        trips, sig = sim["round_trips"], sim["signals"]
+        out = []
+        for t in trips.itertuples(index=False):
+            g = sig[(sig["asset"] == t.asset) & (sig["signal_entry"] <= t.entry_time) & (sig["signal_exit"] >= t.entry_time)]
+            out.append(f"{t.asset}|{int(g.sort_values('signal_entry')['signal'].iloc[-1])}" if len(g) else None)
+        return pd.Series(out, index=trips.index, dtype=object)
+    return _cached(run, "trip_signals", make)
+
+
 def cash_path(run: Run):
     """Equity if the capital had sat as idle cash: the USD rate on all of it, for the clock time each bar covers,
     exactly as the simulation credits interest on idle equity."""

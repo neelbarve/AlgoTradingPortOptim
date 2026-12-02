@@ -11,7 +11,13 @@
 
 A chart is named "kind" or "kind|arg|...", and BUILDERS[kind](run, args, window) draws it; the name is all the
 callback needs to draw it again.
+
+Every marker carries what it shows (customdata "<book>::<ref>,<ref>"): a position's signal, "asset|k", or a strategy
+trade's row. Clicking a marker (assets/chart-picks.js, which puts the click in the "chart-pick" store) opens its trades
+in their list: the Trades page, the Optimizer's every-signal table, or the Strategy trades page's trade list.
 """
+from urllib.parse import parse_qs, urlencode
+
 import pandas as pd
 import plotly.graph_objects as go
 from dash import MATCH, Input, Output, State, ctx, dcc, no_update
@@ -51,8 +57,10 @@ def _signed_money(v) -> str:
 
 
 # ---- Trades as events ------------------------------------------------------------------------------------
-# A frame of events: time, side ("long"/"short"), sale (bool), stop (bool), price, text (one hover line).
-EVENT_COLS = ["time", "side", "sale", "stop", "price", "text"]
+# A frame of events: time, side ("long"/"short"), sale (bool), stop (bool), price, text (one hover line) and ref (what
+# a click opens: a position's signal "asset|k", or a strategy trade's row number).
+EVENT_COLS = ["time", "side", "sale", "stop", "price", "text", "ref"]
+REF_SEP = "::"
 
 
 def position_events(log: pd.DataFrame) -> pd.DataFrame:
@@ -71,7 +79,7 @@ def position_events(log: pd.DataFrame) -> pd.DataFrame:
             text = (f"{e.time:{WHEN}} {T.asset_name(e.asset)} {BUY_VERBS.get(e.kind, e.kind)} {e.side} {units(pair, e.units)} "
                     f"at {price(pair, e.price)} · average cost {price(pair, e.avg_cost)}")
         rows.append({"time": e.time, "side": e.side, "sale": sale, "stop": e.kind in STOP_KINDS, "price": e.price,
-                     "text": text})
+                     "text": text, "ref": f"{e.asset}|{int(e.signal)}"})
     return pd.DataFrame(rows, columns=EVENT_COLS)
 
 
@@ -81,16 +89,16 @@ def trade_events(trades: pd.DataFrame, hourly: pd.DataFrame, pair: str, notional
         return pd.DataFrame(columns=EVENT_COLS)
     be = hourly["breakeven"] if "breakeven" in hourly.columns else None
     rows, total = [], 0.0
-    for t in trades.itertuples(index=False):
+    for row, t in enumerate(trades.itertuples(index=False)):
         side = "long" if t.direction > 0 else "short"
         entry_be = be.get(t.entry_time) if be is not None else None
-        rows.append({"time": t.entry_time, "side": side, "sale": False, "stop": False, "price": t.entry_price,
+        rows.append({"time": t.entry_time, "side": side, "sale": False, "stop": False, "price": t.entry_price, "ref": str(row),
                      "text": f"{t.entry_time:{WHEN}} opened {side} {T.money(notional)} at {price(pair, t.entry_price)}"
                              + (f" · break-even {price(pair, entry_be)}" if entry_be is not None and entry_be == entry_be else "")})
         total += t.net_pnl
         avg = getattr(t, "avg_cost", None)
         rows.append({"time": t.exit_time, "side": side, "sale": True, "stop": t.exit_reason in STOP_KINDS,
-                     "price": t.exit_price,
+                     "price": t.exit_price, "ref": str(row),
                      "text": f"{t.exit_time:{WHEN}} {SALE_VERBS.get(t.exit_reason, t.exit_reason)} at {price(pair, t.exit_price)}"
                              + (f" (average cost {price(pair, avg)})" if avg is not None and avg == avg else "")
                              + f" · P&L {_signed_money(t.net_pnl)}: price {_signed_money(t.price_pnl)}, carry "
@@ -112,7 +120,7 @@ def trade_traces(book: str, color: str, events: pd.DataFrame, mode: str, line: p
     out = []
     for sale, label in ((False, names[0]), (True, names[1])):
         part = ev[ev["sale"] == sale]
-        xs, ys, symbols, texts = [], [], [], []
+        xs, ys, symbols, texts, refs = [], [], [], [], []
         for x, g in part.groupby("x", sort=True):
             if line is not None:
                 if x not in line.index:
@@ -129,18 +137,47 @@ def trade_traces(book: str, color: str, events: pd.DataFrame, mode: str, line: p
             ys.append(y)
             symbols.append(symbol)
             texts.append(f"<b>{label}</b><br>" + "<br>".join(g["text"]))
+            refs.append(book + REF_SEP + ",".join(dict.fromkeys(str(r) for r in g["ref"])))
         if xs:
             # The legend draws a trace's first marker: lead with the plainest one (a triangle up, a circle).
             prefer = ("circle", "x") if sale else ("triangle-up", "triangle-down", "diamond")
             first = min(range(len(xs)), key=lambda j: (prefer.index(symbols[j]), j))
             order = [first] + [j for j in range(len(xs)) if j != first]
-            xs, ys, symbols, texts = ([v[j] for j in order] for v in (xs, ys, symbols, texts))
+            xs, ys, symbols, texts, refs = ([v[j] for j in order] for v in (xs, ys, symbols, texts, refs))
         out.append(go.Scatter(x=xs, y=ys, mode="markers", name=label, legendgroup=book, hovertext=texts, uid=label,
-                              visible=visible,
+                              customdata=refs, visible=visible,
                               marker=dict(symbol=symbols or ("circle" if sale else "triangle-up"), size=10 if not sale else 8,
                                           color=color, line=dict(color=T.SURFACE, width=1)),
                               hovertemplate="%{hovertext}<extra></extra>"))
     return out
+
+
+# ---- Clicks: what a click on a marker picked, and the address that opens it -------------------------------------
+def picked(pick, chart) -> dict[str, list[str]]:
+    """The trades a click on `chart` picked, by book ("Portfolio", "Blind book", "Trades"), from the "chart-pick" store
+    that assets/chart-picks.js fills: {"chart": name, "picks": ["<book>::<ref>,<ref>", ...]}. Empty for another chart.
+    `chart` is a name, or a prefix ending in "|" for charts named "kind|arg|...", such as "strategy|"."""
+    name = str((pick or {}).get("chart", ""))
+    if not (name.startswith(chart) if chart.endswith("|") else name == chart):
+        return {}
+    out: dict[str, list[str]] = {}
+    for cd in (pick or {}).get("picks", []):
+        if isinstance(cd, str) and REF_SEP in cd:
+            book, refs = cd.split(REF_SEP, 1)
+            out.setdefault(book, [])
+            out[book] += [r for r in refs.split(",") if r and r not in out[book]]
+    return out
+
+
+def query_refs(query) -> list[str]:
+    """The signals in an address's query, ?signals=asset|k,asset|k."""
+    if not query:
+        return []
+    return [x for v in parse_qs(str(query).lstrip("?")).get("signals", []) for x in v.split(",") if x]
+
+
+def href(path: str, refs) -> str:
+    return f"{path}?{urlencode({'signals': ','.join(refs)})}"
 
 
 # ---- The time grid ---------------------------------------------------------------------------------------

@@ -1,4 +1,6 @@
 """Rebalancing: the same portfolio at every check interval."""
+from dash import dcc
+
 from .. import compute
 from .. import formulas as F
 from .. import theme as T
@@ -24,20 +26,23 @@ def layout(run):
                      yprefix=prefix, ysuffix=suffix, dec=dec, highlight=cur)
         name = f"{title} by check interval"
         panels.append(card(metric(name, key, ctx) if key else name, graph(fig)))
-    # Your setting in orange, on top; the other intervals as one faint blue group, as in the bar charts. Nine shades of
-    # one blue are too close to tell apart (was P9), so hover names each line and one legend entry stands for the group.
-    others, mine = [], []
+    # Each other interval's equity minus your setting's, day by day: your setting is the zero line (Home has its curve).
+    # The intervals are one faint blue group, as in the bar charts; nine shades of one blue are too close to tell apart
+    # (was P9), so hover names each line and one legend entry stands for the group.
+    base = r["sim"]["hourly"]["equity"]
+    others = []
     for hrs, rr in r["sweep"].items():
-        eq = rr["hourly"]["equity"].resample("1D").last().dropna()
         if hrs == s["rebalance_hours"]:
-            mine.append({"name": f"{T.hours(hrs)}, your setting", "x": eq.index, "y": eq.values, "color": T.ORANGE, "width": 2.5})
-        else:
-            others.append({"name": T.hours(hrs), "x": eq.index, "y": eq.values, "color": T.BLUE, "width": 1.2, "opacity": 0.5,
-                           "legend": False, "group": "others"})
-    eq_fig = T.lines(None, others + mine, height=360, yprefix="$", legend=True,
-                     refs=[(s["capital"], f"Start {T.money(s['capital'])}")])
+            continue
+        gap = (rr["hourly"]["equity"] - base).resample("1D").last().dropna()
+        others.append({"name": f"Every {T.hours(hrs)}", "x": gap.index, "y": gap.values, "color": T.BLUE, "width": 1.2,
+                       "opacity": 0.55, "legend": False, "group": "others", "signed": True})
+    eq_fig = T.lines(None, others, height=360, yprefix="$", legend=True)
+    eq_fig.add_hline(y=0.0, line=dict(color=T.ORANGE, width=2.5))
     eq_fig.add_scatter(x=[None], y=[None], mode="lines", name="Other intervals", legendgroup="others", hoverinfo="skip",
-                       line=dict(color=T.BLUE, width=1.2), opacity=0.5)  # the group's legend entry; clicking it hides or shows all
+                       line=dict(color=T.BLUE, width=1.2), opacity=0.55)  # the group's legend entry; clicking it hides or shows all
+    eq_fig.add_scatter(x=[None], y=[None], mode="lines", name=f"Your setting, every {T.hours(s['rebalance_hours'])}",
+                       hoverinfo="skip", line=dict(color=T.ORANGE, width=2.5))  # the zero line's legend entry
     table = simple_table(
         ["Every", "Final equity", metric("Total return", "total_return", ctx), metric("Sharpe", "sharpe", ctx),
          metric("Max drawdown", "max_drawdown", ctx), "Rebalances", "Entries between checks", "Fills", "Trades", "Costs",
@@ -58,7 +63,9 @@ def layout(run):
                ("Your setting", T.hours(s["rebalance_hours"]),
                 ret(rows[cur]["ret"]) if cur is not None else "not in the comparison")], min_width=200),
         grid(*panels, min_width=480),
-        card("Equity curve at each interval", graph(eq_fig),
-             extra="Orange = your setting · blue = the other intervals; hover to see each"),
+        card("Each interval against your setting", graph(eq_fig),
+             extra="Equity minus your setting's, day by day · hover to see each",
+             note=["Above the orange line, that interval was ahead of yours by then; below, behind. Your setting's own "
+                   "equity curve is on ", dcc.Link("Home", href="/"), "."]),
         card("Every interval", table, note="Orange bars and line: the interval selected in Settings."),
     )

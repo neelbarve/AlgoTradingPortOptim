@@ -2,6 +2,8 @@
 import hashlib
 import json
 
+import pandas as pd
+
 from fxsim.config import COMMISSION_PCT, REBALANCE_HOURS, SLIP_VOL_MULT, TRAIL_STOP_PCT
 from fxsim.pipeline import Execution, PortfolioSettings, TuningSettings
 from fxsim.strategies import STRATEGIES
@@ -40,6 +42,38 @@ def normalize(s: dict | None, available_pairs) -> dict:
     for k in ("train_months", "test_months", "folds", "embargo", "rebalance_hours"):
         out[k] = int(round(float(out[k])))  # the boxes take any typed value; 12.6 months means 13
     out["enter_between"] = bool(out["enter_between"])
+    return out
+
+
+PERIODS = (("tune", "tuning"), ("est", "estimation"), ("sim", "simulation"))
+
+
+def period_problems(s: dict) -> list[str]:
+    """Why a run with these dates wouldn't be out of sample: periods that overlap, or a simulation that comes before
+    the tuning or estimation period it depends on. Also dates that aren't dates, or a period that ends before it
+    starts. Empty when the periods are apart and in order."""
+    out, spans = [], {}
+    for k, name in PERIODS:
+        try:
+            a, b = pd.Timestamp(str(s[f"{k}_from"])), pd.Timestamp(str(s[f"{k}_to"]))
+        except (ValueError, TypeError, KeyError):
+            out.append(f"The {name} dates aren't dates (YYYY-MM-DD).")
+            continue
+        if pd.isna(a) or pd.isna(b):
+            out.append(f"The {name} dates aren't dates (YYYY-MM-DD).")
+        elif b < a:
+            out.append(f"The {name} period ends before it starts.")
+        else:
+            spans[k] = (a, b)
+    names = dict(PERIODS)
+    for x, y in (("tune", "est"), ("tune", "sim"), ("est", "sim")):
+        if x not in spans or y not in spans:
+            continue
+        lo, hi = max(spans[x][0], spans[y][0]), min(spans[x][1], spans[y][1])
+        if lo <= hi:
+            out.append(f"The {names[x]} and {names[y]} periods share {lo:%Y-%m-%d} to {hi:%Y-%m-%d}.")
+        elif y == "sim" and spans["sim"][1] < spans[x][0]:
+            out.append(f"The simulation comes before the {names[x]} period, so it trades on what later data showed.")
     return out
 
 

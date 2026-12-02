@@ -2079,3 +2079,97 @@ these numbers as they are.
     Tests that pinned the old run's figures were updated to the new ones, each checked first
     against an engine-level run. The Data page's new card and the Settings note were looked at in
     both themes. The rebuilt exe passed the same checks.
+
+### 35. Period warning, a "changed" marker, table filters and CSV, chart clicks, section links, two new charts
+
+- **Why.** Austin: "P15, P14, P11 are not problems, dismiss them · fix P12 (UI #1) · do UI #2 #5 #6 #7 #10", from the
+  list of UI improvements pitched after entry 34.
+- **Dismissed.** P11 (the header scrolls away), P14 (Carry's trend filter flickers) and P15 (which strategy–pairs get
+  money rests on estimates inside their noise) move to OPEN_ITEMS' Resolved section, kept for the record. HANDBACK no
+  longer lists P15.
+- **Overlapping periods are flagged (P12, UI #1).**
+  - The rule (`fxapp/settings.py`, `period_problems`): any two of the tuning, estimation and simulation periods
+    sharing days, or a simulation that comes before the tuning or estimation period. Bad dates and a period that ends
+    before it starts are flagged too. An estimation period before the tuning period is not flagged: both still come
+    before the simulation, so it stays out of sample.
+  - Settings warns under the dates as you type: "Not out of sample. The estimation and simulation periods share
+    2024-01-01 to 2024-03-31. A run with these dates works, but its results won't be out of sample."
+  - Every results page warns, under its title, while the run on screen has such periods: "This run is not out of
+    sample …", with a link to Settings. The Data, Studies, Settings and About pages don't.
+  - Code: `settings.period_problems`; `components.period_warning`; `app.render` adds the warning; a callback on the
+    six date boxes in `pages/settings_page.py`; `.callout.warn` in `assets/style.css`.
+- **"Changed: not run yet" (UI #2).** Beside the Run button while the form differs from the run on screen, with a
+  ring on the button. It compares the settings the Run button would start with the active ones, normalized and keyed
+  the way runs are cached (`settings.key`), so it shows exactly when pressing Run would start a different run. It goes
+  away when a change is undone. `_candidate` in `pages/settings_page.py` now builds the settings for both the Run button
+  and the marker.
+- **Trades: filters and CSV (UI #5).**
+  - The trade list has filters for strategy–pair, side, result (made money or lost it) and exit reason. The orders have
+    filters for pair, side and reason. Each table shows its count ("Showing 21 of 242 trades"). Typing in the filter
+    row and sorting still work, on top of the filters.
+  - Download CSV saves the rows the table shows, after its filters and sort, every page of them. It has the visible
+    columns under their headers, in UTF-8 with a byte-order mark so Excel reads the middle dot in "Carry · USD/JPY".
+  - In the desktop window, downloads are switched on (`webview.settings["ALLOW_DOWNLOADS"]`, `run_fxapp.py`). pywebview
+    6.2.1 cancels them by default. Windows asks where to save, starting in Downloads.
+  - Code: `pages/trades.py` (`trip_frame`, `fill_frame`, `filter_trips`, `filter_fills`, the filter and download
+    callbacks); the module is registered in `app.py`.
+- **Click a trade on a chart to open it in its list (UI #6).**
+  - Every trade marker on Home, Optimizer and Strategy trades carries what it shows: a position's signal
+    ("asset|k", the Optimizer's every-signal id), or a strategy trade's row (`charts.trade_traces`, customdata
+    "<book>::<ref>,<ref>").
+  - A click on a marker opens its trades:
+    - **Home:** the portfolio's open in the Trades page's trade list (`/trades?signals=…`), with "Show every trade" to
+      go back to all of them. The blind book's (shown from the legend) open in the Optimizer's every-signal table.
+    - **Optimizer:** its chart lists that marker's signals in the every-signal table, scrolls there, and shows the
+      first signal's chart below.
+    - **Strategy trades:** its chart lists that marker's trades in the trade list below and scrolls to it.
+  - The click has to land on a marker, within 12 pixels. The charts hover a whole day at a time, so Plotly reports a
+    click anywhere on the day. A version that used Dash's click data opened trades on a double-click meant to reset the
+    zoom, which `check_charts.py` caught. So `assets/chart-picks.js` checks the mouse against the markers' positions
+    and passes a hit to a `chart-pick` store, which the pages' callbacks read (`charts.picked`).
+  - A trade's signal is found by `compute.trip_signals`: the signal of the same strategy–pair that was open when the
+    trade opened.
+  - Routing passes the address's query to the Trades and Optimizer pages (`app.QUERY_PAGES`).
+- **The Optimizer's section links (UI #7).** A row of links under the page's introduction, to its nine sections (the
+  comparison, both books' equity, the gap by cause, by strategy–pair, every signal, what the checks decided, signals
+  never held, the rebalance log and the frontier). `components.section_nav`; `card()` takes an `id`.
+- **No second copy of Home's equity curve (UI #10).**
+  - Portfolio: **Net P&L by month** in its place. Each month's change in equity, after every cost, with carry and
+    interest. On the default run, 10 of 18 months made money; the best was Oct 2024, +$14,812.45, and the worst Sep
+    2024, −$4,440.88.
+  - Rebalancing: **Each interval against your setting** in place of the nine equity curves. It shows each other
+    interval's equity minus your setting's, day by day, so your setting is the orange zero line. Above it, that interval
+    was ahead of yours by then.
+  - Both point to Home for the equity curve.
+- **Effect on results.** None: the app only.
+- **How it was checked.**
+  - `check_ui35.py` (35 checks, in the browser, with real mouse clicks and downloads), all passed:
+    - Home has no warning on the default dates, and a click away from the markers stays on Home.
+    - A click on a sale marker opens the Trades page on that marker's two trades, each from a clicked signal. "Show
+      every trade" brings back the whole list.
+    - The filters: side short gives 78 of 242; made money gives 21. The downloaded CSV has those 21 rows and the
+      table's columns, and keeps the middle dot. The orders' reason filter gives 576 of 607, and their CSV matches.
+    - The Optimizer: nine section links, each to a section, and the rebalance log link scrolls to it. A chart click
+      lists three signals, scrolls to the table, and the chart below is the first of them. "Show every signal" restores
+      the table.
+    - Strategy trades: a chart click lists the five trades exiting that day and scrolls the list into view.
+    - Home: with the portfolio hidden and the blind book shown, a click on the blind book's marker opens the
+      Optimizer's table on its signals.
+    - Portfolio has 18 monthly bars and no equity curve. Rebalancing has the eight other intervals against your
+      setting.
+    - Settings: changing capital shows the marker and undoing it hides it. An overlapping date warns as typed and
+      putting it back clears it. A run with the simulation starting 2023-07-01 carries the warning on Home and on
+      Estimation.
+    - No JavaScript errors.
+  - **The earlier suites pass:**
+    - the 39 HTTP checks;
+    - 246 ƒx overlays;
+    - the chart, colour, side, Optimizer and finalize checks.
+
+    Three tests changed with the app:
+    - The HTTP check's routing calls now send the address's query.
+    - Its recolor check reads a bar chart's colour, since Portfolio's first chart is now the monthly bars.
+    - The chart check's zoom-reset double-click goes where no marker is, as a reader's would.
+  - An exe built from this code passed all of it, the 35 new checks and every earlier suite. It was built in a scratch
+    folder because the app in `dist/` was open. Once it was closed, `dist/` was rebuilt, and that exe passed the 35 new
+    checks and the 39 HTTP checks.

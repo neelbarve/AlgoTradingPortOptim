@@ -47,7 +47,9 @@ The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
 trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
 It runs SMA, MACD, SMA x MACD and Carry. Settings apply when you press "Run with these
 settings". A run takes about half a minute and is kept, so switching pages is
-instant. The study write-ups are the markdown files in `fxapp/studies/`. The
+instant. Settings warns when the periods overlap and marks changes not yet run. The
+Trades page's tables filter and download as CSV, and clicking a day with trades on a chart
+opens them in their list. The study write-ups are the markdown files in `fxapp/studies/`. The
 Light | Dark switch in the header sets the theme (dark until you pick one); the
 choice is kept in `%APPDATA%\FXPortfolio\prefs.json`. Settings' number boxes take
 any typed value; their − and + move by each field's step. The ƒx button beside a

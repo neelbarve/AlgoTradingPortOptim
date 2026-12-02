@@ -2,8 +2,9 @@
 from dash import ALL, Dash, Input, Output, State, ctx, dcc, html, no_update
 
 from . import charts, compute, prefs
+from . import settings as S
 from . import theme as T
-from .components import error, header, progress
+from .components import error, header, period_warning, progress
 from .pages import (about, data, estimation, home, optimizer, portfolio, rebalancing, settings_page, strategy, studies,
                     trades, tuning)
 from .paths import assets_dir
@@ -12,6 +13,8 @@ from .paths import assets_dir
 RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer": optimizer, "/rebalancing": rebalancing,
              "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation}
 SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/about": about}
+# Pages a chart click can open on the trades it picked (?signals=...).
+QUERY_PAGES = {"/trades", "/optimizer"}
 TITLES = {"/": "Home", "/portfolio": "Portfolio", "/trades": "Trades", "/optimizer": "Optimizer", "/rebalancing": "Rebalancing",
           "/strategy-trades": "Strategy trades", "/tuning": "Tuning", "/estimation": "Estimation", "/data": "Data",
           "/studies": "Studies", "/settings": "Settings", "/about": "About"}
@@ -34,8 +37,8 @@ class FXDash(Dash):
         return super().interpolate_index(**kwargs).replace("<html>", f'<html lang="en" data-theme="{prefs.theme()}">', 1)
 
 
-def render(path: str, active: dict | None):
-    """The page for a path and the active settings. Returns (content, keep polling)."""
+def render(path: str, active: dict | None, query: str = ""):
+    """The page for a path, the active settings and the URL's query. Returns (content, keep polling)."""
     path = path if path in TITLES else "/"
     run = compute.ensure(active)
     if path == "/studies":
@@ -46,7 +49,11 @@ def render(path: str, active: dict | None):
         return error(run), False
     if not run.done:
         return progress(run), True
-    return RUN_PAGES[path].layout(run), False
+    content = RUN_PAGES[path].layout(run, query) if path in QUERY_PAGES else RUN_PAGES[path].layout(run)
+    warning = period_warning(S.period_problems(run.settings), on_results=True)
+    if warning is not None and isinstance(getattr(content, "children", None), list):
+        content.children.insert(1, warning)  # under the page's title
+    return content, False
 
 
 def layout():
@@ -56,6 +63,7 @@ def layout():
         dcc.Location(id="url", refresh="callback-nav"),
         dcc.Store(id="active", data=compute.defaults()),
         dcc.Store(id="theme", data=prefs.theme()),
+        dcc.Store(id="chart-pick"),  # a click on a trade marker (assets/chart-picks.js; fxapp/charts.py)
         dcc.Interval(id="poll", interval=1000, disabled=True),
         html.Div(id="header"),
         html.Main(id="page", className="main"),
@@ -69,10 +77,11 @@ def create_app() -> Dash:
     app.layout = layout
 
     @app.callback(Output("page", "children"), Output("header", "children"), Output("poll", "disabled"),
-                  Input("url", "pathname"), Input("active", "data"), Input("poll", "n_intervals"), State("theme", "data"))
-    def route(path, active, _tick, mode):
+                  Input("url", "pathname"), Input("url", "search"), Input("active", "data"), Input("poll", "n_intervals"),
+                  State("theme", "data"))
+    def route(path, query, active, _tick, mode):
         mode = T.use(mode)
-        content, polling = render(path or "/", active)
+        content, polling = render(path or "/", active, query or "")
         return content, header(path if path in TITLES else "/", mode), not polling
 
     @app.callback(Output("theme", "data"), Input("theme-light", "n_clicks"), Input("theme-dark", "n_clicks"),
@@ -96,7 +105,7 @@ def create_app() -> Dash:
 
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
-    for module in (strategy, tuning, studies, settings_page, optimizer, charts):
+    for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app
