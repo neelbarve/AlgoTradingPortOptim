@@ -2294,3 +2294,15 @@ these numbers as they are.
 - **How it was checked.** Not built (left for whoever builds). The app was imported and started with all 72 excluded
   modules blocked from loading: the data loaded, charts rendered, the GARCH fit and the cointegration test ran, and
   none of the excluded modules was loaded. The script compiles and the spec parses.
+
+### 39. One way to build the exe
+
+- **Why.** Neel's 2dec1fc added `tools/build_exe.py`, which builds in a separate virtual environment (`.venv-build/`)
+  with a fresh install of every package. The exclude list his commit added to `FXPortfolio.spec` is what keeps
+  optional packages out of the app, so the script only added a slow second setup. Austin: "build it as normal".
+- **Removed.** `tools/build_exe.py`, its `.venv-build/` line in `.gitignore`, and its mentions in the spec's comments
+  and the README. The README's build steps are `pip install -r requirements-build.txt`, then
+  `python -m PyInstaller --noconfirm FXPortfolio.spec`.
+- **Effect on results.** None.
+- **How it was checked.** A plain PyInstaller build: 1,150 MB (918 MB of it data), with no pyarrow, Pillow or lxml.
+  On a test port, all 20 pages loaded, and the GARCH book on 15-minute bars, Signals and Pairs filled in.

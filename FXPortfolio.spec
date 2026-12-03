@@ -1,6 +1,5 @@
 # PyInstaller build of the FX Strategy Portfolio app.
-#   python tools/build_exe.py      # builds in a clean environment with only requirements-build.txt (recommended)
-#   python -m PyInstaller --noconfirm FXPortfolio.spec      # builds with whatever the current Python has installed
+#   python -m PyInstaller --noconfirm FXPortfolio.spec
 # Output: dist/FXPortfolio/FXPortfolio.exe (keep the folder together; the exe needs _internal/ beside it).
 # A currencydata_raw folder placed next to the exe replaces the bundled candle files, and a ratesdata folder
 # there replaces the bundled policy rates.
@@ -34,8 +33,7 @@ a = Analysis(
                    "webview.platforms.edgechromium", "webview.platforms.winforms"],
     # The app needs numpy, pandas, scipy, plotly, dash (Flask), pywebview, arch and statsmodels (arch's GARCH and the
     # pairs scan's cointegration test), and the standard library. Optional imports inside pandas, scipy and plotly
-    # reach for the packages below when they are installed; the app uses none of them, so they are left out. The
-    # clean environment tools/build_exe.py makes doesn't have them anyway; this list guards a build without it.
+    # reach for the packages below when they are installed; the app uses none of them, so they are left out.
     excludes=[
         # GUI toolkits, notebooks and test tools
         "tkinter", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython", "ipykernel", "jupyter", "jupyter_client",

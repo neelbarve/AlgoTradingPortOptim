@@ -29,15 +29,13 @@ http://127.0.0.1:8071/ in a browser.
 ### Build the standalone app
 
 ```bash
-python tools/build_exe.py
+pip install -r requirements-build.txt
+python -m PyInstaller --noconfirm FXPortfolio.spec
 ```
 
-The script makes a clean virtual environment in `.venv-build/` with only `requirements-build.txt`
-(the app's packages and PyInstaller), then runs `FXPortfolio.spec` from it, so nothing else installed
-on the machine ends up in the app. The first build takes about 10–15 minutes; later ones reuse the
-environment (`--fresh` makes it again). Put the data in `currencydata_raw/` first: the hourly pair
-files and the `5m`, `extra` and `macro` folders are bundled. `python -m PyInstaller --noconfirm
-FXPortfolio.spec` still works, but builds with whatever your Python has installed.
+Put the data in `currencydata_raw/` first: the hourly pair files and the `5m`, `extra` and `macro` folders are
+bundled. The spec's exclude list keeps optional packages your Python may have (pyarrow, Pillow, Jupyter and so on)
+out of the app.
 
 This makes `dist/FXPortfolio/FXPortfolio.exe`. Keep the folder together, since the exe
 needs the `_internal` folder beside it: an exe moved or copied out of it fails with
