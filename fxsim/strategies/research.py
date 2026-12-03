@@ -74,14 +74,14 @@ class CrossSection(Strategy):
 NOTE = (("Research strategies", "Daily closes come from the 5-minute files; decisions are monthly."),)
 
 register(TimeSeriesMomentum(
-    key="tsmom", name="Time-series momentum", short="TSMOM",
+    key="tsmom", name="Time-series momentum", short="TS momentum",
     description=("Long a pair whose return over the past months is positive, short if negative; decided on the "
                  "first trading day of each month and held. The slow trend premium of Moskowitz, Ooi and Pedersen."),
     param_names=("months",), grid=((1,), (3,), (6,), (12,)), default=(12,), pairs=PAIRS,
     notes=NOTE, order=40, history=True))
 
 register(CrossSection(
-    key="xs_carry_mom", name="Carry and momentum ranking", short="XSRank",
+    key="xs_carry_mom", name="Carry and momentum ranking", short="Carry-momentum rank",
     description=("Each month, ranks the pairs on their rate gap plus their past return (both as z-scores across "
                  "the pairs); long the top two, short the bottom two. Spreads risk over all pairs instead of "
                  "leaning on one."),

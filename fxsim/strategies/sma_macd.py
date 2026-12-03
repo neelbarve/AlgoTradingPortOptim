@@ -29,7 +29,7 @@ class SMAxMACD(SignalStrategy):
 SMA_MACD = register(SMAxMACD(
     key="sma_macd",
     name="SMA x MACD",
-    short="SMAxMACD",
+    short="SMA × MACD",
     description=(
         "Opens only when the SMA crossover and the MACD crossover agree (both long or both short) and closes as "
         "soon as either one turns; flat while they disagree."

@@ -171,20 +171,36 @@ def equal_split(mu, sigma, w_cur, E, *, cap: float, **_) -> tuple[np.ndarray, di
 
 
 def frontier(mu, sigma, E, *, cap, expo_cap, points: int = 25) -> tuple[np.ndarray, np.ndarray]:
-    """Efficient frontier (risk, reward) for one set of open signals: after-cost expected
-    returns, with no charge for changing weights."""
+    """Efficient frontier (risk, reward) for one set of open signals: after-cost expected returns, with no charge for
+    changing weights. For each reward from zero up to the most the caps allow (an exact linear program), the least
+    risk that reaches it (a quadratic program with linear constraints, which the solver handles reliably). A point the
+    solver can't settle is left out rather than drawn wrong, and the points come back in order of risk."""
     ok = (mu > 0) & np.isfinite(sigma) & (sigma > 0)
     if not ok.any():
         return np.zeros(1), np.zeros(1)
     m, s, Ee = mu[ok], sigma[ok], E[:, ok]
-    zero = np.zeros(len(m))
-    at_cap = _scale_to_limits(m / s**2, Ee, cap, expo_cap)
-    top, _ = _solve_max_reward(m, s, zero, Ee, cap, expo_cap, np.inf, 0.0, at_cap)
-    r_max = portfolio_risk(top, s)
+    top = _solve_max_return(m, Ee, cap, expo_cap)
+    r_top = float(m @ top)
+    base = [{"type": "ineq", "fun": lambda x: cap - x.sum()}]
+    if Ee.size:
+        base += [{"type": "ineq", "fun": lambda x: expo_cap - Ee @ x}, {"type": "ineq", "fun": lambda x: expo_cap + Ee @ x}]
     risks, rewards = [0.0], [0.0]
-    for target in np.linspace(0.0, r_max, points)[1:]:
-        x0 = at_cap * min(1.0, 0.95 * target / max(portfolio_risk(at_cap, s), 1e-12))
-        x, _ = _solve_max_reward(m, s, zero, Ee, cap, expo_cap, target, 0.0, x0)
+    # Evenly spaced rewards, plus the best-Sharpe mix's own reward, so the bend where the leverage cap starts to bind
+    # (where that objective's choice sits) is drawn exactly.
+    sharpe = float(m @ _scale_to_limits(m / s**2, Ee, cap, expo_cap))
+    for target in sorted({*np.linspace(0.0, r_top, points)[1:], min(sharpe, r_top)}):
+        cons = base + [{"type": "ineq", "fun": lambda x, t=target: (m @ x - t) * _SCALE}]
+        x0 = top * (target / r_top)   # reaches the target inside every cap: a feasible start
+        res = minimize(lambda x: float(np.sum((x * s * _SCALE) ** 2)), x0, bounds=[(0.0, cap)] * len(m),
+                       constraints=cons, method="SLSQP", options={"ftol": 1e-10, "maxiter": 500})
+        x = np.clip(res.x, 0.0, cap)
+        # SLSQP often reports "positive directional derivative" at a solution it can't polish further; what counts is
+        # that the answer meets the target and the caps.
+        fits = (m @ x >= target - 1e-8 and x.sum() <= cap * (1 + 1e-6)
+                and (not Ee.size or np.abs(Ee @ x).max() <= expo_cap * (1 + 1e-6)))
+        if not fits:
+            continue
         risks.append(portfolio_risk(x, s))
         rewards.append(portfolio_reward(x, m))
-    return np.array(risks), np.array(rewards)
+    order = np.argsort(risks, kind="stable")
+    return np.array(risks)[order], np.array(rewards)[order]

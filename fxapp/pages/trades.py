@@ -141,20 +141,33 @@ def layout(run, query=None):
                (metric("Profit factor", "profit_factor", ctx), T.num(st["profit_factor"])), (metric("Average win", "avg_win", ctx), pnl(st["avg_win"])),
                (metric("Average loss", "avg_loss", ctx), pnl(st["avg_loss"])), (metric("Net P&L per trade", "expectancy", ctx), pnl(st["expectancy"])),
                (metric("Average hours held", "avg_hours", ctx), T.num(st["avg_hours"], 0))], min_width=150),
-        card("Trade list",
-             trip_controls,
-             html.Div(picked_note(picked, len(shown)), id="tr-picked-note"),
-             dcc.Store(id="tr-picked", data=picked),
-             data_table(shown, TRIP_COLUMNS, id="tr-trips"),
-             dcc.Download(id="tr-trips-dl"),
-             extra=["Exits: " + ", ".join(f"{n:,} by {k}" for k, n in exits.items())
-                    + " · Average cost is the break-even price just before the exit ", formula("avg_cost", ctx)]),
         card("Orders sent to market",
              fill_controls,
              data_table(fills, FILL_COLUMNS, id="tr-fills"),
              dcc.Download(id="tr-fills-dl"),
              extra=f"{len(fills):,} fills: " + ", ".join(f"{n:,} {k}" for k, n in reasons.items())),
+        card("Trade list",
+             trip_controls,
+             html.Div(picked_note(picked, len(shown)), id="tr-picked-note"),
+             dcc.Store(id="tr-picked", data=picked), dcc.Store(id="tr-scrolled"),
+             data_table(shown, TRIP_COLUMNS, id="tr-trips"),
+             dcc.Download(id="tr-trips-dl"),
+             extra=["Exits: " + ", ".join(f"{n:,} by {k}" for k, n in exits.items())
+                    + " · Average cost is the break-even price just before the exit ", formula("avg_cost", ctx)],
+             id="tr-trade-list"),
     )
+
+
+# The trade list sits under the orders: bring it into view when a chart click on the Overview picked trades.
+SCROLL_TO_TRADES = """
+function (picked) {
+    if (picked && picked.length) {
+        var el = document.getElementById("tr-trade-list");
+        if (el) { setTimeout(function () { el.scrollIntoView({behavior: "smooth", block: "start"}); }, 60); }
+    }
+    return picked ? picked.length : 0;
+}
+"""
 
 
 def _csv(rows, columns, name: str) -> dict:
@@ -166,6 +179,8 @@ def _csv(rows, columns, name: str) -> dict:
 
 
 def register(app):
+    app.clientside_callback(SCROLL_TO_TRADES, Output("tr-scrolled", "data"), Input("tr-picked", "data"))
+
     @app.callback(Output("tr-trips", "data"), Output("tr-trips", "page_current"), Output("tr-trips-count", "children"),
                   Output("tr-picked-note", "children"),
                   Input("tr-f-asset", "value"), Input("tr-f-side", "value"), Input("tr-f-result", "value"),

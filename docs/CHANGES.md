@@ -2432,3 +2432,35 @@ these numbers as they are.
 - **Studies redone on the filled data.** What moves FX now counts 59 payrolls releases (only January 2021 drops
   out); its tables, Seasonality's and the pair rankings were recomputed and their text updated. The sharp-move study
   runs on its own full HistData history and was not rerun.
+
+### 40. Overview's pair bars, a ranked Estimation chart, clearer strategy names, the frontier fixed, Trades reordered
+
+- **Why.** Austin: the Overview's "What each pair contributed" bars bled off the chart and their text ran into the
+  y axis; the Estimation chart had overlapping text and poor scaling, and the strategy abbreviations weren't clear;
+  "the efficient frontier on optimizer page is all wrong"; and swap the Trades page's two tables. He picked the
+  ranked dot plot and clearer short names from the options pitched.
+- **Overview.** Each bar's amount and share of the gain now sit in a column right of the plot, level with its bar,
+  instead of at the bar's end, where negative bars pushed them into the pair names. The chart grows with the number of
+  bars (nine pairs plus interest), and the P&L-over-time chart beside it matches its height.
+- **Estimation.** The risk-against-return scatter is replaced by a ranked dot plot: one row per strategy–pair (with
+  at least two trades), best first, a dot at its expected return after costs and cash and a ±2 standard-error whisker.
+  Every row has its own label, so nothing overlaps. The scale fits the dots and most whiskers; a whisker that runs
+  past it is cut at the edge with an arrow. Colour is the strategy (full names in the legend), filled dots get money.
+  The ƒx text describes the new chart.
+- **Strategy names.** The short names, which also name every asset ("short · PAIR"), are now SMA, MACD, SMA × MACD,
+  Carry, Sharp reversal, Sharp follow, TS momentum, Carry-momentum rank, Value, Pairs and Day-open (were SMAxMACD,
+  SharpRev, SharpFol, TSMOM, XSRank, DayOpen).
+- **Efficient frontier (`fxsim/optimizer.frontier`).** Points the solver failed on fell back to the chosen weights, so
+  the line ran out, jumped back to the chosen point and out again. It is now traced the other way: for each expected
+  return from zero to the most the caps allow (an exact linear program), the least risk that reaches it (a quadratic
+  program with linear constraints). A solution counts when it meets the target and the caps (SLSQP often reports
+  "positive directional derivative" at an answer it can't polish further); one that doesn't is left out, and the points
+  are sorted by risk. The best-Sharpe mix's own return is one of the targets, so the bend where the leverage cap starts
+  to bind is drawn exactly and the chosen point lies on the line. The ƒx text explains the straight part.
+- **Trades.** "Orders sent to market" now comes first and the trade list second. A chart click on the Overview, which
+  opens the trade list on the trades picked, scrolls down to it.
+- **Effect on results.** None: display only (the frontier is drawn, not used for trading).
+- **How it was checked.** On the default run (all 11 strategies), the Overview, Estimation, Optimizer and Trades pages
+  build; the frontier has 17 points in order of risk and reward, with the chosen point (0.8083% risk, 0.1332% reward)
+  on it; on that rebalance's five signals the old code had three points fall back to the chosen point. The exe was
+  rebuilt (714 MB) but, at Austin's request to keep testing short, not opened.

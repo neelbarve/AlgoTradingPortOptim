@@ -217,16 +217,15 @@ The chart's bars run from $\mu - 2\,\text{SE}$ to $\mu + 2\,\text{SE}$, where $\
 
 - $h_i$: clock hours from trade $i$'s entry to its exit, nights and weekends included
 - $N$: the strategy–pair's trades in the estimation period"""),
-    "est_chart": ("Expected return against risk", r"""Each point is one strategy–pair:
+    "est_chart": ("Expected return per trade, ranked", r"""Each row is one strategy–pair, best first:
 
-$$x = s, \qquad y = \mu = \bar{x} - \frac{1}{L} \cdot \frac{1}{N} \sum_{i=1}^{N} c_i, \qquad \text{bars: } \mu \pm 2\,\frac{s}{\sqrt{N}}$$
+$$\text{dot} = \mu = \bar{x} - \frac{1}{L} \cdot \frac{1}{N} \sum_{i=1}^{N} c_i, \qquad \text{whisker: } \mu \pm 2\,\frac{s}{\sqrt{N}}$$
 
-- $s$: standard deviation per trade, before costs
 - $\bar{x}$: mean return per trade after costs; $1/L$ = <<margin>>
 - $c_i$: <<c_i>>
-- $N$: trades in the estimation period
+- $s$: standard deviation per trade; $N$: trades in the estimation period
 
-Filled points have $\mu > 0$ and can get money."""),
+Filled dots have $\mu > 0$ and can get money. A whisker that crosses zero means the estimate can't be told apart from zero."""),
 }
 
 # ---- Portfolio account (fxsim/portfolio.py) ----------------------------------------------------------
@@ -273,13 +272,13 @@ subject to $\sum_i w_i \mu_i - \sum_i \kappa_i \left| w_i - w_i^{\text{now}} \ri
 
 If no mix reaches the floor, the positions are kept and the rebalance is flagged unreachable."""),
 }
-FRONTIER_BODY = ("Efficient frontier", r"""For each risk level $\rho$, from zero to the most the caps allow:
+FRONTIER_BODY = ("Efficient frontier", r"""For each expected return $r$, from zero to the most the caps allow, the least risk that reaches it:
 
-$$\max_{w \ge 0} \; \sum_i w_i \mu_i \quad \text{subject to} \quad \sqrt{\sum_i w_i^2 \sigma_i^2} \le \rho, \;\; \sum_i w_i \le L, \;\; |\text{net exposure}| \le X$$
+$$\min_{w \ge 0} \; \sqrt{\sum_i w_i^2 \sigma_i^2} \quad \text{subject to} \quad \sum_i w_i \mu_i \ge r, \;\; \sum_i w_i \le L, \;\; |\text{net exposure}| \le X$$
 
 <<W_lines>>
 
-The x axis is the risk $\sqrt{\sum_i w_i^2 \sigma_i^2}$ and the y axis the reward $\sum_i w_i \mu_i$, both per trade in % of equity. No trading cost is charged here. The orange point is the optimizer's choice at that rebalance. The held weights listed under the chart are what was traded: a resize smaller than <<min_trade>>% of equity is skipped, so they can differ slightly.""")
+The x axis is the risk $\sqrt{\sum_i w_i^2 \sigma_i^2}$ and the y axis the reward $\sum_i w_i \mu_i$, both per trade in % of equity. No trading cost is charged here. Up to the leverage cap the line is straight: the same mix held at a smaller size scales risk and reward together, and the rest stays in cash. It bends where the cap starts to bind; beyond that, more reward means leaning on the best signals. The orange point is the optimizer's choice at that rebalance. The held weights listed under the chart are what was traded: a resize smaller than <<min_trade>>% of equity is skipped, so they can differ slightly.""")
 REBALANCE_BODY = ("Expected return and risk of a rebalance", r"""$$\text{Expected return} = \sum_i w_i \mu_i, \qquad \text{Risk} = \sqrt{\sum_i w_i^2 \sigma_i^2}$$
 
 - $w_i$: the weights the optimizer chose, notional ÷ equity

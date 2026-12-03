@@ -125,9 +125,9 @@ def _notes(settings):
 
 
 for _key, _name, _short, _side, _settings, _what, _order in (
-        ("sharp_rev", "Sharp-move reversal", "SharpRev", -1, REVERSAL_SETTINGS,
+        ("sharp_rev", "Sharp-move reversal", "Sharp reversal", -1, REVERSAL_SETTINGS,
          "trades the move back: short after a sharp rise has peaked, long after a sharp fall has bottomed", 30),
-        ("sharp_follow", "Sharp-move follow", "SharpFol", 1, FOLLOW_SETTINGS,
+        ("sharp_follow", "Sharp-move follow", "Sharp follow", 1, FOLLOW_SETTINGS,
          "trades with it: buys the dip of a sharp rise, sells the bounce of a sharp fall", 31)):
     register(SharpMoves(
         key=_key, name=_name, short=_short,

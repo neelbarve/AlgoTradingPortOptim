@@ -27,22 +27,27 @@ def contribution(run):
     names = ["Interest on idle cash"] + [T.pair_name(p) for p in order]
     vals = [interest] + [float(last[p]) for p in order]
     traded = (sim["positions"].abs() > 1e-9).any()
-    share = lambda v: T.money(v, 0, signed=True) + (f" · {v / gain * 100:.0f}% of the gain" if gain > 0 else "")  # noqa: E731
+
+    def share(v):
+        return T.colored(T.money(v, 0, signed=True), v) + (f" · {v / gain * 100:.0f}%" if gain > 0 else "")
     text = [share(interest)] + ["not traded" if not traded.get(p, True) else share(float(last[p])) for p in order]
     colors = [T.MUTED] + [T.pair_color(p) if last[p] else T.GRID for p in order]
-    bar = go.Figure(go.Bar(x=vals, y=names, orientation="h", text=text, textposition="outside", cliponaxis=False,
+    bar = go.Figure(go.Bar(x=vals, y=names, orientation="h",
                            marker=dict(color=colors, line=dict(color=[T.GAIN if v >= 0 else T.LOSS for v in vals], width=2)),
-                           textfont=dict(color=T.INK2, size=12),
                            hovertemplate="%{y}: %{x:$,.2f}<extra></extra>"))
-    T.style(bar, height=250, legend=False, hover="closest")
-    reach = max(abs(v) for v in vals) or 1
-    bar.update_layout(xaxis=dict(tickprefix="$", tickformat=",.0f", zeroline=True, zerolinecolor=T.AXIS,
-                                 range=[min(0, min(vals)) - reach * 0.05, max(0, max(vals)) + reach * 0.55]),
-                      yaxis=dict(automargin=True))
+    # Each bar's amount and share of the gain sit in a column right of the plot, level with the bar, so no label runs
+    # over a bar, off the chart or into the pair names (negative bars used to push their labels into the names).
+    for name, label in zip(names, text):
+        bar.add_annotation(xref="paper", x=1, xanchor="left", xshift=10, yref="y", y=name, text=label, showarrow=False,
+                           font=dict(color=T.INK2, size=12))
+    T.style(bar, height=max(250, 40 + 26 * len(vals)), legend=False, hover="closest")
+    bar.update_layout(margin=dict(r=150),
+                      xaxis=dict(tickprefix="$", tickformat=",.0f", zeroline=True, zerolinecolor=T.AXIS, automargin=True),
+                      yaxis=dict(automargin=True, showgrid=False), bargap=0.3)
     daily = pnl.resample("1D").last().dropna(how="all")
     held = [p for p in daily.columns if traded.get(p, True)]
     path = T.lines(daily.index, [{"name": T.pair_name(p), "y": daily[p].values, "color": T.pair_color(p), "signed": True}
-                                 for p in held], height=250, yprefix="$", legend=True)
+                                 for p in held], height=max(250, 40 + 26 * len(vals)), yprefix="$", legend=True)
     return bar, path, gain
 
 

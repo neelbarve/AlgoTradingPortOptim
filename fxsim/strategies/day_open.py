@@ -40,7 +40,7 @@ class DayOpenBands(Strategy):
 
 
 register(DayOpenBands(
-    key="day_open", name="Day-open bands", short="DayOpen",
+    key="day_open", name="Day-open bands", short="Day-open",
     description=("At each day's open, follows the integrated model's bias if it has one: bullish buys with a "
                  "take-profit band above and a stop below; bearish sells with them the other way round. Closed by "
                  "23:00 UTC either way."),
