@@ -49,9 +49,9 @@ strategies; the last row is the desktop app's default (three strategies).
 ## Code changes that matter when building strategies
 
 - **Pairs.** There is no list of pairs.
-  - Every 5-minute file in `currencydata_raw/5m` (or `<PAIR>_1h_*.csv` file) is a pair, and its
-    currencies are read from its six-letter name (`fxsim.data.currencies`). The hourly candles are
-    built from the 5-minute files: nine pairs, 2015 to Nov 2026 (entry 43).
+  - Every `<PAIR>_1h_*.csv` file in `currencydata_raw/` is a pair, and its currencies are read from
+    its six-letter name (`fxsim.data.currencies`). Nine pairs, hourly, 2015 to Nov 2026, with HistData's
+    missing hours drawn in (entry 47).
   - Every strategy trades `fxsim.strategies.base.PAIRS`, all nine.
   - `load_available()` now returns just the frames.
 - **Strategies list their pairs.** `pairs=` is a required field of `register(...)`. The app runs
@@ -110,7 +110,7 @@ strategies; the last row is the desktop app's default (three strategies).
   this run's numbers.
 - **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).
 - **Light | Dark** switch in the header.
-- **Data.** The candle files are not in the repo: the nine 5-minute files go in `currencydata_raw/5m`.
+- **Data.** The candle files are not in the repo: the nine hourly files go in `currencydata_raw/`.
   The policy rates are in the repo, in `ratesdata/`.
 
 ## Open items worth knowing

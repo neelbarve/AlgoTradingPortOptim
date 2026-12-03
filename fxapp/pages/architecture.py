@@ -4,8 +4,9 @@ from dash import get_asset_url, html
 from ..components import card, page, simple_table
 
 LAYERS = [
-    ["Data", "5-minute candles from 2015 (9 pairs), summed into hourly candles, USD/CNY, policy rates, CPI for 10 "
-             "economies with US release times, VIX, EVZ, CME futures volume, live news (8 feeds and GDELT)"],
+    ["Data", "Hourly candles from 2015 (9 pairs), with HistData's missing hours drawn in; days end at the New York "
+             "close; policy rates, CPI for 10 economies with US release times, VIX, CME futures volume, live news "
+             "(8 feeds and GDELT)"],
     ["Feature store", "Momentum, reversal, carry, inflation gap, CPI surprise, VIX, volume-implied volatility, "
                       "cointegration pressure, news mentions and tone: one daily row per pair, known before the day"],
     ["Models", "Walk-forward signal model (daily bias), GARCH per pair (volatility, correlations), HAR volume-implied "

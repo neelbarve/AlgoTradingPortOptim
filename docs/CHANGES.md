@@ -2433,7 +2433,7 @@ these numbers as they are.
   out); its tables, Seasonality's and the pair rankings were recomputed and their text updated. The sharp-move study
   runs on its own full HistData history and was not rerun.
 
-### 40. Overview's pair bars, a ranked Estimation chart, clearer strategy names, the frontier fixed, Trades reordered
+### 46. Overview's pair bars, a ranked Estimation chart, clearer strategy names, the frontier fixed, Trades reordered
 
 - **Why.** Austin: the Overview's "What each pair contributed" bars bled off the chart and their text ran into the
   y axis; the Estimation chart had overlapping text and poor scaling, and the strategy abbreviations weren't clear;
@@ -2464,3 +2464,64 @@ these numbers as they are.
   build; the frontier has 17 points in order of risk and reward, with the chosen point (0.8083% risk, 0.1332% reward)
   on it; on that rebalance's five signals the old code had three points fall back to the chosen point. The exe was
   rebuilt (714 MB) but, at Austin's request to keep testing short, not opened.
+
+### 47. Hourly candles only, every gap drawn in, one day boundary (the New York close), lookbacks in calendar months
+
+- **Why.** Austin: "fix the month count and align the day boundaries, clean the dataset to compress it to 1 hour
+  candles, this level of granularity is unneeded and the highest time resolution we need anywhere is only one hour".
+  He picked the New York close as the one day boundary, asked for "a straight line in price between the gaps" where
+  no other data exists, for every gap that real data can fill to be filled from it, and for everything the app doesn't
+  need to be deleted, with the drawn-in data noted on the Data page.
+- **The data (`currencydata_raw/`, 52 MB, was about 540 MB).** One hourly file per pair, 1 Jan 2015 to 1 Nov 2026,
+  nine pairs (`tools/build_hourly.py`), plus the files the app reads in `extra/` (daily VIX, the six pairs' daily CME
+  futures volume) and `macro/` (CPI). Deleted: the 5-minute files, the course's hourly files (their candles are now
+  inside the new files; the originals stay in the course's data set), the sharp-move study's cache, `unused/`, the
+  dollar-index and Treasury files, and the `extra/` files nothing reads (EVZ, renminbi, HKD and SGD rates, hourly and
+  5-minute futures and VIX).
+- **Every missing hour drawn in, real data first.** HistData misses whole hours, above all mid-February to July 2023
+  between 10:00 and 23:00 UTC (about 26% of those hours, different ones on each pair), and the app keeps only the
+  hours every pair has, so February to July 2023, in the estimation year, had kept only 1,449 of 3,099 hours. Now:
+  - an hour with any HistData bar in it is a real candle;
+  - else the course's own candle (EUR/USD 880 hours, GBP/USD 895, AUD/USD 898, USD/CAD 893, USD/JPY 908);
+  - else, for EUR/JPY, the candle made from EUR/USD and USD/JPY (932 hours);
+  - else a straight line in price from the last close before the gap to the first open after it: USD/CHF 904
+    hours, USD/HKD 1,044, USD/SGD 919 (no other source here) and 6 to 19 hours on the course pairs outside the course
+    files' span. 98-99% of gaps are 1 to 3 hours; the longest, 21 to 23 hours, is Good Friday 2023, when HistData has
+    no trades in any pair.
+  The grid now keeps all 3,099 hours of February to July 2023 (73,715 hours in all, was 71,631). Each file's `source`
+  column records where every candle came from, and the Data page's "Data checks" table counts them per pair with a
+  note on how they were drawn in. Neel's README says his fill also had a course USD/CHF file; with it in
+  `currencydata_raw/course/`, a rebuild fills USD/CHF from real candles instead of a line.
+- **Loader.** `fxsim/data.py` reads the hourly files only; `tools/build_hourly.py` (which `tools/fetch_histdata.py`
+  now runs) replaces `tools/fill_5m_gaps.py`. `tools/fetch_extra.py` fetches only what the app reads.
+- **One day boundary, the New York close (`fxsim/tradingday.py`).** A trading day runs from 5 pm New York to 5 pm New
+  York (21:00 UTC in summer, 22:00 in winter), named by the date of the close that ends it, so Sunday evening belongs
+  to Monday and there are no weekend stub days. It is now used by:
+  - the long history (`fxsim/history.py`, now from the hourly files): daily closes and daily realized variance (from
+    hourly returns, as nothing finer is kept);
+  - the research strategies (daily closes, and a month's decision trading from the next day);
+  - the daily model and the day-open strategy, which opens at the New York close and closes an hour before the next
+    (was 00:00 to 23:00 UTC), and so is never held through the rollover;
+  - the sharp-move bars and the GARCH book's 2- and 4-hour bars, which never straddle the close (were counted from
+    22:00 UTC and from midnight UTC), and the GARCH book's daily check, on each trading day's first bar (was 21:00
+    UTC all year);
+  - the pairs-trading formation data and its spread pressure, the stress test's worst day, and the Data page's and
+    the Sharp moves study's daily closes and candles.
+  The rebalance clock (every 4 hours from midnight UTC) and the policy rates' dates are unchanged: they are clock and
+  calendar times, not days. CME futures volume, dated by a trade date that ends at 5 pm New York, now lines up exactly.
+- **Month count.** The research strategies counted 21 daily rows as a month, but Sunday sessions made about 308 rows
+  a year, so "12 months" was about 9.8 and value's "5 years" about 4. Lookbacks are now calendar months: each day
+  compares with the last close on or before the same date that many months earlier (`research.ago`).
+- **GARCH book.** 15- and 30-minute bars are gone (nothing finer than an hour is kept); 1, 2 and 4 hours remain.
+- **Rebuilding.** With no 5-minute files or 1-minute zips left, `tools/build_hourly.py` redraws from its own hourly
+  files: it keeps every real candle (HistData's and the course's) and draws the rest again, reproducing the current
+  files exactly; a course file added to `currencydata_raw/course/` then fills more.
+- **Effect on results.** The default run (every strategy on, nine pairs) was already losing before this change:
+  $83,293.24 (−16.71%, Sharpe −1.70) on the data as it was, measured with the previous code (its daily realized
+  variance from hourly instead of 5-minute returns, since the 5-minute files are gone). The day boundary and month
+  changes on that same data give $80,912.33 (−19.09%); with the gaps drawn in, $78,950.98 (−21.05%, Sharpe −1.88,
+  max drawdown 26.24%, 1,483 trades). The GARCH book: −8.99% (1 h), −8.53% (2 h), −7.78% (4 h).
+- **How it was checked.** The staged files: no impossible candles or repeated hours, and the shared grid keeps all
+  3,099 hours of February to July 2023. A full default run, every strategy trading in the simulation, the feature
+  store and model, the GARCH book at 1, 2 and 4 hours, and the Overview, Data, Estimation, Optimizer, Trades, Tuning,
+  Strategy trades and GARCH pages built from it. The redraw path reproduces the files byte for byte.

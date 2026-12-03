@@ -19,7 +19,9 @@ import fxsim.strategies.sharp_moves  # noqa: F401
 import fxsim.strategies.research  # noqa: F401
 import fxsim.strategies.day_open  # noqa: F401
 import fxsim.strategies.pairs  # noqa: F401
-from fxsim.data import align, build_market, currencies, load_available, quality_table
+from fxsim.data import align, build_market, currencies, filled_hours, load_available, quality_table
+from fxsim.data import files as candle_files
+from fxsim.tradingday import trading_day
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
                             tune_stage)
@@ -63,6 +65,8 @@ def market() -> dict:
                           T.CCY_ORDER.index(c) if c in T.CCY_ORDER else 0, c))
             _MARKET = {"raw": raw, "frames": frames, "market": mk,
                        "quality": quality_table(raw, frames) if raw else None, "dir": data_dir(),
+                       # hours drawn in rather than traded, per pair (fxsim.data.filled_hours)
+                       "filled": filled_hours(data_dir()),
                        # the policy rate of each currency at each bar, percent a year (fxsim.rates)
                        "rates": on_clock(changes, mk.index, ccys) if mk is not None else {},
                        "rate_changes": changes, "rates_file": rates_file()}
@@ -76,18 +80,17 @@ _HISTORY_LOCK = threading.Lock()
 
 
 def history() -> dict:
-    """The 5-minute files' daily closes (all years) and 15-minute closes (over the hourly data's span), loaded on first
-    use (about half a minute, then kept on disk), and the daily closes attached to each hourly frame
-    (frame.attrs["daily"]) for the strategies that look back further than the hourly data."""
+    """Each pair's long history from its own hourly candles, before the pairs share one grid (fxsim.history: hourly
+    closes, daily closes at the New York close, daily realized variance), built on first use and kept on disk, and the
+    daily closes attached to each hourly frame (frame.attrs["daily"]) for the strategies that look further back."""
     global _HISTORY
     md = market()
     with _HISTORY_LOCK:
         if _HISTORY is None:
-            key = "v2" + repr([(f.name, f.stat().st_size) for f in H.files(data_dir()).values()])
+            key = "v3" + repr([(f.name, f.stat().st_size) for f in candle_files(data_dir()).values()])
             _HISTORY = cache.load("history", key)
             if _HISTORY is None:
-                ix = md["market"].index
-                _HISTORY = H.load(data_dir(), list(md["frames"]), ix[0], ix[-1] + pd.Timedelta(hours=1))
+                _HISTORY = H.load(md["raw"])
                 cache.save("history", key, _HISTORY)
         for pr, f in md["frames"].items():
             if pr in _HISTORY["daily"]:
@@ -102,7 +105,7 @@ _RESEARCH_LOCK = threading.Lock()
 def _research_key() -> str:
     """Today's date and the data files behind the feature store: it is rebuilt once a day or when a file changes."""
     d = data_dir()
-    files = [*H.files(d).values(), *sorted((d / "extra").glob("*.csv")), *sorted((d / "macro").glob("*.csv")), rates_file()]
+    files = [*candle_files(d).values(), *sorted((d / "extra").glob("*.csv")), *sorted((d / "macro").glob("*.csv")), rates_file()]
     return f"{pd.Timestamp.now():%Y-%m-%d}" + repr([(f.name, f.stat().st_size) for f in files if f.exists()])
 
 
@@ -513,7 +516,7 @@ def stress_measures(run: Run, sim: dict, at=None) -> dict:
     h = sim["hourly"]
     eq = h["equity"]
     cap = float(run.settings["capital"])
-    daily = eq.resample("1D").last().dropna()
+    daily = eq.groupby(trading_day(eq.index)).last()   # trading days, ending at the New York close
     day = daily.pct_change().fillna(daily.iloc[0] / cap - 1) * 100
     t0 = pd.Timestamp(at, tz="UTC") if at else eq.index[0]
     before = eq[eq.index < t0]
@@ -550,24 +553,17 @@ def scenario_results(run: Run, at: str) -> dict:
 GARCH_BANDS = (0.0, 0.1, 0.2, 0.3, 0.5, 1.0)
 
 
-GARCH_BARS = (0.25, 0.5, 1, 2, 4)   # hours; under an hour comes from the 5-minute files
+GARCH_BARS = (1, 2, 4)   # hours: nothing finer than an hour is kept
 
 
 def garch_frames(bar_hours: float) -> dict:
-    """What the models are fitted on: the hourly frames, or the 15- or 30-minute closes from the 5-minute files."""
-    frames = market()["frames"]
-    if bar_hours >= 1:
-        return frames
-    m15 = history()["m15"]
-    missing = [p for p in frames if p not in m15]
-    if missing:
-        raise ValueError(f"No 5-minute file for {', '.join(missing)}, so bars under an hour can't be made.")
-    return {p: pd.DataFrame({"close": H.bars(m15[p], round(bar_hours * 60))}) for p in frames}
+    """What the models are fitted on: the hourly frames (fxsim.garch makes the longer bars from them)."""
+    return market()["frames"]
 
 
 def garch_book(run: Run, band: float, target_vol: float, bar_hours: float) -> dict:
     """The GARCH book for these settings on the run's periods, account and costs. The fit (seconds; up to a minute
-    for 15-minute bars or the monthly refit) is kept per bar length and each run (seconds) per setting."""
+    for the monthly refit) is kept per bar length and each run (seconds) per setting."""
     r, s, md = run.result, run.settings, market()
     gs = GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours)
     with _STRESS_LOCK:

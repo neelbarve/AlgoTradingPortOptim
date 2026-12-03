@@ -10,9 +10,16 @@ import pandas as pd
 from ..engine import run_backtest
 from ..history import daily_closes
 from ..rates import per_bar
+from ..tradingday import trading_day
 from .base import PAIRS, ENGINE_OPTIONS, SignalStrategy, Strategy, carry_diff, register
 
-MONTH = 21   # trading days
+
+
+def ago(d: pd.Series | pd.DataFrame, months: int):
+    """Each day's value `months` calendar months earlier: the last close on or before that date. A lookback is then a
+    real month whatever the number of trading days in it (counting rows was 21 to a month, but every Sunday evening
+    used to make a row, so "12 months" was about 9.8)."""
+    return d.reindex(d.index - pd.DateOffset(months=months), method="ffill").set_axis(d.index)
 
 
 def monthly(daily: pd.Series | pd.DataFrame):
@@ -21,12 +28,12 @@ def monthly(daily: pd.Series | pd.DataFrame):
 
 
 def on_hours(daily: pd.Series, index: pd.DatetimeIndex) -> np.ndarray:
-    """A daily series on the hourly bars: each bar gets the value of the last day before its own UTC day, so a
-    decision made at a day's close trades from the next day."""
+    """A daily series on the hourly bars: each bar gets the value of the trading day before its own (days end at the
+    New York close, fxsim.tradingday), so a decision made at one close trades from the next day's first hour."""
     known = daily.shift(1).dropna()
     if not len(known):
         return np.zeros(len(index))
-    return known.reindex(index.normalize(), method="ffill").fillna(0.0).to_numpy()
+    return known.reindex(trading_day(index), method="ffill").fillna(0.0).to_numpy()
 
 
 @dataclass(frozen=True)
@@ -34,7 +41,7 @@ class TimeSeriesMomentum(SignalStrategy):
     def signal(self, frame, pair, params, rates):
         (months,) = params
         d = daily_closes(frame)
-        return on_hours(monthly(np.sign(d / d.shift(months * MONTH) - 1.0).dropna()), frame.index).astype(np.int8)
+        return on_hours(monthly(np.sign(d / ago(d, months) - 1.0).dropna()), frame.index).astype(np.int8)
 
 
 @dataclass(frozen=True)
@@ -47,11 +54,11 @@ class CrossSection(Strategy):
         d = pd.DataFrame({p: daily_closes(frames[p]) for p in pairs}).ffill()
         if self.score == "value":   # cheap base currency after a long fall: the nominal 5-year reversal
             (years,) = params
-            return -(d / d.shift(years * 12 * MONTH) - 1.0)
+            return -(d / ago(d, years * 12) - 1.0)
         (months,) = params
-        mom = d / d.shift(months * MONTH) - 1.0
+        mom = d / ago(d, months) - 1.0
         carry = pd.DataFrame({p: pd.Series(per_bar(carry_diff(p, rates), len(frames[p])), index=frames[p].index)
-                              .resample("1D").last() for p in pairs}).reindex(d.index).ffill()
+                              .groupby(trading_day(frames[p].index)).last() for p in pairs}).reindex(d.index).ffill()
 
         def z(x):
             return x.sub(x.mean(axis=1), axis=0).div(x.std(axis=1).replace(0.0, np.nan), axis=0)
@@ -71,7 +78,8 @@ class CrossSection(Strategy):
         return run_backtest(market, pair, sig, i0, i1, carry_diff_pct=carry_diff(pair, rates), **engine_kw)
 
 
-NOTE = (("Research strategies", "Daily closes come from the 5-minute files; decisions are monthly."),)
+NOTE = (("Research strategies", "Daily closes at the New York close, from the hourly candles since 2015; "
+                                  "decisions are monthly, lookbacks in calendar months."),)
 
 register(TimeSeriesMomentum(
     key="tsmom", name="Time-series momentum", short="TS momentum",

@@ -298,9 +298,10 @@ res.hourly   # one row per bar
   strategy, so a large grid slows every run.
 - **Names.** `key` and `short` must be unique; `register` refuses a duplicate key.
 - **Pairs.** Pairs without a data file are skipped silently. The data holds nine pairs (EUR/USD,
-  GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY), hourly from the 5-minute
-  files; `pairs=PAIRS` (from `.base`) trades all of them. A new pair needs its 5-minute file in
-  `currencydata_raw/5m`; its currencies are read from its name.
+  GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY), one hourly file each
+  (`tools/build_hourly.py`); `pairs=PAIRS` (from `.base`) trades all of them. A new pair needs its hourly
+  file in `currencydata_raw/`; its currencies are read from its name. A strategy that works on days should
+  use `fxsim.tradingday` (days end at the 5 pm New York close) and count months as calendar months.
 
 ## Where things are
 

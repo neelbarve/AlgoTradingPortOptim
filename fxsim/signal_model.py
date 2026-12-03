@@ -61,7 +61,8 @@ def walk_forward(panel: pd.DataFrame, first_test_year: int = 2017, margin: float
 
 
 def bias_series(P: pd.DataFrame, pair: str) -> pd.Series:
-    """One pair's daily bias (-1, 0, +1), indexed by UTC day: what the day-open strategy and the filter read."""
+    """One pair's daily bias (-1, 0, +1), indexed by trading day (a date ending at the New York close, no time zone):
+    what the day-open strategy reads."""
     s = P[P["pair"] == pair].set_index("day")["bias"]
-    s.index = pd.DatetimeIndex(s.index).tz_localize("UTC")
+    s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()
     return s.astype(float)

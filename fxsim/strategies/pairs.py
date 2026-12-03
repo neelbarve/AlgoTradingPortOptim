@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .. import pairs_trading as PT
+from ..tradingday import trading_day
 from ..engine import run_backtest
 from .base import ENGINE_OPTIONS, PAIRS, Strategy, carry_diff, register
 
@@ -23,7 +24,8 @@ _BOOKS: dict = {}
 
 
 def _scan(daily: pd.DataFrame, p0: pd.Timestamp, st: PT.PairsSettings) -> pd.DataFrame:
-    form = daily[(daily.index >= p0 - pd.DateOffset(months=st.formation_months)) & (daily.index < p0)]
+    day0 = p0.tz_convert("UTC").tz_localize(None) if p0.tzinfo is not None else p0   # daily is indexed by trading day
+    form = daily[(daily.index >= day0 - pd.DateOffset(months=st.formation_months)) & (daily.index < day0)]
     key = (p0, int(pd.util.hash_pandas_object(form, index=True).sum()))
     if key not in _SCANS:
         c = PT.scan(form, form.index[0], form.index[-1]) if len(form) else pd.DataFrame(columns=["p", "half_life"])
@@ -38,7 +40,7 @@ def book(frames: dict, entry: float, stop: float, t0, t1) -> pd.DataFrame:
     if key in _BOOKS:
         return _BOOKS[key]
     st = PT.PairsSettings(entry_z=entry, stop_z=stop)
-    daily = logp.resample("1D").last().dropna(how="all")
+    daily = logp.groupby(trading_day(logp.index)).last().dropna(how="all")   # trading days, to the New York close
     vol = logp.diff().abs().rolling(24, min_periods=6).mean()   # hourly volatility, for the spread's own cost check
     net = np.zeros(logp.shape)
     col = {p: j for j, p in enumerate(logp.columns)}

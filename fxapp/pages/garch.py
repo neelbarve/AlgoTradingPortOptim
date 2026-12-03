@@ -13,7 +13,7 @@ from .portfolio import returns_vs_costs
 BANDS = [(b, f"{b:.0%} of equity" if b else "none: trade every day") for b in compute.GARCH_BANDS]
 VOLS = [(0.003, "0.3% a day (about 5% a year)"), (0.006, "0.6% a day (about 9.5% a year)"),
         (0.01, "1% a day (about 16% a year)")]
-BARS = [(0.25, "15 minutes"), (0.5, "30 minutes"), (1, "1 hour"), (2, "2 hours"), (4, "4 hours")]
+BARS = [(1, "1 hour"), (2, "2 hours"), (4, "4 hours")]
 BAR_NAME = dict(BARS)
 
 
@@ -142,8 +142,9 @@ def layout(run):
                                                                       options=[{"label": l, "value": v} for v, l in BARS])],
                        className="control"),
         ]),
-        html.P("15- and 30-minute bars are made from the 5-minute candle files; the account still trades on the hourly "
-               "bars either way. A new bar length is fitted the first time it is picked (up to a minute).", className="note"),
+        html.P("2- and 4-hour bars are made from the hourly candles and never straddle the New York close; the account "
+               "still trades on the hourly bars either way. A new bar length is fitted the first time it is picked (up "
+               "to a minute).", className="note"),
         html.P("Always on: Student-t errors, a monthly refit on a trailing window, moving (DCC) correlations, mean "
                "forecasts shrunk by how noisy they are, and each pair's side taken from the strategy portfolio, so "
                "GARCH only sizes.", className="note"),
@@ -195,7 +196,7 @@ def register(app):
         T.use(mode)
         try:
             return book_view(run, float(band), float(vol), float(bars))
-        except ValueError as exc:   # no 5-minute files for bars under an hour
+        except ValueError as exc:   # a book that can't be fitted
             return html.P(str(exc), className="note")
 
     @app.callback(Output("gb-test-out", "children"), Input("gb-test", "n_clicks"), State("gb-band", "value"),
@@ -207,5 +208,5 @@ def register(app):
         T.use(mode)
         try:
             return timeframe_view(run, float(band), float(vol))
-        except ValueError as exc:   # no 5-minute files
+        except ValueError as exc:   # a book that can't be fitted
             return html.P(str(exc), className="note")

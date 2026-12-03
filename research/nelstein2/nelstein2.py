@@ -1,4 +1,7 @@
-"""Nelstein2: a 2-hour trend found by a volatility-sized trailing reversal, traded two ways on 5-minute bars.
+"""(A finished study, kept as its record. It needs 5-minute files in currencydata_raw/5m, which the project no
+longer keeps: the app uses hourly candles only.)
+
+Nelstein2: a 2-hour trend found by a volatility-sized trailing reversal, traded two ways on 5-minute bars.
 
 2-hour trend  Built from 2-hour candles. The trend is up until a 2-hour close falls thr below the highest close since
               the trend began; then down until a close rises thr above the lowest. thr = k x the 2-hour volatility

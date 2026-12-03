@@ -18,7 +18,8 @@
 Always on (from the research note): Student-t errors; a monthly refit on a trailing window of the estimation
 period's length (the order BIC picked is kept); DCC(1,1) correlations instead of constant ones; mean forecasts shrunk
 by how well their mean is measured. The app also passes the strategy portfolio's direction, so GARCH only sizes.
-Bars shorter than an hour (15 or 30 minutes) come from the 5-minute files.
+Bars of 2 or 4 hours are counted on the trading clock (fxsim.tradingday), so none straddles the New York close, and
+the daily check runs on the first bar of each trading day, at that close.
 """
 import warnings
 from dataclasses import dataclass
@@ -29,10 +30,11 @@ import pandas as pd
 from .data import currencies
 from .measures import drawdown_series
 from .rates import cash_rate, per_bar
+from .tradingday import bars as trading_bars
+from .tradingday import trading_day
 
 ORDERS = tuple((p, q) for p in (1, 2, 3) for q in (1, 2, 3))
 BP = 1e4   # the models work in basis points, a scale the optimizer handles well
-CHECK_HOUR = 21   # the daily check, UTC (about the New York close)
 
 
 @dataclass(frozen=True)
@@ -47,11 +49,9 @@ class GarchSettings:
 
 
 def _bars(close: pd.Series, bar_hours: int) -> pd.Series:
-    """Closes on bars of bar_hours, indexed by the time the bar's last hour closes (when it is known)."""
-    if bar_hours <= 1:   # an hour, or finer bars already made (fxsim.history.bars)
-        return close
-    b = close.resample(f"{bar_hours}h", label="left", closed="left").last().dropna()
-    return b.set_axis(b.index + pd.Timedelta(hours=bar_hours - 1))
+    """Closes on bars of bar_hours on the trading clock, indexed by the open of each bar's last hour: a bar stamped t
+    is known once the hourly bar stamped t has closed."""
+    return trading_bars(close, int(bar_hours))[0]
 
 
 def fit_pair(r_bp: pd.Series, dist: str = "normal", orders=ORDERS) -> dict:
@@ -209,7 +209,7 @@ def run_garch_book(market, frames: dict, rates: dict, est_range, sim_range, *, c
     comm, trail = commission_pct / 100, trail_pct / 100
     cash = cash_rate(rates, len(index))
     carry = np.array([per_bar(rates[currencies(pr)[0]] - rates[currencies(pr)[1]], len(index)) / 100 for pr in pairs])
-    day = (index - pd.Timedelta(hours=CHECK_HOUR)).normalize()
+    day = trading_day(index)   # the daily check: the first bar of each trading day, at the New York close
 
     units, mark, best = np.zeros(k), np.zeros(k), np.zeros(k)
     equity = float(capital)

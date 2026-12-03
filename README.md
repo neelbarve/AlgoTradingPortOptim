@@ -33,7 +33,7 @@ pip install -r requirements-build.txt
 python -m PyInstaller --noconfirm FXPortfolio.spec
 ```
 
-Put the data in `currencydata_raw/` first: the hourly pair files and the `5m`, `extra` and `macro` folders are
+Put the data in `currencydata_raw/` first: the hourly pair files and the `extra` and `macro` folders are
 bundled. The spec's exclude list keeps optional packages your Python may have (pyarrow, Pillow, Jupyter and so on)
 out of the app.
 
@@ -79,12 +79,12 @@ are drawn from the current settings by `fxapp/diagrams.py`.
 
 ## Data
 
-The data is not in this repository. The hourly candles are built from the
-5-minute files in `currencydata_raw/5m` (named like
-`EURUSD_5m_2015-01-01_to_2026-11-01_UTC.csv`, columns `timestamp, open, high,
-low, close, volume`): first open, highest high, lowest low and last close of each
-hour (`fxsim.data.from_five_minutes`). A pair with only a 1-hour file
-(`<PAIR>_1h_*.csv` in `currencydata_raw/`) is read from that instead.
+The data is not in this repository. Each pair is one hourly candle file in `currencydata_raw/`
+(named like `EURUSD_1h_2015-01-01_to_2026-11-01_UTC.csv`, columns `timestamp, open, high, low,
+close, volume, source`); nothing finer than an hour is kept or needed. `tools/build_hourly.py`
+builds them from HistData's finer bars and draws in the hours HistData is missing (see below);
+`source` says where each candle came from. Every day in the project, from daily closes to the
+daily model and the GARCH book's check, ends at the 5 pm New York close (`fxsim/tradingday.py`).
 
 There is no list of pairs to edit: every file is a pair, and the pair's two
 currencies are read from its six-letter name. A strategy trades the pairs its
@@ -105,10 +105,11 @@ bank policy rates (the Fed's target-range midpoint, Bank Rate, the RBA cash rate
 the BoC overnight target, the BoJ policy rate and the others) and the ECB's
 deposit facility rate for EUR. Only that tool goes online; a run reads the file.
 
-Gaps are not filled in. Weekends and holidays (Christmas, New Year's Day) have
-no bars, so nothing is signalled or traded then. An hour missing from any pair
-is dropped from every pair, so all pairs run on one clock; the app's Data page
-shows how many hours were dropped. Across a gap, the next bar's return runs
+HistData's missing hours are drawn in when the hourly files are built (see Research
+data below); weekends and holidays (Christmas, New Year's Day) have no bars, so
+nothing is signalled or traded then. An hour still missing from any pair is dropped
+from every pair, so all pairs run on one clock; the app's Data page shows how many
+hours were drawn in and dropped. Across a gap, the next bar's return runs
 from the last close, carry and cash interest accrue for the clock time that
 passed, and a stop that the price gaps past fills at the open.
 
@@ -117,14 +118,14 @@ passed, and a stop that the price gaps past fills at the open.
 Like the candles, everything below is written into `currencydata_raw/` and stays off GitHub.
 These tools need a few extra packages: `pip install histdata yfinance`.
 
-- `python tools/fetch_histdata.py`: 5-minute candles from HistData into `currencydata_raw/5m`
-  (EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY). The app's files
-  run from 1 Jan 2015 to 1 Nov 2026 (`PAIR_5m_2015-01-01_to_2026-11-01_UTC.csv`). HistData's 2023
-  files miss whole hours (mostly 10-20 UTC, February to July), so it then runs
-  `tools/fill_5m_gaps.py`: each missing hour inside July 2020 to June 2025 takes the course's hourly
-  candle (EUR/JPY from EUR/USD x USD/JPY), and USD/HKD and USD/SGD, which have no second source, carry
-  the previous price. It needs the course hourly files, `USDCHF_1h_*.csv` included, in `currencydata_raw/`.
-- `python tools/fetch_extra.py`: VIX, EVZ, USD/CNY and the CME futures volumes into `currencydata_raw/extra`.
+- `python tools/fetch_histdata.py`: HistData's 1-minute bars (EUR/USD, GBP/USD, AUD/USD, USD/CAD,
+  USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY), then `tools/build_hourly.py`, which writes the hourly
+  files (1 Jan 2015 to 1 Nov 2026 in the current data). HistData misses whole hours, above all
+  mid-February to July 2023 between 10:00 and 23:00 UTC, so each missing hour is drawn in, real data
+  first: the course's hourly candle where a course file has it (put the course files in
+  `currencydata_raw/course/`), EUR/JPY from EUR/USD x USD/JPY, and otherwise a straight line in price
+  across the gap. The Data page counts the drawn-in hours per pair.
+- `python tools/fetch_extra.py`: daily VIX and the CME futures volumes into `currencydata_raw/extra`.
 - `python tools/fetch_macro.py`: CPI for the ten currencies and the date of every US CPI release
   into `currencydata_raw/macro`. Its first run takes a few hours, since it finds the old release
   dates one request at a time.

@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 from ..engine import run_backtest
+from ..tradingday import bars as trading_bars
 from .base import Strategy, carry_diff, register
 
 STOP_SCALES = (0.75, 1.0, 1.5)   # the app tunes this: each pair's stop % times the scale. Edit to try others.
@@ -57,14 +58,12 @@ FOLLOW_SETTINGS = {
     "USDSGD": (2, 0.5, 1.5, 4),
     "EURJPY": (24, 0.5, 4, 1.5),
 }
-BAR_OFFSET = pd.Timedelta(hours=22)   # bars start at 22:00 UTC, near the New York close, so a daily bar is a trading day
-
-
 def bars(frame: pd.DataFrame, hours: int) -> tuple[np.ndarray, np.ndarray]:
-    """Closes of `hours`-long bars and, for each, the time it is complete (the end of its last hour)."""
-    close = frame["close"].resample(f"{hours}h", origin="epoch", offset=BAR_OFFSET, label="left", closed="left").last()
-    close = close.dropna()
-    return close.to_numpy(), (close.index + pd.Timedelta(hours=hours)).as_unit("ns").asi8   # the app's index is in µs
+    """Closes of `hours`-long bars on the trading clock (fxsim.tradingday: a 24-hour bar is one trading day, from New
+    York close to New York close, and no shorter bar straddles that close) and, for each, the time it is complete (the
+    end of its last hour), in nanoseconds."""
+    close, ends = trading_bars(frame["close"], hours)
+    return close.to_numpy(), ends.as_unit("ns").asi8   # the app's index is in µs
 
 
 def reversal_positions(close: np.ndarray, rev_pct: float, sharp_pct: float) -> np.ndarray:

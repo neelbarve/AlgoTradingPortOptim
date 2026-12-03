@@ -63,7 +63,7 @@ def setup(s: dict, short_names: list[str]) -> str:
     if len(names) > 24:
         names = f"{len(short_names)} strategies"
     steps = [
-        ("Hourly candles", f"{len(s['pairs'])} pairs on one clock", "gaps not filled in"),
+        ("Hourly candles", f"{len(s['pairs'])} pairs on one clock", "missing hours drawn in"),
         ("Strategies", names or "none selected", "long, short or flat"),
         ("Tune", "walk-forward's pick", _months(s["tune_from"], s["tune_to"])),
         ("Estimate", "only return > 0 trades", _months(s["est_from"], s["est_to"])),

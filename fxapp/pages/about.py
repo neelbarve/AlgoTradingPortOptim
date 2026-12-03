@@ -65,7 +65,9 @@ def layout(run, s):
         signals.append(f"{st.name} ({frozen(k)}): {st.description}" + (f" {own}" if own else ""))
     signals.append("Signals are computed from completed bars, at the close.")
     rules = [
-        ("Data", ["Hourly candles. Only hours present for every pair are kept, so all pairs share one clock. Nothing is filled in.",
+        ("Data", ["Hourly candles. An hour the data source has no trade in is drawn in, real data first (the Data page counts "
+                  "them); only hours present for every pair are kept, so all pairs share one clock. A day runs from one "
+                  "5 pm New York close to the next.",
                   "There are no bars on weekends or holidays (Christmas, New Year's Day), so nothing is signalled or traded then.",
                   "Across a gap, the next return runs from the last close; carry and cash interest accrue for the hours the market was shut."]),
         ("Signals", signals),

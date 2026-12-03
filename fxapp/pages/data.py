@@ -7,6 +7,8 @@ from dash import html
 from fxsim import macro as M
 from fxsim.rates import SOURCES, changes_of
 
+from fxsim.tradingday import trading_day
+
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, page, simple_table
@@ -64,7 +66,7 @@ def layout(run, settings):
     if mk is None:
         return page("Hourly candles", "No hourly candle data was found.")
     pairs = list(frames)
-    daily = {p: frames[p]["close"].resample("1D").last().dropna() for p in pairs}
+    daily = {p: frames[p]["close"].groupby(trading_day(frames[p].index)).last() for p in pairs}   # to the New York close
     fig = T.lines(None, [{"name": T.pair_name(p), "x": d.index, "y": (d / d.iloc[0] * 100).values, "color": T.pair_color(p)}
                          for p, d in daily.items()], height=340, dec=1, refs=[(100, None)])
     years = (mk.index[-1] - mk.index[0]).days / 365.25
@@ -77,9 +79,18 @@ def layout(run, settings):
     def listed_by(p):
         return ", ".join(st.short for st in compute.STRATEGIES.values() if p in st.pairs) or "none"
 
+    filled = md.get("filled")
+    drawn = {r["pair"]: r for r in filled.to_dict("records")} if filled is not None and len(filled) else {}
+
+    def drawn_in(p, kind):
+        n = drawn.get(p, {}).get(kind, 0)
+        return f"{n:,}" if n else "—"
+
     checks = [[T.pair_name(x["Pair"]), f"{x['Bars in file']:,}", x["First bar (UTC)"], x["Last bar (UTC)"], f"{x['Missing values']:,}",
-               f"{x['High/low errors']:,}", f"{x['Gaps inside the week']:,}", f"{x['Bars dropped to align']:,}", listed_by(x["Pair"])]
+               f"{x['High/low errors']:,}", f"{x['Gaps inside the week']:,}", drawn_in(x["Pair"], "course"),
+               drawn_in(x["Pair"], "cross"), drawn_in(x["Pair"], "line"), f"{x['Bars dropped to align']:,}", listed_by(x["Pair"])]
               for x in q.to_dict("records")]
+    n_drawn = sum(r["course"] + r["cross"] + r["line"] for r in drawn.values())
     return page(
         "Hourly candles",
         f"{len(pairs)} pairs, {mk.index[0]:%Y-%m-%d} to {mk.index[-1]:%Y-%m-%d}, one hourly candle per pair per hour. "
@@ -94,8 +105,17 @@ def layout(run, settings):
                   "follows the hour of the day, so busy London and New York hours cost more."),
         card("Data checks",
              simple_table(["Pair", "Bars", "First bar (UTC)", "Last bar (UTC)", "Missing values", "High/low errors",
-                           "Gaps inside the week", "Bars dropped to align", "Strategies that trade it"], checks, right=[1, 4, 5, 6, 7]),
+                           "Gaps inside the week", "Drawn in: course candle", "Drawn in: from two pairs",
+                           "Drawn in: straight line", "Bars dropped to align", "Strategies that trade it"], checks,
+                           right=[1, 4, 5, 6, 7, 8, 9, 10]),
+             extra=f"{n_drawn:,} of the hours are drawn in" if n_drawn else None,
              note="Every pair with hourly data is here, and adding a pair's data adds the pair. A strategy trades the pairs "
                   "it was built for. An hour missing from any pair is dropped from every pair, so all pairs share one clock. "
-                  "Nothing is filled in."),
+                  "The candles come from HistData's finer bars, summed to the hour; where HistData has no trade at all in an "
+                  "hour (above all mid-February to July 2023, 10:00 to 23:00 UTC), that hour is drawn in, real data first: "
+                  "the course's own hourly candle (EUR/USD, GBP/USD, AUD/USD, USD/CAD and USD/JPY, July 2020 to June 2025); "
+                  "for EUR/JPY, the candle made from EUR/USD and USD/JPY; and otherwise a straight line in price from the "
+                  "last close before the gap to the first open after it (USD/CHF, USD/HKD and USD/SGD, which have no other "
+                  "source, and the few hours outside the course's span). The longest such line is Good Friday 2023, "
+                  "when HistData has no trades in any pair."),
     )

@@ -1,4 +1,4 @@
-"""Assemble everything for the feature store from the files on disk: candles (5-minute history), policy rates, CPI,
+"""Assemble everything for the feature store from the files on disk: hourly candles since 2015 (days ending at the New York close), policy rates, CPI,
 VIX and futures volume, the pairs book's spread pressure, and the news log; then the model's predictions.
 
 build() is the one place that joins the sources, so the app, the scripts and the PDF all use the same numbers.

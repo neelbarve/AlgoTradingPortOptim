@@ -53,19 +53,11 @@ def group_of(pair):
 
 
 def hourly(group):
-    # data stays in the git-ignored data folder
-    cache = ROOT / "currencydata_raw" / ("1h_from_5m.pkl" if len(group) > 1 else f"1h_from_5m_{group[0]}.pkl")
-    if cache.exists():
-        return pd.read_pickle(cache)
-    frames = {}
-    for pair in group:
-        df = pd.read_csv(next(FIVE_MIN.glob(f"{pair}_5m_*.csv")), index_col=0, parse_dates=True)
-        df.index = df.index.as_unit("ns")
-        frames[pair] = df.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last",
-                                              "volume": "sum"}).dropna()
-    frames = align(frames)
-    pd.to_pickle(frames, cache)
-    return frames
+    """The pairs' hourly candles, the app's own files (currencydata_raw/PAIR_1h_*.csv, built from HistData), on one
+    shared clock."""
+    from fxsim.data import load_available
+    found = load_available(ROOT / "currencydata_raw")
+    return align({p: found[p] for p in group if p in found})
 
 
 _M = {}

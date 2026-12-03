@@ -19,6 +19,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .tradingday import trading_day
+
 QUOTED_PER_USD = {"EUR": False, "GBP": False, "AUD": False}   # quoted as XXXUSD; the rest as USDXXX
 NO_TRADE = ("HKD",)
 
@@ -26,6 +28,12 @@ NO_TRADE = ("HKD",)
 def _utc(x) -> pd.Timestamp:
     x = pd.Timestamp(x)
     return x.tz_localize("UTC") if x.tzinfo is None else x.tz_convert("UTC")
+
+
+def _day(x) -> pd.Timestamp:
+    """A date with no time zone, to compare with daily series indexed by trading day (fxsim.tradingday)."""
+    x = pd.Timestamp(x)
+    return (x.tz_convert("UTC").tz_localize(None) if x.tzinfo is not None else x).normalize()
 
 
 def usd_base(prices: dict[str, pd.Series]) -> pd.DataFrame:
@@ -53,7 +61,8 @@ def engle_granger(a: np.ndarray, b: np.ndarray) -> dict:
 
 def scan(daily: pd.DataFrame, start, end) -> pd.DataFrame:
     """Every two currencies over [start, end] of daily log prices."""
-    d = daily[(daily.index >= _utc(start)) & (daily.index <= _utc(end))]
+    ix = daily.index.tz_convert("UTC").tz_localize(None) if daily.index.tz is not None else daily.index
+    d = daily[(ix >= _day(start)) & (ix <= _day(end))]
     rows = []
     cols = list(d.columns)
     for i, a in enumerate(cols):
@@ -162,7 +171,7 @@ def backtest(hourly: pd.DataFrame, daily: pd.DataFrame, start, end, st: PairsSet
     T = pd.DataFrame(trades, columns=["pair", "entry", "exit", "side", "pnl_pct", "cost_pct", "reason"])
     P = pd.DataFrame({c: pd.concat(v).groupby(level=0).sum() for c, v in pull.items()}).sort_index().fillna(0.0)
     return {"returns": R, "trades": T, "picks": pd.DataFrame(picks), "settings": st, "summary": summarize(R, T, st, hours),
-            "pressure": P.resample("1D").last().dropna(how="all") if len(P) else P}
+            "pressure": P.groupby(trading_day(P.index)).last().dropna(how="all") if len(P) else P}
 
 
 def summarize(R: pd.DataFrame, T: pd.DataFrame, st: PairsSettings, hours: dict) -> pd.DataFrame:

@@ -14,14 +14,11 @@ datas = [
     ("fxapp/studies", "fxapp/studies"),
     ("ratesdata", "ratesdata"),
 ]
-# Only the data the app reads: the 5-minute, extra and macro folders when present (the hourly candles are built from
-# the 5-minute files), and a pair's 1-hour file only when it has no 5-minute file. Left out: 1m_histdata if present
-# (raw downloads for tools/fetch_histdata.py), unused/, the research caches 1h_from_5m*.pkl and hourly files that
-# aren't pairs (the app never reads them).
+# Only the data the app reads: each pair's hourly candle file (tools/build_hourly.py) and the extra and macro folders
+# (daily VIX and futures volume, monthly CPI). Nothing finer than an hour is kept.
 _DATA = Path("currencydata_raw")
-datas += [(str(f), "currencydata_raw") for f in sorted(_DATA.glob("[A-Z][A-Z][A-Z][A-Z][A-Z][A-Z]_1h_*.csv"))
-          if not any((_DATA / "5m").glob(f"{f.name[:6]}_5m_*.csv"))]
-datas += [(str(_DATA / d), f"currencydata_raw/{d}") for d in ("5m", "extra", "macro") if (_DATA / d).is_dir()]
+datas += [(str(f), "currencydata_raw") for f in sorted(_DATA.glob("[A-Z][A-Z][A-Z][A-Z][A-Z][A-Z]_1h_*.csv"))]
+datas += [(str(_DATA / d), f"currencydata_raw/{d}") for d in ("extra", "macro") if (_DATA / d).is_dir()]
 datas += collect_data_files("dash") + collect_data_files("plotly")
 for dist in ("dash", "flask", "werkzeug", "plotly", "pywebview"):
     datas += copy_metadata(dist)

@@ -1,5 +1,5 @@
-"""Load the hourly candles (built from the 5-minute files when the folder has them) and put the pairs on one shared
-time grid."""
+"""Load the hourly candles (currencydata_raw/PAIR_1h_*_UTC.csv, built by tools/build_hourly.py) and put the pairs on
+one shared time grid. Nothing finer than an hour is kept or needed."""
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,10 +8,9 @@ import numpy as np
 import pandas as pd
 
 from .config import DATA_DIR, HOUR_VOL_DAYS, SECONDS_PER_YEAR, VOL_WINDOW
-from .history import files as five_minute_files
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
-FILE_NAME = re.compile(r"^([A-Z]{6})_1h_.*\.csv$")  # e.g. EURUSD_1h_2020-07-01_to_2025-06-30_UTC.csv
+FILE_NAME = re.compile(r"^([A-Z]{6})_1h_.*\.csv$")  # e.g. EURUSD_1h_2015-01-01_to_2026-11-01_UTC.csv
 
 
 def currencies(pair: str) -> tuple[str, str]:
@@ -20,38 +19,42 @@ def currencies(pair: str) -> tuple[str, str]:
 
 
 def find_pairs(data_dir: Path = DATA_DIR) -> list[str]:
-    """Every pair with a 5-minute file (in 5m/) or a 1-hour file, in name order. There is no fixed list: a new file
-    adds a pair."""
-    hourly = {m.group(1) for f in Path(data_dir).glob("*_1h_*.csv") if (m := FILE_NAME.match(f.name))}
-    return sorted(hourly | set(five_minute_files(data_dir)))
+    """Every pair with an hourly file, in name order. There is no fixed list: a new file adds a pair."""
+    return sorted({m.group(1) for f in Path(data_dir).glob("*_1h_*.csv") if (m := FILE_NAME.match(f.name))})
 
 
-def from_five_minutes(path: Path) -> pd.DataFrame:
-    """Hourly candles from a 5-minute file: first open, highest high, lowest low, last close, summed volume, stamped
-    by the hour's open (UTC). Non-positive prices (bad ticks) are dropped; hours with no trade are left out."""
-    d = pd.read_csv(path, usecols=["timestamp", *COLUMNS])
-    # the files write every stamp the same way, so a fixed format parses about five times faster than inference
-    d.index = pd.to_datetime(d.pop("timestamp").str[:19], format="%Y-%m-%d %H:%M:%S").dt.tz_localize("UTC")
-    d = d.sort_index()
-    d = d[~d.index.duplicated(keep="first") & (d[["open", "high", "low", "close"]] > 0).all(axis=1)]
-    h = d.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
-    return h.dropna(subset=["close"]).astype(float)
+def files(data_dir: Path = DATA_DIR) -> dict[str, Path]:
+    """Each pair's hourly file (the last by name if there are several)."""
+    out = {}
+    for f in sorted(Path(data_dir).glob("*_1h_*.csv")):
+        if m := FILE_NAME.match(f.name):
+            out[m.group(1)] = f
+    return out
 
 
 def load_pair(pair: str, data_dir: Path = DATA_DIR) -> pd.DataFrame | None:
-    """One pair's hourly candles: from its 5-minute file when there is one (2015 on), else its 1-hour file. Returns
-    None when it has neither."""
-    five = five_minute_files(data_dir)
-    if pair in five:
-        return from_five_minutes(five[pair])
-    files = sorted(Path(data_dir).glob(f"{pair}_1h_*.csv"))
-    if not files:
+    """One pair's hourly candles, stamped by the hour's open (UTC). Returns None when it has no file."""
+    path = files(data_dir).get(pair)
+    if path is None:
         return None
-    df = pd.read_csv(files[-1])
+    df = pd.read_csv(path)
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
     df = df.set_index("timestamp").sort_index()
     df = df[~df.index.duplicated(keep="first")]
     return df[COLUMNS].astype(float)
+
+
+def filled_hours(data_dir: Path = DATA_DIR) -> pd.DataFrame:
+    """For each pair, how many hours were drawn in rather than traded: from the course's candles, built from two
+    other pairs, or a straight line through a gap (the files' `source` column, written by tools/build_hourly.py)."""
+    rows = []
+    for pair, path in files(data_dir).items():
+        cols = pd.read_csv(path, nrows=0).columns
+        src = pd.read_csv(path, usecols=["source"])["source"].fillna("") if "source" in cols else pd.Series(dtype=str)
+        n = src.value_counts()
+        rows.append({"pair": pair, "hours": len(src), "course": int(n.get("course", 0)), "cross": int(n.get("cross", 0)),
+                     "line": int(n.get("line", 0))})
+    return pd.DataFrame(rows, columns=["pair", "hours", "course", "cross", "line"])
 
 
 def load_available(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:

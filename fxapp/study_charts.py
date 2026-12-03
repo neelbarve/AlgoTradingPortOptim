@@ -15,6 +15,7 @@ from dash import dcc, html
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.sharp_moves import bars, reversal_positions
+from fxsim.tradingday import trading_day
 
 from . import cache, compute
 from . import theme as T
@@ -532,7 +533,7 @@ def candles_trades():
     """EUR/USD daily candles with every trade of both strategies; drag the slider under the chart to zoom."""
     f = _frames()["EURUSD"].loc[WINDOW[0]:WINDOW[1]].copy()
     f.attrs = {}   # the attached daily history and model bias are Series, which pandas can't compare when it aggregates
-    d = f.resample("24h", origin="epoch", offset=pd.Timedelta(hours=22)).agg(
+    d = f.groupby(trading_day(f.index)).agg(   # one candle per trading day, New York close to New York close
         {"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
     fig = go.Figure(go.Candlestick(x=d.index, open=d.open, high=d.high, low=d.low, close=d.close, name="EUR/USD daily",
                                    increasing=dict(line=dict(color=T.SERIES[5]), fillcolor=T.SERIES[5]),
