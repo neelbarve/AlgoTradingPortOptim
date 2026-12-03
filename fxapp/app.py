@@ -5,13 +5,14 @@ from . import charts, compute, prefs
 from . import settings as S
 from . import theme as T
 from .components import MENUS, PAGES, error, flow_nav, header, period_warning, progress
-from .pages import (about, architecture, data, estimation, garch, home, news, optimizer, portfolio, rebalancing,
-                    settings_page, strategies_page, strategy, stress, studies, trades, tuning)
+from .pages import (about, architecture, data, directions, estimation, garch, home, news, optimizer, portfolio,
+                    rebalancing, settings_page, strategies_page, strategy, stress, studies, trades, tuning)
 from .paths import assets_dir
 
 # Pages that show a finished run, and pages that only need the settings.
 RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer": optimizer, "/rebalancing": rebalancing,
-             "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress, "/garch": garch}
+             "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress, "/garch": garch,
+             "/directions": directions}
 SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/strategies": strategies_page, "/about": about}
 # Pages that don't wait for the run: they build or read their own data.
 OWN_PAGES = {"/architecture": architecture}

@@ -76,7 +76,7 @@ FLOW = [
     ("/trades", "Trades", "every trade, and every order sent to market"),
 ]
 # Beside the flow: the one-picture overview and the studies (the news engine is one of them).
-ASIDE = [("/architecture", "Architecture"), ("/studies", "Studies")]
+ASIDE = [("/architecture", "Architecture"), ("/studies", "Studies"), ("/directions", "Further directions")]
 PAGES = [(href, label) for href, label, _ in FLOW] + ASIDE
 MENUS = [("/settings", "Settings"), ("/strategies", "Strategies"), ("/about", "About")]
 

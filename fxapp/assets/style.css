@@ -302,3 +302,7 @@ details.details[open] > summary { margin-bottom: 10px; }
   .stress-layout { grid-template-columns: 1fr; }
   .stress-layout > .card { position: static; max-height: none; }
 }
+
+/* Further directions */
+.bullets { margin: 4px 0 14px; padding-left: 20px; line-height: 1.55; }
+.bullets li { margin: 4px 0; }

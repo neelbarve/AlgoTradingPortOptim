@@ -2525,3 +2525,32 @@ these numbers as they are.
   3,099 hours of February to July 2023. A full default run, every strategy trading in the simulation, the feature
   store and model, the GARCH book at 1, 2 and 4 hours, and the Overview, Data, Estimation, Optimizer, Trades, Tuning,
   Strategy trades and GARCH pages built from it. The redraw path reproduces the files byte for byte.
+
+### 48. The book at the moment of a shock, a one-box Outputs layer, and a Further directions tab on margin interest
+
+- **Why.** Austin: "stress test tab should show a pie chart of portfolio position at the time of stress, one frozen
+  instance not a playable chart"; on the Architecture picture, "have the outputs listed just be the dash app"; and "Add
+  a further directions tab next to studies that talks about the concept of adding margin interest and how that would
+  effect the strategies, do not implement margin interest".
+- **Stress test.** A still ring, "Positions when the shock hits": each pair's position as % of equity, long or short,
+  as the actual run held it on the last bar before the shock (the shock date picked, when no shock is set), with what
+  was not invested when the book held less than its equity. No frames or slider.
+- **Architecture.** The picture's Outputs layer is one box, the Dash app, and the layer table says the same. Redrawn
+  with the data layer as it now is (hourly candles from 2015, missing hours drawn in, days ending at the New York close;
+  no 5-minute files, EVZ or renminbi) and the first finding at the current default run (−21.1%, Sharpe −1.88).
+- **Further directions** (a tab after Studies). Margin interest, written up but not built:
+  - what the simulation assumes now (carry at the policy-rate gap, idle cash at the USD rate, leverage free beyond
+    that gap);
+  - what margin interest would add (a charge on the borrowed part of the book, or a markup on the overnight rollover,
+    growing with the time held, paid on longs and shorts alike);
+  - how it would change the strategies (hardest on the longest holds; Carry hit twice, through its own rate gap; fewer
+    strategy–pairs passing the estimates; the book below the leverage cap more often; Day-open bands, closed before
+    5 pm New York, paying no overnight markup);
+  - a table from the active run: each strategy's trades, hours held per trade and expected return per trade, against
+    what margin interest at 1% and 5% a year would take from a trade held that long;
+  - what building it would take.
+  Nothing in the simulation changes.
+- **Effect on results.** None.
+- **How it was checked.** On the default run: the Stress test result with no shock and with a scenario, the Further
+  directions page directly and through the router, and the cost table (e.g. Value holds about 837 hours a trade: 47.7
+  bp at 5% a year; Day-open bands 21 hours: 1.2 bp). The redrawn picture was looked at.

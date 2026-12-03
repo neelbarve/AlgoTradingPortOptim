@@ -118,6 +118,7 @@ def result_view(run, shock: Shock):
         {"name": "Under the stress", "y": [round(float(p1[p]), 2) for p in pairs], "color": T.BLUE, "signed": True}],
         height=220, yprefix="$")
     diff = m1["final"] - m0["final"]
+    hit = t if t is not None else pd.Timestamp(at, tz="UTC") if at else base["positions"].index[0]
     return html.Div(className="page", children=[
         tiles([
             ("Final equity", T.money(m1["final"]), ["actual ", T.money(m0["final"]), " · ", pnl(diff)]),
@@ -131,8 +132,35 @@ def result_view(run, shock: Shock):
              extra="Shaded: the gap between the two" + (" · orange band: higher volatility" if shock.vol_mult != 1 else ""),
              note="The strategies trade the shocked prices with their frozen parameters, so their signals, stops and "
                   "exits react to the shock; the portfolio sizes them with the same estimates as the actual run."),
-        grid(card("Drawdown", graph(dd_fig)), card("Net P&L by pair", graph(pair_fig)), *price_cards, min_width=380),
+        grid(card("Positions when the shock hits", graph(positions_at(base["positions"], hit)),
+                  extra="% of equity, as held going into the shock",
+                  note="Each pair's position as the actual run held it just before the shock, long or short; what is not "
+                       "invested shows when the book holds less than its equity."),
+             card("Drawdown", graph(dd_fig)), card("Net P&L by pair", graph(pair_fig)), *price_cards, min_width=380),
     ])
+
+
+def positions_at(positions: pd.DataFrame, t) -> go.Figure:
+    """A still ring of the book at one moment: each pair's position (% of equity, long or short) on the last bar before
+    t, and what was not invested."""
+    before = positions[positions.index < pd.Timestamp(t)]
+    row = (before.iloc[-1] if len(before) else positions.iloc[0]) * 100
+    held = {p: float(v) for p, v in row.items() if abs(v) > 0.5}
+    gross = sum(abs(v) for v in held.values())
+    labels = [f"{T.pair_name(p)} {'long' if v > 0 else 'short'}" for p, v in held.items()]
+    values = [abs(v) for v in held.values()]
+    colors = [T.pair_color(p) for p in held]
+    if gross < 100:
+        labels, values, colors = labels + ["Not invested"], values + [100 - gross], colors + [T.GRID]
+    when = (before.index[-1] if len(before) else positions.index[0])
+    fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.58, sort=False, texttemplate="%{value:.0f}%",
+                           marker=dict(colors=colors, line=dict(color=T.SURFACE, width=2)), textfont=dict(size=11),
+                           title=dict(text=f"{when:%d %b %Y %H:%M} UTC<br>{gross:.0f}% of equity<br>in positions",
+                                      font=dict(color=T.INK2, size=12)),
+                           hovertemplate="%{label}: %{value:.0f}% of equity<extra></extra>"))
+    T.style(fig, height=300, legend=True, hover="closest")
+    fig.update_layout(legend=dict(orientation="v", x=1.02, y=0.5, yanchor="middle"))
+    return fig
 
 
 # ---- Every scenario -------------------------------------------------------------------------------------------

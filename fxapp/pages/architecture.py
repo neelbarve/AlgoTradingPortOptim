@@ -17,7 +17,7 @@ LAYERS = [
                            "each US CPI), the GARCH book, stress tests"],
     ["Execution", "Spread and slippage costs, commission, trailing stops and take-profits, rollover interest, "
                   "margin and leverage limits"],
-    ["Outputs", "Equity, trades and orders, P&L by pair and month, validation, this app and the reports"],
+    ["Outputs", "The Dash app"],
 ]
 
 

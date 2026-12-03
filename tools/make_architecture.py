@@ -16,9 +16,9 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon  # noqa:
 OUT = Path(__file__).resolve().parent.parent / "fxapp" / "assets" / "architecture.png"
 # bottom to top: (name, one-line role, color, components)
 LAYERS = [
-    ("Data", "everything is read once, by UTC time", "#2a78d6",
-     ["Hourly candles\nbuilt from 5-min","5-minute candles\n9 pairs, 2015 on", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
-      "VIX, EVZ", "CME futures\nvolume", "USD/CNY, CNH", "Live news\n8 feeds + GDELT"]),
+    ("Data", "hourly; days end at the New York close", "#2a78d6",
+     ["Hourly candles\n9 pairs, 2015 on", "Missing hours\ndrawn in", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
+      "VIX", "CME futures\nvolume", "Live news\n8 feeds + GDELT"]),
     ("Feature store", "one daily row per pair, known before the day", "#1baf7a",
      ["Momentum\n1d to 1y", "Reversal", "Carry", "Inflation gap", "CPI surprise", "VIX level\nand change",
       "Volume-implied\nvolatility", "Cointegration\npressure", "News mentions\nand tone"]),
@@ -34,10 +34,10 @@ LAYERS = [
     ("Execution", "simulated like a broker would fill it", "#e34948",
      ["Spread +\nslippage", "Commission", "Trailing stops,\ntake-profits", "Rollover\ninterest", "Margin and\nleverage"]),
     ("Outputs", "what you look at", "#52514e",
-     ["Dash app\n10-step flow", "Equity and P&L\nby pair, month", "Every trade\nand order", "Validation\nreport", "Reports\n(PDF)"]),
+     ["Dash app"]),
 ]
 FINDINGS = [
-    "All eleven strategies on all nine pairs: -17.6% on unseen Jan 2024 to Jun 2025, Sharpe -1.76",
+    "All eleven strategies on all nine pairs: -21.1% on unseen Jan 2024 to Jun 2025, Sharpe -1.88",
     "GARCH book sizes the strategies' side: t errors, monthly refit, DCC, shrunk means",
     "Pairs trading is now a strategy: each quarter's cointegrated spreads, netted per pair",
     "Signal model: 50.8% right on days with a view (2017 on), no edge after costs yet",
