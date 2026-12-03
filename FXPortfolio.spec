@@ -7,12 +7,19 @@ import os
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
+from pathlib import Path
+
 datas = [
     ("fxapp/assets", "fxapp/assets"),
     ("fxapp/studies", "fxapp/studies"),
-    ("currencydata_raw", "currencydata_raw"),
     ("ratesdata", "ratesdata"),
 ]
+# Only the data the app reads: the hourly candles (PAIR_1h_*.csv), and the 5-minute, extra and macro folders when
+# present. Left out: 1m_histdata (raw downloads for tools/fetch_histdata.py), unused/, the research cache
+# 1h_from_5m.pkl and hourly files that aren't pairs (the app never reads them).
+_DATA = Path("currencydata_raw")
+datas += [(str(f), "currencydata_raw") for f in sorted(_DATA.glob("[A-Z][A-Z][A-Z][A-Z][A-Z][A-Z]_1h_*.csv"))]
+datas += [(str(_DATA / d), f"currencydata_raw/{d}") for d in ("5m", "extra", "macro") if (_DATA / d).is_dir()]
 datas += collect_data_files("dash") + collect_data_files("plotly")
 for dist in ("dash", "flask", "werkzeug", "plotly", "pywebview"):
     datas += copy_metadata(dist)
@@ -22,10 +29,11 @@ a = Analysis(
     pathex=["."],
     datas=datas,
     hiddenimports=["fxsim.strategies.sma", "fxsim.strategies.macd", "fxsim.strategies.sma_macd", "fxsim.strategies.carry",
-                   "fxsim.strategies.sharp_moves",
+                   "fxsim.strategies.sharp_moves", "fxsim.strategies.research", "fxsim.strategies.day_open",
                    "webview.platforms.edgechromium", "webview.platforms.winforms"],
     # Nothing in the app imports these; excluded so an install that has them doesn't bundle them.
-    excludes=["numba", "llvmlite", "streamlit", "statsmodels", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5",
+    # statsmodels is needed: arch (the GARCH book) and the pairs scan's cointegration test import it.
+    excludes=["numba", "llvmlite", "streamlit", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5",
               "PyQt6", "PySide2", "PySide6"],
     noarchive=False,
 )

@@ -2241,3 +2241,16 @@ these numbers as they are.
   - The failure messages were tested with a Windows path and a Unix path in them, and with plain messages.
   - The 35 entry-35 checks (Portfolio now has both charts), the HTTP checks, the ƒx overlays, and the finalize and chart
     checks passed. The rebuilt exe passed the path check and the HTTP checks.
+
+### 38. The exe build bundles only the data the app reads
+
+- **Why.** Neel's work (pulled as is, up to f171b74) reads 5-minute, extra and macro data, and the build copied the
+  whole `currencydata_raw` folder, now 1.6 GB with raw downloads the app never reads. Austin: "1 min data unneeded".
+- **FXPortfolio.spec.**
+  - Bundles the hourly pair files (`PAIR_1h_*.csv`) and the `5m`, `extra` and `macro` folders when present. Left
+    out: `1m_histdata` (608 MB of HistData zips, read only by `tools/fetch_histdata.py`), `unused/`, the research
+    cache `1h_from_5m.pkl` and hourly files that aren't pairs (dollar index, Treasury). No app code reads them.
+  - statsmodels is no longer excluded: `arch` (the GARCH book) and the pairs scan's cointegration test import it.
+  - `fxsim.strategies.research` and `fxsim.strategies.day_open` are listed as hidden imports.
+- **Effect on results.** None. The app folder is 1.3 GB, almost all of it the 5-minute files.
+- **How it was checked.** The rebuilt exe started on a test port and served Home and the GARCH book page.
