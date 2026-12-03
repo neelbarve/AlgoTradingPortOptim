@@ -104,7 +104,7 @@ def body(run, key, period, pair):
                 simple_table(["Pair", "Trades", metric("Win rate", "win_rate", ctx), metric("Profit factor", "profit_factor", ctx),
                               "Net P&L", metric("Return", "total_return", ctx), metric("Max drawdown", "max_drawdown", ctx),
                               metric("Sharpe", "sharpe", ctx), "Costs", "Stopped out"], rows),
-                extra=f"{s.description} Frozen parameters: {r['frozen'][key][0]}. {_stops(r['ex_of'][key])}")
+                extra=f"{s.description} Frozen parameters: {r['frozen'][key][0]}. {_stops(r['ex'])}")
     return html.Div([over, one_pair(run, key, period, pair, runs[pair])], className="stack")
 
 

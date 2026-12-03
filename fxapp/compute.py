@@ -30,7 +30,6 @@ from fxsim.strategies.base import REGISTRY
 from fxsim import history as H
 from fxsim import macro as M
 from fxsim import research_data as RD
-from fxsim.improve import MODEL_TWEAKS
 from fxsim.garch import GarchSettings, fit_book, run_garch_book
 from fxsim.stress import run_stressed
 
@@ -138,13 +137,10 @@ def _build_research() -> None:
                              progress=lambda m: _RESEARCH.__setitem__("message", m))
             cache.save("research", key, value)
         frames = market()["frames"]
-        P, panel = value["model"]["predictions"], value["panel"]
+        P = value["model"]["predictions"]
         for pr, f in frames.items():
             if pr in set(P["pair"]):
-                f.attrs["bias"] = RD.SM.bias_series(P, pr)
-                v = panel[panel["pair"] == pr].set_index("day")["viv_pct"]
-                v.index = pd.DatetimeIndex(v.index).tz_localize("UTC")
-                f.attrs["viv_pct"] = v
+                f.attrs["bias"] = RD.SM.bias_series(P, pr)   # the day-open strategy follows it
         _RESEARCH.update(value=value, status="done", message="", error=None)
     except Exception as exc:  # shown on the pages that need it
         traceback.print_exc()
@@ -238,7 +234,7 @@ def _compute(s: dict, progress) -> dict:
         raise RuntimeError("No hourly candle data was found.")
     chosen = tuple(p for p in s["pairs"] if p in frames)
     # Each strategy runs on the chosen pairs that its file lists.
-    pairs_of = {k: strategy_pairs(k, S.own(s, k)["pairs"]) for k in s["strategies"] if k in STRATEGIES}
+    pairs_of = {k: strategy_pairs(k, s["pairs"]) for k in s["strategies"] if k in STRATEGIES}
     pairs_of = {k: tuple(p for p in ps if p in chosen) for k, ps in pairs_of.items()}
     keys = tuple(k for k, ps in pairs_of.items() if ps)
     pairs = tuple(p for p in chosen if any(p in pairs_of[k] for k in keys))
@@ -247,12 +243,11 @@ def _compute(s: dict, progress) -> dict:
     if any(STRATEGIES[k].history for k in keys):
         progress("Loading the long price history")
         history()
-    if "day_open" in keys or set(MODEL_TWEAKS) & set(s["improve"]):
+    if "day_open" in keys:
         progress("Building the feature store and the integrated model")
         research()
     rates = md["rates"]
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
-    ex_of = {k: S.execution(s, k) for k in keys}  # each strategy's own stops; costs are the same for all
     ranges = {"tune": (s["tune_from"], s["tune_to"]), "est": (s["est_from"], s["est_to"]),
               "sim": (s["sim_from"], s["sim_to"])}
     # Idle cash earns the USD rate; Sharpe and Sortino measure above its average over the same hours.
@@ -260,7 +255,7 @@ def _compute(s: dict, progress) -> dict:
     tuned, frozen = {}, {}
     for k in keys:
         progress(f"Tuning {STRATEGIES[k].name}")
-        rep = tune_stage(mk, frames, k, pairs_of[k], rates, ranges["tune"], ex_of[k], S.tuning(s, k))["report"]
+        rep = tune_stage(mk, frames, k, pairs_of[k], rates, ranges["tune"], ex, ts)["report"]
         label = s["frozen"].get(k)
         if label not in rep["labels"]:
             label = rep["suggested"]
@@ -268,11 +263,11 @@ def _compute(s: dict, progress) -> dict:
         frozen[k] = (label, STRATEGIES[k].grid[rep["labels"].index(label)])
     progress("Estimating each strategy–pair's return and risk")
     parts = [estimate_stage(mk, frames, tuple((k, p, frozen[k][1]) for p in pairs_of[k]), rates, ranges["est"],
-                            ranges["sim"], ex_of[k], ps.leverage_cap) for k in keys]
+                            ranges["sim"], ex, ps.leverage_cap) for k in keys]
     assets = [a for part, _ in parts for a in part]
     est = pd.concat([e for _, e in parts], ignore_index=True)
-    # with the CPI improvement, the clock's checks plus one right after each US CPI release
-    sched = M.with_events(clock_schedule, us_cpi_times()) if "cpi_check" in s["improve"] else clock_schedule
+    # the clock's checks plus one right after each US CPI release
+    sched = M.with_events(clock_schedule, us_cpi_times())
     progress("Simulating the portfolio")
     sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps, schedule=sched)
     progress("Comparing check intervals")
@@ -280,7 +275,7 @@ def _compute(s: dict, progress) -> dict:
     progress("Following the same signals blindly")
     steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, schedule=sched, portfolio=sim)
     return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "cash": cash,
-            "ex": ex, "ex_of": ex_of, "ps": ps, "ranges": ranges,
+            "ex": ex, "ps": ps, "ranges": ranges,
             "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep, "steps": steps}
 
 
@@ -494,7 +489,7 @@ def strategy_runs(run: Run, key: str, period: str) -> dict:
         mk, frames = md["market"], md["frames"]
         i0, i1 = mk.window(*r["ranges"][period])
         params = r["frozen"][key][1]
-        return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex_of"][key].kwargs())
+        return {p: backtest(mk, frames, key, p, params, dict(r["rates"]), i0, i1, **r["ex"].kwargs())
                 for p in r["pairs_of"][key]}
     return _cached(run, f"strategy:{key}:{period}", make)
 
@@ -511,7 +506,7 @@ def stress(run: Run, shock) -> dict:
     if shock not in memo:
         r, md = run.result, market()
         sim = run_stressed(md["market"], md["frames"], r["assets"], {k: v[1] for k, v in r["frozen"].items()},
-                           r["rates"], r["ranges"]["sim"], r["ex"], r["ps"], shock, exec_of=r["ex_of"])
+                           r["rates"], r["ranges"]["sim"], r["ex"], r["ps"], shock)
         with _STRESS_LOCK:
             if len(memo) >= 40:
                 memo.pop(next(iter(memo)))
@@ -565,14 +560,6 @@ GARCH_BANDS = (0.0, 0.1, 0.2, 0.3, 0.5, 1.0)
 GARCH_BARS = (0.25, 0.5, 1, 2, 4)   # hours; under an hour comes from the 5-minute files
 
 
-def garch_settings(s: dict, band: float, target_vol: float, bar_hours: float) -> GarchSettings:
-    """The book's settings, with the run's improvements (fxsim.improve) applied."""
-    on = set(s["improve"])
-    return GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours, dist="t" if "garch_t" in on else "normal",
-                         refit="garch_refit" in on, dcc="garch_dcc" in on, shrink="garch_shrink" in on,
-                         partial=0.5 if "band" in on else 1.0, check_hour=17 if "rollover" in on else 21)
-
-
 def garch_frames(bar_hours: float) -> dict:
     """What the models are fitted on: the hourly frames, or the 15- or 30-minute closes from the 5-minute files."""
     frames = market()["frames"]
@@ -589,7 +576,7 @@ def garch_book(run: Run, band: float, target_vol: float, bar_hours: float) -> di
     """The GARCH book for these settings on the run's periods, account and costs. The fit (seconds; up to a minute
     for 15-minute bars or the monthly refit) is kept per bar length and each run (seconds) per setting."""
     r, s, md = run.result, run.settings, market()
-    gs = garch_settings(s, band, target_vol, bar_hours)
+    gs = GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours)
     with _STRESS_LOCK:
         fits = run.cache.setdefault("garch_fit", {})
         lock = run.cache.setdefault("garch_lock", threading.Lock())
@@ -604,7 +591,7 @@ def garch_book(run: Run, band: float, target_vol: float, bar_hours: float) -> di
                                    capital=float(s["capital"]), leverage_cap=r["ps"].leverage_cap,
                                    commission_pct=r["ex"].commission_pct, slip_vol_mult=r["ex"].slip_vol_mult,
                                    trail_pct=r["ex"].trail_pct, fitted=fits[bar_hours], settings=gs,
-                                   direction=r["sim"]["positions"] if "garch_hybrid" in s["improve"] else None)
+                                   direction=r["sim"]["positions"])   # the strategies decide the side, GARCH sizes
     return memo[key]
 
 
@@ -627,22 +614,7 @@ def book_measures(run: Run, sim: dict) -> dict:
             "costs": float((f["slippage"] + f["commission"]).sum()) if len(f) else 0.0}
 
 
-# ---- The research note's strategies and improvements (Improvements page) ------------------------------------------
-RESEARCH = tuple(k for k, v in STRATEGIES.items() if v.history)   # the strategies it adds
-
-
-def variants(s: dict) -> list[tuple[str, dict]]:
-    """The runs the Improvements page compares: without anything from the note, with its strategies only, and with
-    its strategies and improvements (the active run). Steps that would repeat the one before are left out."""
-    base = {**s, "improve": [], "strategies": [k for k in s["strategies"] if k not in RESEARCH]}
-    out = [("Without the research", base)]
-    if base["strategies"] != s["strategies"]:
-        out.append(("With its strategies", {**s, "improve": []}))
-    if s["improve"]:
-        out.append(("With its strategies and improvements" if len(out) > 1 else "With its improvements", s))
-    return out
-
-
+# ---- Validation: every parameter set over the unseen simulation period (Tuning page) ---------------------------
 def validation(run: Run) -> list[dict]:
     """Every parameter set of every strategy traded over the simulation period on each of its pairs, alone, with the
     run's own stops and costs: did tuning's pick hold up on data it never saw, and on every pair?"""
@@ -654,7 +626,7 @@ def validation(run: Run) -> list[dict]:
             strat = STRATEGIES[k]
             for g in strat.grid:
                 pnl = {p: float(backtest(md["market"], md["frames"], k, p, g, dict(r["rates"]), i0, i1,
-                                         **r["ex_of"][k].kwargs()).trades["net_pnl"].sum()) for p in r["pairs_of"][k]}
+                                         **r["ex"].kwargs()).trades["net_pnl"].sum()) for p in r["pairs_of"][k]}
                 rows.append({"key": k, "label": strat.label(g), "picked": strat.label(g) == r["frozen"][k][0], "pnl": pnl})
         return rows
     return _cached(run, "validation", make)

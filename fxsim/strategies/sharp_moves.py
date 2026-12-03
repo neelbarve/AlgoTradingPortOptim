@@ -27,7 +27,6 @@ import numpy as np
 import pandas as pd
 
 from ..engine import run_backtest
-from ..improve import adjust
 from .base import Strategy, carry_diff, register
 
 STOP_SCALES = (0.75, 1.0, 1.5)   # the app tunes this: each pair's stop % times the scale. Edit to try others.
@@ -105,7 +104,7 @@ class SharpMoves(Strategy):
     def backtest(self, market, frames, pair, params, rates, i0, i1, **options):
         (scale,) = params
         hours, rev, sharp, stop = dict(self.settings)[pair]
-        sig = adjust(signal(frames[pair], hours, rev, sharp, self.side), frames[pair], self.key, options.get("tweaks"))
+        sig = signal(frames[pair], hours, rev, sharp, self.side)
         shared = {k: options[k] for k in ("notional", "commission_pct", "slip_vol_mult") if k in options}
         return run_backtest(market, pair, sig, i0, i1, trail_pct=stop * scale, carry_diff_pct=carry_diff(pair, rates),
                             **shared)

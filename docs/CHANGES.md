@@ -2295,7 +2295,7 @@ these numbers as they are.
   modules blocked from loading: the data loaded, charts rendered, the GARCH fit and the cointegration test ran, and
   none of the excluded modules was loaded. The script compiles and the spec parses.
 
-### 39. One way to build the exe
+### 41. One way to build the exe
 
 - **Why.** Neel's 2dec1fc added `tools/build_exe.py`, which builds in a separate virtual environment (`.venv-build/`)
   with a fresh install of every package. The exclude list his commit added to `FXPortfolio.spec` is what keeps
@@ -2306,3 +2306,44 @@ these numbers as they are.
 - **Effect on results.** None.
 - **How it was checked.** A plain PyInstaller build: 1,150 MB (918 MB of it data), with no pyarrow, Pillow or lxml.
   On a test port, all 20 pages loaded, and the GARCH book on 15-minute bars, Signals and Pairs filled in.
+
+### 42. Improvements built in, one place to pick strategies, ten steps on one line, 5-minute data from 2015
+
+- **Why.** Neel: trim the nine 5-minute files to 1 Jan 2015 – 1 Nov 2026; drop the "Each strategy" part of Settings now
+  that the Strategies menu exists; remove the Improvements page and keep improvements 1, 3, 4, 5, 6, 7, 9 and 12 always
+  on, scrapping the rest; ten numbered tabs on one line.
+- **5-minute data (local only).** Each file is now `PAIR_5m_2015-01-01_to_2026-11-01_UTC.csv` (about 873,000 bars;
+  USD/HKD 831,000). Code that started earlier moved: the pairs book from 2016 (`fxsim/research_data.py`,
+  `fxapp/pages/pairs.py`), the whole-history cointegration scan from 2015, the signal model's first out-of-sample year
+  to 2017 (`fxsim/signal_model.py`), and the texts that said 2000 or 2008.
+- **Kept, always on.** (1) Carry goes flat while the pair's 20-day realized volatility is above the 80th percentile of
+  its past year: now part of the carry strategy's signal (`fxsim/strategies/carry.py`). (3–6) The GARCH book's
+  Student-t errors, monthly refit, DCC correlations and shrunk mean forecasts are `GarchSettings`' defaults. (7) The
+  GARCH book takes each pair's side from the strategy portfolio and only sizes it. (9) The portfolio checks for
+  rebalancing on the first bar after every US CPI release. (12) The validation report is at the end of the Tuning page.
+- **Scrapped.** (2) Cost-aware rebalancing (the 10% minimum resize and the GARCH book's half-way moves, `partial`),
+  (8) avoiding the rollover hours (and the GARCH check-hour option), (10) the model-agreement filter and (11) the
+  volume-regime filter. `fxsim/improve.py`, `Execution.tweaks`, the `improve` setting, `fxapp/pages/improvements.py`,
+  `compute.variants`, the `viv_pct` frame attribute and the per-strategy `exec_of` option of the stress test are gone.
+- **Settings.** The "Each strategy" cards (on/off, own pairs, own stops, own tuning objective, parameter set) are gone,
+  with `by_strategy`, `STRATEGY_FIELDS` and `settings.own()`. Every strategy uses the general pairs, stops and objective.
+  Settings' Run keeps the strategies picked on the Strategies menu and the parameter sets picked on Tuning; the Pairs
+  help links to the Strategies page.
+- **Tabs.** Overview and the ten numbered steps (Data, Tuning, Strategy trades, Estimation, Optimizer, Portfolio,
+  Rebalancing, GARCH book, Stress test, Trades) share one line; Signals, Pairs, News, Architecture and Studies sit on a
+  thinner line below. On a narrow window the steps' line scrolls sideways instead of wrapping.
+- **Fixed on the way.** The Studies page's EUR/USD candle chart failed when the long history or the model's bias was
+  attached to the hourly frames (pandas can't compare Series held in `DataFrame.attrs` when it aggregates); the chart now
+  works on a copy without them.
+- **Effect on results.** Default run (all ten strategies): $100,000.00 → $84,564.12 (−15.44%), Sharpe −1.35, max
+  drawdown 17.39%, 265 trades (was −17.10%, 273 trades). The four original strategies (SMA, MACD, SMA x MACD, Carry):
+  $128,806.34 (+28.81%), Sharpe 0.83, max drawdown 11.25%, 230 trades (was +27.90%; +30.59% with only the CPI check).
+  The GARCH book on the default run (30% band, 0.6% a day, hourly bars): −1.18%, Sharpe −1.04, since it now follows the
+  strategy portfolio's side. Signal model: right 50.8% of the time on days with a view, out of sample 2017 on (was
+  51.5% from 2008). Pairs book: +0.63% a year, Sharpe 0.26, t 1.01, 834 trades over 20 spreads, 17 flagged.
+- **How it was checked.** In the app: Strategies → None, then SMA, Carry and time-series momentum → run used exactly
+  those three; Settings (opened from its menu) showed no strategy section, a changed trailing stop marked the form as
+  changed, and its run kept the three strategies with the new stop (About said 2% on every trade); a Tuning pick reran
+  with "your choice" and kept both; the Strategies page still showed the three ticked. Every page loaded without an
+  error; the GARCH book filled in with the improvements on; Signals and Pairs rebuilt on the 2015 files. pyflakes is
+  clean apart from the registration import. The exe was rebuilt and run on a test port.

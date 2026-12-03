@@ -1,6 +1,6 @@
 """Longer and finer price history, from the 5-minute candle files (currencydata_raw/5m).
 
-The hourly files start in July 2020. The 5-minute files go back to 2000, so they give the daily closes the slow
+The hourly files start in July 2020. The 5-minute files go back to 2015, so they give the daily closes the slow
 strategies need (12-month momentum, 5-year value) and the 15- and 30-minute bars the GARCH book can be fitted on.
 """
 import re
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-FILE_NAME = re.compile(r"^([A-Z]{6})_5m_.*\.csv$")   # e.g. EURUSD_5m_2000-05-30_to_2026-11-13_UTC.csv
+FILE_NAME = re.compile(r"^([A-Z]{6})_5m_.*\.csv$")   # e.g. EURUSD_5m_2015-01-01_to_2026-11-01_UTC.csv
 
 
 def files(data_dir: Path) -> dict[str, Path]:

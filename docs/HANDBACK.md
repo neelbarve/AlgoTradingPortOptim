@@ -84,11 +84,14 @@ strategies; the last row is the desktop app's default (three strategies).
 
 ## The app
 
-- **Pages:** Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy trades, Tuning,
-  Estimation, Data and Studies, plus Settings and About.
-- **Settings** apply when you press "Run with these settings". Interest rates aren't a setting
+- **Pages:** Overview and ten numbered steps on one line (Data, Tuning, Strategy trades,
+  Estimation, Optimizer, Portfolio, Rebalancing, GARCH book, Stress test, Trades); Signals, Pairs,
+  News, Architecture and Studies below; Settings, Strategies and About as menus.
+- **Strategies** (menu) is where strategies are switched on and off; all ten start on. The
+  research note's kept improvements are always on (`CHANGES.md` entry 42).
+- **Settings** apply when you press "Run with these settings", to every strategy alike. Interest rates aren't a setting
   any more; the Data page charts them. Settings warns when the periods overlap (so does every
-  results page) and marks changes not yet run. A run takes about half a minute
+  results page) and marks changes not yet run. A run takes about a minute
   and is kept, so moving between pages is instant.
 - **About** has two diagrams of how a run works and states every rule once.
 - **Gains are green and losses red** in tiles, tables, notes and chart hovers; the sign stays in the number. In the tables, buy and long are blue, sell and short amber.

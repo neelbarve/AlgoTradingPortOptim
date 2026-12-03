@@ -530,7 +530,8 @@ def anim_stop():
 
 def candles_trades():
     """EUR/USD daily candles with every trade of both strategies; drag the slider under the chart to zoom."""
-    f = _frames()["EURUSD"].loc[WINDOW[0]:WINDOW[1]]
+    f = _frames()["EURUSD"].loc[WINDOW[0]:WINDOW[1]].copy()
+    f.attrs = {}   # the attached daily history and model bias are Series, which pandas can't compare when it aggregates
     d = f.resample("24h", origin="epoch", offset=pd.Timedelta(hours=22)).agg(
         {"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
     fig = go.Figure(go.Candlestick(x=d.index, open=d.open, high=d.high, low=d.low, close=d.close, name="EUR/USD daily",

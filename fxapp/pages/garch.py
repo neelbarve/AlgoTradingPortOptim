@@ -5,11 +5,9 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html, no_update
 from plotly.subplots import make_subplots
 
-from fxsim.improve import IMPROVEMENTS
-
 from .. import compute
 from .. import theme as T
-from ..components import card, graph, grid, page, pnl, ret, simple_table, tiles
+from ..components import card, graph, grid, page, ret, simple_table, tiles
 from .portfolio import returns_vs_costs
 
 BANDS = [(b, f"{b:.0%} of equity" if b else "none: trade every day") for b in compute.GARCH_BANDS]
@@ -17,7 +15,6 @@ VOLS = [(0.003, "0.3% a day (about 5% a year)"), (0.006, "0.6% a day (about 9.5%
         (0.01, "1% a day (about 16% a year)")]
 BARS = [(0.25, "15 minutes"), (0.5, "30 minutes"), (1, "1 hour"), (2, "2 hours"), (4, "4 hours")]
 BAR_NAME = dict(BARS)
-GARCH_IMPROVEMENTS = ("band", "garch_t", "garch_refit", "garch_dcc", "garch_shrink", "garch_hybrid", "rollover")
 
 
 def _bic_grid(fitted) -> go.Figure:
@@ -147,8 +144,9 @@ def layout(run):
         ]),
         html.P("15- and 30-minute bars are made from the 5-minute candle files; the account still trades on the hourly "
                "bars either way. A new bar length is fitted the first time it is picked (up to a minute).", className="note"),
-        *([html.P(["Improvements on (Improvements page): ", ", ".join(IMPROVEMENTS[k][0] for k in mine), "."],
-                  className="note")] if (mine := [k for k in run.settings["improve"] if k in GARCH_IMPROVEMENTS]) else []),
+        html.P("Always on: Student-t errors, a monthly refit on a trailing window, moving (DCC) correlations, mean "
+               "forecasts shrunk by how noisy they are, and each pair's side taken from the strategy portfolio, so "
+               "GARCH only sizes.", className="note"),
         dcc.Loading(html.Div(id="gb-out"), type="dot", color="var(--accent)"),
         card("Which bar length works best", html.Div([
             html.P("Fits and trades the book on every bar length, with the band and target volatility above: about two "

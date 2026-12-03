@@ -32,7 +32,7 @@ def _book(entry, stop, window):
                 h = compute.history()
                 daily = PT.usd_base({p: s for p, s in h["daily"].items() if "USD" in p})
                 hourly = PT.usd_base({p: s for p, s in h["h1"].items() if "USD" in p})
-                _MEMO[key] = PT.backtest(hourly, daily, "2008-01-01", pd.Timestamp.now().normalize() - pd.Timedelta(days=1),
+                _MEMO[key] = PT.backtest(hourly, daily, "2016-01-01", pd.Timestamp.now().normalize() - pd.Timedelta(days=1),
                                          PT.PairsSettings(entry_z=entry, stop_z=stop, window_hours=window))
     return _MEMO[key]
 
@@ -81,7 +81,7 @@ def scan_view():
         if "scan" not in _MEMO:
             h = compute.history()
             daily = PT.usd_base({p: s for p, s in h["daily"].items() if "USD" in p})
-            _MEMO["scan"] = PT.scan(daily, "2010-01-01", pd.Timestamp.now())
+            _MEMO["scan"] = PT.scan(daily, "2015-01-01", pd.Timestamp.now())
     sc = _MEMO["scan"]
     return simple_table(["A", "B", "Days", "Hedge ratio β", "p-value", "Half-life (days)"],
                         [[r.a, r.b, f"{r.days:,}", f"{r.beta:.3f}", f"{r.p:.3f}", f"{r.half_life:.0f}"]
@@ -107,7 +107,7 @@ def layout(run):
         # polls only while the feature store is being built
         dcc.Interval(id="pt-poll", interval=3000, disabled=compute.research(wait=False) is not None),
         dcc.Loading(html.Div(id="pt-out"), type="dot", color="var(--accent)"),
-        card("Cointegration over the whole history (2010 on)", html.Div(id="pt-scan"),
+        card("Cointegration over the whole history (2015 on)", html.Div(id="pt-scan"),
              note="Lowest p-value first. A whole-history test looks back with hindsight; the book above only uses "
                   "each quarter's past. HKD is pegged, so it is scanned but never traded."),
     )

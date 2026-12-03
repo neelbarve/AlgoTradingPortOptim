@@ -25,7 +25,7 @@ def build(history: dict, data_dir: Path, rate_changes: pd.DataFrame, news: pd.Da
     vol = V.build({p: history["rv"][p] for p in history["rv"] if "USD" in p}, extra)
     progress("Inflation and CPI releases")
     macro = M.load(Path(data_dir) / "macro")
-    days = pd.date_range("2000-01-01", pd.Timestamp.now().normalize(), freq="D")
+    days = pd.date_range("2015-01-01", pd.Timestamp.now().normalize(), freq="D")
     infl = surprise = None
     if not macro["cpi"].empty:
         inf = M.inflation(macro["cpi"])
@@ -43,7 +43,7 @@ def build(history: dict, data_dir: Path, rate_changes: pd.DataFrame, news: pd.Da
     progress("Cointegrated spreads (walk-forward)")
     daily = PT.usd_base({p: s for p, s in history["daily"].items() if "USD" in p})
     hourly = PT.usd_base({p: s for p, s in history["h1"].items() if "USD" in p})
-    pairs = PT.backtest(hourly, daily, "2008-01-01", pd.Timestamp.now().normalize() - pd.Timedelta(days=1))
+    pairs = PT.backtest(hourly, daily, "2016-01-01", pd.Timestamp.now().normalize() - pd.Timedelta(days=1))
     rates = F.daily_rates(rate_changes, days)
     progress("Feature store")
     frames = {}

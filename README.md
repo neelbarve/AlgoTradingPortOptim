@@ -2,9 +2,9 @@
 
 Simulated FX strategy portfolio: trading strategies' open signals on hourly
 currency data are treated as portfolio assets. Exits and stop-losses close at
-once; the portfolio checks whether to rebalance every 4 hours by default. Between
-checks, a new signal can take the capital an exit freed (a Settings switch, on by
-default).
+once; the portfolio checks whether to rebalance every 4 hours by default, and again
+on the first bar after each US CPI release. Between checks, a new signal can take the
+capital an exit freed (a Settings switch, on by default).
 
 Work in progress. This is a basic working version of the whole pipeline.
 
@@ -47,13 +47,23 @@ likewise replaces the bundled rates file. Its icon is the app's logo,
 `fxapp/assets/favicon.ico`; `python tools/make_logo.py` redraws that and
 `fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
-The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
-trades, Tuning, Estimation, Data and Studies, plus the Settings, Strategies and About menus.
-Every strategy is on by default: SMA, MACD, SMA x MACD, Carry, the two sharp-move strategies (reversal and follow,
-`fxsim/strategies/sharp_moves.py`, each pair on its own bar length from `research/sharp_moves/study.py`), the
-research strategies and day-open bands; the Strategies menu switches them on and off. Settings apply when you press "Run with these
-settings". A run takes about half a minute and is kept, so switching pages is
-instant. Settings warns when the periods overlap and marks changes not yet run. The
+The app's ten numbered steps sit on one line: Data, Tuning, Strategy trades, Estimation,
+Optimizer, Portfolio, Rebalancing, GARCH book, Stress test and Trades, after the Overview. Signals,
+Pairs, News, Architecture and Studies are on the line below, and Settings, Strategies and About are
+the menus. Every strategy is on by default: SMA, MACD, SMA x MACD, Carry, the two sharp-move
+strategies (reversal and follow, `fxsim/strategies/sharp_moves.py`, each pair on its own bar length
+from `research/sharp_moves/study.py`), the research strategies and day-open bands. The Strategies
+menu is the one place to switch them on and off; Settings holds everything else, for every
+strategy alike, and its Run keeps the Strategies pick and the Tuning page's parameter picks. Settings
+apply when you press "Run with these settings". A run takes about a minute (a few the first time
+each day) and is kept, so switching pages is instant.
+
+Always on, from the research note (`docs/FX_Strategy_Research.pdf`): carry goes flat while the
+pair's 20-day volatility is above the 80th percentile of its past year; the GARCH book fits
+Student-t errors, refits monthly on a trailing window, uses DCC correlations, shrinks noisy mean
+forecasts and takes each pair's side from the strategy portfolio (GARCH only sizes); the portfolio
+also checks for rebalancing after each US CPI release; and the Tuning page ends with a validation
+report (every parameter set traded over the unseen simulation period). Settings warns when the periods overlap and marks changes not yet run. The
 Trades page's tables filter and download as CSV, and clicking a day with trades on a chart
 opens them in their list. The study write-ups are the markdown files in `fxapp/studies/`. The
 Light | Dark switch in the header sets the theme (dark until you pick one); the
@@ -99,7 +109,8 @@ Like the candles, everything below is written into `currencydata_raw/` and stays
 These tools need a few extra packages: `pip install histdata yfinance`.
 
 - `python tools/fetch_histdata.py`: 5-minute candles from HistData into `currencydata_raw/5m`
-  (EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY, from 2000).
+  (EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY). The app's files
+  run from 1 Jan 2015 to 1 Nov 2026 (`PAIR_5m_2015-01-01_to_2026-11-01_UTC.csv`).
 - `python tools/fetch_extra.py`: VIX, EVZ, USD/CNY and the CME futures volumes into `currencydata_raw/extra`.
 - `python tools/fetch_macro.py`: CPI for the ten currencies and the date of every US CPI release
   into `currencydata_raw/macro`. Its first run takes a few hours, since it finds the old release

@@ -73,7 +73,6 @@ FLOW = [
     ("/rebalancing", "Rebalancing", "the same portfolio checked at other intervals, and replayed over time"),
     ("/garch", "GARCH book", "a second book from time-series models: GARCH forecasts, mean-variance weights, daily checks"),
     ("/stress", "Stress test", "the portfolio through jumps, crashes, wild markets and past crises, set by you"),
-    ("/improvements", "Improvements", "the research note's new strategies and improvements, switched on and compared"),
     ("/trades", "Trades", "every trade, and every order sent to market"),
 ]
 # Beside the flow: the feature store and model, pairs trading, the news engine, the one-picture overview.
@@ -99,10 +98,11 @@ def flow_nav(path: str):
 
 def header(path: str, mode: str = "light") -> html.Header:
     # "nav-tab", not "tab": Dash's own Tabs stylesheet styles every .tab.
-    step = {href: i for i, (href, _, _) in enumerate(FLOW)}
-    nav = [dcc.Link([html.Span(str(step[href]), className="nav-step")] + [label] if step.get(href) else label, href=href,
-                    className=("nav-tab active" if href == path else "nav-tab") + (" nav-aside" if href == ASIDE[0][0] else ""))
-           for href, label in PAGES]
+    def tab(href, label, i=0):
+        return dcc.Link([html.Span(str(i), className="nav-step"), label] if i else label, href=href,
+                        className="nav-tab active" if href == path else "nav-tab")
+    steps = [tab(href, label, i) for i, (href, label, _) in enumerate(FLOW)]   # the numbered steps, one line
+    aside = [tab(href, label) for href, label in ASIDE]
     menus = [dcc.Link(label, href=href, className="menu active" if href == path else "menu") for href, label in MENUS]
     return html.Header(className="header", children=html.Div(className="header-inner", children=[
         html.Div(className="brand-row", children=[
@@ -115,7 +115,8 @@ def header(path: str, mode: str = "light") -> html.Header:
             ]),
             html.Div([theme_switch(mode), html.Nav(menus, className="menus", **{"aria-label": "Menus"})], className="header-tools"),
         ]),
-        html.Nav(nav, className="nav-tabs", **{"aria-label": "Pages"}),
+        html.Nav(steps, className="nav-tabs nav-flow", **{"aria-label": "Steps of a run"}),
+        html.Nav(aside, className="nav-tabs nav-side", **{"aria-label": "More pages"}),
     ]))
 
 

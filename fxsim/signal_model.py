@@ -6,8 +6,7 @@ the training rows only, so every prediction is out of sample. A feature with few
 news, until its log is long enough) is left out of that year's fit and joins automatically once it has them.
 
 The bias is +1 (bullish) when the probability of a rise is above 0.5 + margin, -1 (bearish) below 0.5 - margin, and
-0 (no view) in between. The day-open strategy trades it, the "model agrees" improvement filters the other
-strategies with it, and the Signals page shows how often it was right.
+0 (no view) in between. The day-open strategy trades it and the Signals page shows how often it was right.
 """
 import numpy as np
 import pandas as pd
@@ -34,7 +33,7 @@ def fit_logit(X: np.ndarray, y: np.ndarray, ridge: float = RIDGE, iters: int = 2
     return w
 
 
-def walk_forward(panel: pd.DataFrame, first_test_year: int = 2008, margin: float = 0.02) -> dict:
+def walk_forward(panel: pd.DataFrame, first_test_year: int = 2017, margin: float = 0.02) -> dict:
     """panel: fxsim.features.panel(). Returns predictions (day, pair, prob_up, bias, label), each year's
     coefficients, and the features used each year."""
     df = panel.dropna(subset=["label"]).copy()

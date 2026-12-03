@@ -17,7 +17,7 @@ OUT = Path(__file__).resolve().parent.parent / "fxapp" / "assets" / "architectur
 # bottom to top: (name, one-line role, color, components)
 LAYERS = [
     ("Data", "everything is read once, by UTC time", "#2a78d6",
-     ["Hourly candles\n5 pairs", "5-minute candles\n9 pairs, 2000 on", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
+     ["Hourly candles\n5 pairs", "5-minute candles\n9 pairs, 2015 on", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
       "VIX, EVZ", "CME futures\nvolume", "USD/CNY, CNH", "Live news\n8 feeds + GDELT"]),
     ("Feature store", "one daily row per pair, known before the day", "#1baf7a",
      ["Momentum\n1d to 1y", "Reversal", "Carry", "Inflation gap", "CPI surprise", "VIX level\nand change",
@@ -26,21 +26,21 @@ LAYERS = [
      ["Signal model\ndaily bias (logit)", "GARCH per pair\norder by BIC", "DCC\ncorrelations", "HAR + volume\nvolatility",
       "Engle-Granger\ncointegration"]),
     ("Strategies", "each tuned, then frozen", "#eda100",
-     ["SMA", "MACD", "Carry", "SMA × MACD", "Time-series\nmomentum", "Carry +\nmomentum", "Value\n(inflation)",
+     ["SMA", "MACD", "Carry", "SMA × MACD", "Time-series\nmomentum", "Carry +\nmomentum", "Value\n(long-run)",
       "Day-open\nbands", "Pairs trading\n(research)"]),
     ("Portfolio and risk", "how much of each signal to hold", "#eb6834",
-     ["Estimation", "Optimizer\nsizing", "Rebalancing\nclock + US CPI", "GARCH book\nmean-variance", "Improvements\nswitchable",
+     ["Estimation", "Optimizer\nsizing", "Rebalancing\nclock + US CPI", "GARCH book\nt, refit, DCC", "Carry crash\nfilter",
       "Stress tests\n38 scenarios"]),
     ("Execution", "simulated like a broker would fill it", "#e34948",
      ["Spread +\nslippage", "Commission", "Trailing stops,\ntake-profits", "Rollover\ninterest", "Margin and\nleverage"]),
     ("Outputs", "what you look at", "#52514e",
-     ["Dash app\n17 pages", "Equity and P&L\nby pair, month", "Every trade\nand order", "Validation\nreport", "Reports\n(PDF)"]),
+     ["Dash app\n10-step flow", "Equity and P&L\nby pair, month", "Every trade\nand order", "Validation\nreport", "Reports\n(PDF)"]),
 ]
 FINDINGS = [
-    "Default portfolio: +27.9% on unseen Jan 2024 to Jun 2025, Sharpe 0.77, max drawdown 11.2%",
-    "GARCH book: hourly bars best (Sharpe 0.64) of 15 min to 4 h",
-    "Pairs trading: cointegration weak, no significant edge (t 1.1); kept as a feature",
-    "Signal model: 51.5% right on days with a view, no edge after costs yet",
+    "All ten strategies: -15.4% on unseen Jan 2024 to Jun 2025; the original four: +28.8%, Sharpe 0.83",
+    "GARCH book sizes the strategies' side: t errors, monthly refit, DCC, shrunk means",
+    "Pairs trading: cointegration weak, no significant edge (t 1.0); kept as a feature",
+    "Signal model: 50.8% right on days with a view (2017 on), no edge after costs yet",
     "Volume adds to volatility forecasts on 3 of 4 pairs; tracks EVZ (0.66)",
     "News engine: live keywords now, a model feature once history builds",
 ]

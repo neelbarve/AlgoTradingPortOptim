@@ -6,7 +6,7 @@
 - Release times. US CPI: the exact day (FRED/ALFRED) at 8:30 New York time. Other countries: the month's end plus a
   typical publication lag (approximate; marked so), at noon UTC.
 - Event checks: the portfolio's rebalance schedule plus a check at the first bar after each US CPI release, when
-  the dollar side of every pair reprices (improvement "cpi_check").
+  the dollar side of every pair reprices (always on in the app).
 A number is only ever used from its release time on, so nothing is known before it was published.
 """
 from pathlib import Path

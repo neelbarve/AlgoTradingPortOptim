@@ -3,7 +3,6 @@ from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
 
 from .. import compute
 from .. import formulas as F
-from .. import settings as S
 from .. import theme as T
 from ..components import card, graph, grid, metric, page, signed, simple_table, tiles
 from fxsim.measures import MEASURES
@@ -13,7 +12,7 @@ def layout(run):
     r, s = run.result, run.settings
     sections = []
     for k in r["keys"]:
-        mk = S.own(s, k)["measure"]  # a strategy may be tuned on its own objective
+        mk = s["measure"]
         measure = MEASURES[mk][0]
         is_risk = MEASURES[mk][1] == "Risk"  # std, downside, max drawdown, CVaR: lower is better, never below zero
         ctx = F.context({**s, "measure": mk}, "tuning")
@@ -74,15 +73,47 @@ def layout(run):
         "Strategy tuning",
         f"Each parameter set is backtested over the tuning period ({r['ranges']['tune'][0]} to {r['ranges']['tune'][1]}) on the "
         f"pairs each strategy trades, pooled at equal notional, with all costs and its trailing stop, and scored by its tuning "
-        f"objective ({MEASURES[s['measure']][0]} unless the strategy sets its own in Settings). The frozen set "
+        f"objective ({MEASURES[s['measure']][0]}). The frozen set "
         f"is walk-forward's next pick: the best set over the last {s['train_months']} months of the tuning period. The earlier "
         f"walk-forward windows and {s['folds']}-fold cross-validation show how that way of choosing holds up out of sample. "
         "Picking another set re-runs the portfolio with it.",
         *sections,
+        dcc.Loading(html.Div(id="tu-val"), type="dot", color="var(--accent)"),
     )
 
 
+def validation_view(run):
+    """Every parameter set of every strategy over the unseen simulation period, on each pair: where tuning's pick ranks."""
+    rows = compute.validation(run)
+    cards = []
+    for k in run.result["keys"]:
+        mine = [r for r in rows if r["key"] == k]
+        pairs = list(mine[0]["pnl"])
+        total = sorted(mine, key=lambda r: -sum(r["pnl"].values()))
+        pick = next(r for r in mine if r["picked"])
+        rank = total.index(pick) + 1
+        wins = sum(v > 0 for v in pick["pnl"].values())
+        table = simple_table(["Parameters"] + [T.pair_name(p) for p in pairs] + ["All pairs"],
+                             [[("★ " if r["picked"] else "") + r["label"]] + [T.money(r["pnl"][p], 0) for p in pairs]
+                              + [T.money(sum(r["pnl"].values()), 0)] for r in total])
+        cards.append(card(compute.STRATEGIES[k].name, table,
+                          extra=f"tuning's pick (★) ranks {rank} of {len(mine)}; it made money on {wins} of {len(pairs)} pairs"))
+    return html.Div([html.H2("Validation: every parameter set on unseen data"),
+                     html.P("Net P&L of each strategy traded alone on $100,000 a trade over the simulation period, "
+                            "which tuning never saw, best first. A pick that ranks high and works on most pairs is "
+                            "less likely to be luck.", className="note"),
+                     grid(*cards, min_width=480)])
+
+
 def register(app):
+    @app.callback(Output("tu-val", "children"), Input("tu-val", "id"), State("active", "data"), State("theme", "data"))
+    def show_validation(_, active, mode):
+        run = compute.ensure(active)
+        if not run.done:
+            return None
+        T.use(mode)
+        return validation_view(run)
+
     @app.callback(Output("active", "data", allow_duplicate=True), Output("url", "pathname", allow_duplicate=True),
                   Input({"type": "frozen-pick", "key": ALL}, "value"), State("active", "data"), prevent_initial_call=True)
     def pick(values, active):

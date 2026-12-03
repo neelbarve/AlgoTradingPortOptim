@@ -10,8 +10,9 @@ other a breakout with its own stop.
 1. Add a module to `fxsim/strategies/` that defines the strategy and calls `register(...)`.
    It is found and registered automatically; no other file needs editing.
 2. List the pairs it trades in `pairs=`.
-3. Start the app (`python run_fxapp.py`). The strategy appears in Settings, selected; press
-   "Run with these settings". A run of all strategies takes about half a minute.
+3. Start the app (`python run_fxapp.py`). The strategy appears on the Strategies menu, ticked;
+   untick the others to try it alone, then press "Run with these strategies". A run of all
+   strategies takes about a minute (a few the first time each day).
 4. Read its results on Strategy trades, Tuning and Estimation.
 5. Only for the built exe: add the module to `hiddenimports` in `FXPortfolio.spec`, and import
    it in `fxapp/compute.py` next to the other three.
@@ -271,12 +272,14 @@ res.hourly   # one row per bar
 **The whole pipeline** without the app is the README's example, with your key added to
 `strategies`.
 
-**In the app**, after "Run with these settings":
+**In the app**, after a run:
 - **Strategy trades:** the strategy on its own, on each of its pairs, over the tuning, estimation
   or simulation period, with every trade. Its chart shows the price, the trailing stop, the
   break-even and each entry and exit; hover a day for each exit's P&L, and zoom in under 45 days
   for every hour.
-- **Tuning:** every parameter set's score, the walk-forward windows and the folds.
+- **Tuning:** every parameter set's score, the walk-forward windows and the folds; at the end,
+  the validation report trades every set over the unseen simulation period and shows where
+  tuning's pick ranks on each pair.
 - **Estimation:** where each of its pairs lands against the zero line, and why.
 - **Portfolio and Trades:** whether it was held, and what it did there. Each trade shows its
   average cost (its break-even price).

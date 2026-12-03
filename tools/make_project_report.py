@@ -89,17 +89,18 @@ S = []
 # ---------------------------------------------------------------- title
 S += [p("FX Strategy Portfolio: the Project from the Start", H1),
       p("Rutgers · Algorithmic Trading and Portfolio Management · Fall 2026 · Austin DeCicco and Neel Barve · "
-        "status as of 2 December 2026", SUB)]
+        "status as of 3 December 2026", SUB)]
 S += [callout(
     "<b>In one paragraph.</b> We built a simulated trading desk for currencies. Trading strategies run on hourly (and "
     "now 5-minute) data; each strategy's open signal on a pair is treated as an asset, and a portfolio optimizer decides "
     "how much of each to hold, checking every 4 hours, with realistic costs (0.01% commission, slippage that grows with "
     "volatility, trailing stops, rollover interest, a 2× leverage cap). Parameters are tuned on 2020–22, estimated on "
-    "2023 and traded unseen on Jan 2024 – Jun 2025. The default portfolio made <b>+27.9%</b> (Sharpe 0.77, max drawdown "
-    "11.2%), almost all of it from SMA × MACD and carry on USD/JPY. Around it sit a GARCH mean-variance book, stress "
-    "tests, a switchable list of improvements, and, from the latest round, a feature store that joins every data source "
-    "(prices back to 2000, CPI and its release times, VIX, futures volume, cointegration, live news) into one walk-forward "
-    "signal model. Everything runs in a desktop app with 17 pages.")]
+    "2023 and traded unseen on Jan 2024 – Jun 2025. The original four strategies made <b>+28.8%</b> (Sharpe 0.83, max "
+    "drawdown 11.3%), almost all of it from SMA × MACD and carry on USD/JPY; with all ten strategies on (the default "
+    "now) the portfolio lost 15.4%. Around it sit a GARCH mean-variance book, stress tests, the research note's kept "
+    "improvements (always on), and a feature store that joins every data source (prices from 2015, CPI and its release "
+    "times, VIX, futures volume, cointegration, live news) into one walk-forward signal model. Everything runs in a "
+    "desktop app: ten numbered steps on one line, five more pages and three menus.")]
 S += [Spacer(1, 8), p("1. The project in one picture", H2),
       Image(str(DIAGRAM), width=6.9 * inch, height=6.9 * inch * 0.66),
       p("Data at the bottom, every layer reading the one below; validation and stress results guide the next round of "
@@ -107,7 +108,7 @@ S += [Spacer(1, 8), p("1. The project in one picture", H2),
 
 # ---------------------------------------------------------------- team
 S += [PageBreak(), p("2. The team and who did what", H2),
-      p("The project is in Neel's GitHub repository. The history has 40 commits: 20 by Neel and 20 by Austin "
+      p("The project is in Neel's GitHub repository. The history has 45 commits: 23 by Neel and 22 by Austin "
         "(ajd295-byte). Neel built the first simulator, the research and the strategies; Austin turned it into the "
         "desktop app and reworked the portfolio engine; since 2 December Neel has built on top of Austin's app.")]
 S += [table([
@@ -115,7 +116,7 @@ S += [table([
     ["App", "Desktop app on Plotly Dash, built as a standalone exe; page tabs, light/dark theme, logo; formula buttons on "
             "every metric; period warnings, table filters and CSV export, chart clicks that open the trades",
      "First Streamlit page with methodology and About; later the Overview page and numbered flow, Stress test, GARCH book, "
-     "Improvements, Signals, Pairs, News and Architecture pages; general and per-strategy settings; disk cache"],
+     "Signals, Pairs, News and Architecture pages; the Strategies menu; improvements built in; disk cache"],
     ["Engine", "Section-by-section review and rework of the portfolio engine; tuning by walk-forward's next pick instead "
                "of the in-sample K-fold best; strategy–pairs with no expected edge send no signals; optimizer against a "
                "blind book; Sortino and highest-return objectives; real policy rates day by day",
@@ -146,6 +147,8 @@ S += [p("3. Timeline", H2), table([
     ["2–3 Dec", "This round: more pairs (CHF, HKD, SGD, CNY), CPI and release dates, cointegration and pairs trading, "
                 "day-open bands, news engine, VIX and volume-implied volatility, the integrated feature store and model, "
                 "the architecture picture and this report."],
+    ["3 Dec (later)", "5-minute files trimmed to 2015 – Nov 2026; the Improvements page and per-strategy settings removed: "
+                      "strategies are picked on the Strategies menu and eight improvements are always on; ten steps on one line."],
 ], [1.1, 5.8])]
 
 # ---------------------------------------------------------------- data
@@ -156,7 +159,7 @@ S += [p("4. Data", H2),
           ["Source", "What", "Span", "Used for"],
           ["Provided hourly candles", "EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY", "Jul 2020 – Jun 2025",
            "the strategies, portfolio, GARCH book"],
-          ["HistData (free)", "5-minute candles: the five plus USD/CHF, USD/HKD, USD/SGD, EUR/JPY", "2000 (HKD, SGD 2008) – Nov 2026",
+          ["HistData (free)", "5-minute candles: the five plus USD/CHF, USD/HKD, USD/SGD, EUR/JPY", "Jan 2015 – Nov 2026",
            "long history, realized volatility, 15/30-minute bars, cointegration, the model"],
           ["FRED, Yahoo", "USD/CNY daily, USD/CNH hourly (no free 5-minute CNY)", "1981 on; 2024 on", "renminbi in the scan"],
           ["BIS, ECB", "Policy rates for each currency, day by day", "2000 on", "carry, cash interest"],
@@ -179,8 +182,7 @@ S += [p("5. How a run works", H2)] + bullets([
     "gives up. Strategy–pairs at or below zero send no signals.",
     "<b>Optimizer.</b> Best Sharpe (default), best Sortino or highest expected return, within a 2× leverage cap; opposite "
     "signals on one pair net to the better one.",
-    "<b>Simulation (Jan 2024 – Jun 2025).</b> Checks every 4 hours (or right after each US CPI release with that "
-    "improvement on); new signals may enter between checks with freed capital; 0.01% commission, slippage 0.05 × recent "
+    "<b>Simulation (Jan 2024 – Jun 2025).</b> Checks every 4 hours and right after each US CPI release; new signals may enter between checks with freed capital; 0.01% commission, slippage 0.05 × recent "
     "volatility × an hour-of-day factor, 2.5% trailing stops, rollover interest, idle cash at the USD rate.",
     "<b>Around it.</b> The blind book (the same signals without the optimizer), the rebalancing sweep and replay, the "
     "GARCH book, stress tests and the validation report.",
@@ -192,16 +194,18 @@ S += [p("6. Strategies", H2), table([
     ["SMA crossover", "Long while the fast average is above the slow one, short below.", "In the default run"],
     ["MACD crossover", "MACD line against its signal line.", "Default; no edge after costs, sends no signals"],
     ["SMA × MACD", "Opens when both agree, closes when either turns.", "Default; earns on USD/JPY"],
-    ["Carry (trend-filtered)", "Holds the higher-rate currency while price is on the carry side of its average.",
+    ["Carry (trend-filtered)", "Holds the higher-rate currency while price is on the carry side of its average; flat "
+                               "while 20-day volatility is in the top fifth of its past year.",
      "Default; earns on USD/JPY"],
     ["Sharp-move reversal / follow", "On each pair's own bar length (1–96 h), trades the reversal of, or with, a sharp move "
-                                     "confirmed by a trailing turn; stop tuned per pair.", "Optional"],
-    ["Time-series momentum", "Monthly: long if the past months' return is positive, short if negative.", "Optional"],
-    ["Carry + momentum ranking", "Monthly cross-section of the pairs on rate gap plus past return.", "Optional"],
-    ["Value", "Long the pairs that fell most over the past years, short those that rose most.", "Optional"],
+                                     "confirmed by a trailing turn; stop tuned per pair.", "Default"],
+    ["Time-series momentum", "Monthly: long if the past months' return is positive, short if negative.", "Default"],
+    ["Carry + momentum ranking", "Monthly cross-section of the pairs on rate gap plus past return.", "Default"],
+    ["Value", "Long the pairs that fell most over the past years, short those that rose most.", "Default"],
     ["Day-open bands (new)", "At each day's open, follows the model's bias: bullish buys with a take-profit above and a "
-                             "trailing stop below, bearish the other way; tuned over 0.5–1.5% and 1.5–3%.", "Optional"],
-    ["GARCH book", "AR(1)-GARCH(p,q) per pair by BIC, mean-variance weights, daily check with a no-trade band.",
+                             "trailing stop below, bearish the other way; tuned over 0.5–1.5% and 1.5–3%.", "Default"],
+    ["GARCH book", "AR(1)-GARCH(p,q) per pair by BIC with Student-t errors, monthly refit, DCC correlations and shrunk "
+                   "means; sizes the strategy portfolio's side; daily check with a no-trade band.",
      "Separate book"],
     ["Pairs trading (new)", "Cointegrated dollar crosses traded on the spread's z-score.", "Research only: no edge"],
     ["Nelstein1", "Trend/reversion regimes with bands (x, y, z, w).", "Removed 30 Nov (in history)"],
@@ -211,30 +215,30 @@ S += [p("6. Strategies", H2), table([
 # ---------------------------------------------------------------- results
 S += [p("7. Results so far", H2), table([
     ["What", "Result"],
-    ["Default portfolio (SMA, MACD, SMA × MACD, carry; 5 pairs)", "$100,000 → $127,895.91 (+27.90%), +17.9% a year, Sharpe "
-     "0.77, max drawdown 11.18%, 242 trades, 36% won. USD/JPY gave 91% of the gain, interest on idle cash 9%."],
-    ["GARCH book by bar length", "15 min +9.35%, 30 min +12.11%, 1 h +15.78% (best Sharpe 0.64), 2 h +2.67%, 4 h +10.56%."],
-    ["Pairs trading, walk-forward 2008–2026", "Weak cointegration (best whole-period pairs EUR/SGD, EUR/CAD, CHF/JPY, half-lives "
-     "114–220 days). Default 1.25σ/2σ: +0.56% a year, Sharpe 0.21, t 1.07, 1,439 trades over 20 spreads; 19 of 20 "
-     "flagged for too many trades for their costs (over 4 round trips a month or costs over half the gross). A wider "
-     "3σ stop did a little better in a grid. Not traded; kept as a feature."],
-    ["Integrated signal model, out of sample 2008–2026", "Right 51.5% of the time on the 42% of days it has a view; after a 2 bp "
-     "cost the daily return is negative (t −1.95). Weighs short-term reversal, carry, the inflation gap and CPI surprises."],
+    ["Original four (SMA, MACD, SMA × MACD, carry; 5 pairs)", "$100,000 → $128,806.34 (+28.81%), +18.5% a year, Sharpe "
+     "0.83, max drawdown 11.25%, 230 trades, 37% won. USD/JPY gave 90% of the gain, interest on idle cash 10%."],
+    ["All ten strategies (the default)", "$100,000 → $84,564.12 (−15.44%), Sharpe −1.35, max drawdown 17.39%, 265 trades: "
+     "the added strategies qualify on 2023 and lose in the simulation."],
+    ["GARCH book", "On the default run (30% band, 0.6% a day, hourly bars) −1.18%, Sharpe −1.04, as it now takes the "
+     "strategy portfolio's side. Before that, as a book of its own, hourly bars did best of 15 min to 4 h (Sharpe 0.64)."],
+    ["Pairs trading, walk-forward 2016–2026", "Weak cointegration. Default 1.25σ/2σ: +0.63% a year, Sharpe 0.26, t 1.01, "
+     "834 trades over 20 spreads; 17 of 20 flagged for too many trades for their costs (over 4 round trips a month or "
+     "costs over half the gross). Not traded; kept as a feature."],
+    ["Integrated signal model, out of sample 2017–2026", "Right 50.8% of the time on the 43% of days it has a view; after a 2 bp "
+     "cost the daily return is negative (t −2.22). Weighs short-term reversal, cointegration pressure and momentum."],
     ["Volume-implied volatility", "Futures volume improves next-20-day volatility forecasts on USD/JPY, GBP/USD and AUD/USD "
      "(R² up 0.01–0.02), not on EUR/USD; correlation with EVZ 0.66."],
-    ["Model filter and volume regime on the default run", "With both improvements on, the portfolio ended at $102,550 "
-     "instead of $127,896: they cut the USD/JPY positions that made most of the gain. Left off by default."],
-    ["CPI rebalance check on the default run", "A check on the first bar after each of the 322 US CPI releases (2000 to "
-     "the next one, 10 Dec 2026): the default run ends at $130,586.07 (+30.59%) instead of $127,895.91, with 241 trades "
-     "and 602 fills. One period, so a hint rather than proof."],
+    ["CPI rebalance check", "A check on the first bar after each US CPI release, now always on: on the original four "
+     "it took $127,895.91 to $130,586.07 by itself (one period, so a hint rather than proof). The model filter and "
+     "volume regime cut the USD/JPY positions that made most of the gain and were scrapped."],
     ["Day-open bands", "Trades on all five pairs (60–225 trades each in the simulation); tuning picked a 0.5% take-profit "
                        "and a 1.5% stop."],
     ["News engine", "First day: about 460 articles from 8 feeds and GDELT; top words dollar, rate, usd, bank. Mentions and "
                     "tone enter the model once enough days are logged."],
 ], [2.2, 4.7])]
 S += [p("The honest reading: the default portfolio's gain is concentrated in one pair and one period, and none of the new "
-        "signals has a significant edge on its own after costs. Their value so far is as filters and features, and the "
-        "Improvements page lets each one be switched on and compared.", NOTE)]
+        "signals has a significant edge on its own after costs. Their value so far is as features; the Strategies menu "
+        "switches any strategy off to compare.", NOTE)]
 
 # ---------------------------------------------------------------- this round
 S += [p("8. The latest round, step by step", H2), table([
@@ -243,8 +247,8 @@ S += [p("8. The latest round, step by step", H2), table([
      "USD/CHF, USD/HKD, USD/SGD from HistData (1.9 M, 1.2 M, 1.3 M candles). CNY has no free 5-minute data: daily from "
      "FRED and hourly CNH from Yahoo instead. CHY read as CHF.", status("done")],
     ["2", "CPI when published; rebalance check when USD-related",
-     "CPI for all 10 economies; every US CPI release date and time; a switchable improvement adds a rebalance check on "
-     "the first bar after each US release; CPI surprise in the model.", status("done")],
+     "CPI for all 10 economies; every US CPI release date and time; a rebalance check on the first bar after each US "
+     "release (now always on); CPI surprise in the model.", status("done")],
     ["3", "Cointegration and pairs trading (1.25σ in, 2σ out, trailing stop, flag over-trading)",
      "Engle-Granger scan, quarterly walk-forward book, flags per spread, Pairs page with entry, stop and window to tune. "
      "No significant edge, so used as a feature.", status("done")],
@@ -253,10 +257,10 @@ S += [p("8. The latest round, step by step", H2), table([
     ["5", "News engine, top 10 keywords, multi-site distribution, as live as possible",
      "Separate engine: RSS every 5 min, GDELT every 15; News page redraws each minute with top words, words by site, "
      "currency mentions, headlines. No API key needed.", status("done")],
-    ["6", "VIX; volume as implied volatility", "HAR + volume forecast per pair, checked against EVZ; regime filter and "
-                                               "model features; VIX as features.", status("done")],
-    ["7", "Integrate everything", "One feature store and walk-forward model; its bias drives day-open and the model filter; "
-                                  "VIV drives the regime filter; CPI drives the rebalance check; Signals page.", status("done")],
+    ["6", "VIX; volume as implied volatility", "HAR + volume forecast per pair, checked against EVZ; model features "
+                                               "(the regime filter was later scrapped); VIX as features.", status("done")],
+    ["7", "Integrate everything", "One feature store and walk-forward model; its bias drives day-open; CPI drives the "
+                                  "rebalance check; Signals page.", status("done")],
     ["8", "One-glance architecture picture", "Layered 3D picture; Architecture page.", status("done")],
     ["9", "This report", "You are reading it.", status("done")],
 ], [0.25, 1.9, 3.95, 0.8])]
@@ -298,6 +302,9 @@ REQ = [
     ("2 Dec", "General and per-strategy settings; smoother rebalancing; currency volumes in the research PDF", "done"),
     ("3 Dec", "GARCH on 15 min, 30 min, 2 h, 4 h; the research note's suggestions as a separate checklist", "done"),
     ("3 Dec", "The nine steps of section 8", "done"),
+    ("3 Dec", "Every strategy on by default; a Strategies menu; Estimation's names upright; a clean exe build", "done"),
+    ("3 Dec", "5-minute data from 2015; no per-strategy settings; Improvements page removed, eight improvements always on; "
+              "ten steps on one line", "done"),
 ]
 S += [table([["When", "Idea or request", "Status"]] + [[d, t, status(s)] for d, t, s in REQ], [0.7, 5.35, 0.85])]
 
@@ -330,15 +337,15 @@ S += [p("11. What we still need from you", H2), table([
 S += [p("12. The app's pages", H2), table([
     ["Page", "What it shows"],
     ["Overview", "Return, drawdown, Sharpe, win rate, equity, each pair's contribution, monthly P&amp;L"],
-    ["1 Data … 11 Trades", "The flow: data, tuning, strategy trades, estimation, optimizer, portfolio, rebalancing, GARCH "
-                           "book, stress test, improvements, every trade and order"],
+    ["1 Data … 10 Trades", "The flow, on one line: data, tuning (with the validation report), strategy trades, "
+                           "estimation, optimizer, portfolio, rebalancing, GARCH book, stress test, every trade and order"],
     ["Signals", "The feature store's sources, the model's view today, its weights and hit rate by year, volume-implied "
                 "volatility against EVZ, inflation by economy, the next US CPI"],
     ["Pairs", "Cointegration scan, the walk-forward pairs book with flags, and thresholds to retune"],
     ["News", "Live: top 10 words, words by site, currency mentions, latest headlines (redraws every minute)"],
     ["Architecture", "The one-picture overview"],
     ["Studies", "Sharp moves and pair rankings"],
-    ["Settings, About", "General and per-strategy settings; the project and its founders"],
+    ["Settings, Strategies, About", "Settings for every strategy alike; which strategies run; the project and its founders"],
 ], [1.6, 5.3])]
 
 doc = SimpleDocTemplate(str(OUT), pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,

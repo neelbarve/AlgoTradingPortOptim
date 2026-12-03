@@ -5,8 +5,6 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html
 
-from fxsim.features import FEATURES
-
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, grid, page, simple_table, tiles
@@ -41,7 +39,7 @@ def sources_table(rd: dict):
          "rebalance check", f"{macro['cpi'].index[0]:%Y-%m} on" if not macro["cpi"].empty else "not fetched"],
         ["VIX (FRED, Yahoo)", "risk appetite features", first(extra["vix"]) + " on"],
         ["EVZ, euro implied volatility (FRED)", "checks the volume-implied volatility", first(extra["evz"]) + " on"],
-        ["CME futures volume (Yahoo)", "volume-implied volatility, its regime filter", ", ".join(
+        ["CME futures volume (Yahoo)", "volume-implied volatility", ", ".join(
             f"{T.pair_name(p)} {first(v)}" for p, v in extra["volume"].items())],
         ["USD/CNY daily (FRED), USD/CNH hourly (Yahoo)", "the renminbi in the cointegration scan", "1981 on; 2024 on"],
         ["News: 8 RSS feeds and GDELT (News page)", "keywords, currency mentions and tone features", "since the engine started"],
@@ -94,13 +92,13 @@ def view(rd: dict):
     rel = rd["macro"]["us_releases"]
     nxt = rel[rel["time_utc"] > pd.Timestamp.now(tz="UTC")].head(1)
     return html.Div([
-        tiles([("Right where it had a view", f"{100 * ev['hit_rate']:.1f}%", "out of sample, 2008 on"),
+        tiles([("Right where it had a view", f"{100 * ev['hit_rate']:.1f}%", "out of sample, 2017 on"),
                ("Days with a view", f"{100 * ev['share_with_view']:.0f}%", f"probability beyond 50% ± {100 * model['margin']:.0f}"),
                ("Sharpe after costs", T.num(ev["sharpe"], signed=True), "holding each pair on its bias for the day"),
                ("t-statistic", T.num(ev["t_stat"], signed=True), "of the daily return after costs"),
                ("Next US CPI", f"{nxt['time_utc'].iloc[0]:%d %b %Y %H:%M} UTC" if len(nxt) else "–", "a rebalance check fires then")],
               min_width=180),
-        grid(card("Today's view", today, note="What the day-open strategy and the model filter read for the coming day."),
+        grid(card("Today's view", today, note="What the day-open strategy reads for the coming day."),
              card("Where the data comes from", sources_table(rd)), min_width=420),
         grid(card("What the model weighs (latest fit)", graph(cfig),
                   note="Coefficients on standardized features: green pushes towards a rise of the pair, red against."),
@@ -119,7 +117,7 @@ def view(rd: dict):
 def layout(run):
     return page(
         "Signals",
-        "Every source in one feature store, read the same way by every model and strategy: prices from 2000, rates, "
+        "Every source in one feature store, read the same way by every model and strategy: prices from 2015, rates, "
         "inflation and its surprises, VIX, futures volume, the cointegrated spreads and the news. A walk-forward "
         "model turns it into a daily bias per pair.",
         dcc.Interval(id="sig-poll", interval=3000, disabled=compute.research(wait=False) is not None),

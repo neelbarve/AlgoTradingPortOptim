@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 
 from ..engine import run_backtest
-from ..improve import adjust
 from .base import ENGINE_OPTIONS, Strategy, carry_diff, register
 
 
@@ -34,7 +33,7 @@ def day_signal(frame: pd.DataFrame) -> np.ndarray:
 class DayOpenBands(Strategy):
     def backtest(self, market, frames, pair, params, rates, i0, i1, **options):
         tp, sl = params
-        sig = adjust(day_signal(frames[pair]), frames[pair], self.key, options.get("tweaks"))
+        sig = day_signal(frames[pair])
         kw = {k: options[k] for k in ENGINE_OPTIONS if k in options and k not in ("trail_pct", "target_pct")}
         return run_backtest(market, pair, sig, i0, i1, target_pct=tp, trail_pct=sl,
                             carry_diff_pct=carry_diff(pair, rates), **kw)

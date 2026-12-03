@@ -15,10 +15,10 @@
    volatility, carry accrues on the notional held, idle equity earns the USD rate, and each position has the trailing
    stop, checked inside every hour. A stopped pair stays flat until a daily check trades it again.
 
-Options (the research note's improvements, fxsim.improve): Student-t errors; a monthly refit on a trailing window
-of the estimation period's length (the order BIC picked is kept); DCC(1,1) correlations instead of constant ones;
-mean forecasts shrunk by how well their mean is measured; the strategies' direction with GARCH sizing; moving only
-part of the way to the new weights. Bars shorter than an hour (15 or 30 minutes) come from the 5-minute files.
+Always on (from the research note): Student-t errors; a monthly refit on a trailing window of the estimation
+period's length (the order BIC picked is kept); DCC(1,1) correlations instead of constant ones; mean forecasts shrunk
+by how well their mean is measured. The app also passes the strategy portfolio's direction, so GARCH only sizes.
+Bars shorter than an hour (15 or 30 minutes) come from the 5-minute files.
 """
 import warnings
 from dataclasses import dataclass
@@ -32,6 +32,7 @@ from .rates import cash_rate, per_bar
 
 ORDERS = tuple((p, q) for p in (1, 2, 3) for q in (1, 2, 3))
 BP = 1e4   # the models work in basis points, a scale the optimizer handles well
+CHECK_HOUR = 21   # the daily check, UTC (about the New York close)
 
 
 @dataclass(frozen=True)
@@ -39,12 +40,10 @@ class GarchSettings:
     bar_hours: int = 1          # bar length the models are fitted on (1, 2, 4, ...); the account still trades hourly
     target_vol: float = 0.006   # daily volatility the weights are scaled to (0.6% a day, about 9.5% a year)
     band: float = 0.30          # rebalance only when the weights move by more than this (sum of |change|, x equity)
-    check_hour: int = 21        # the daily check, UTC (21:00 is about the New York close)
-    dist: str = "normal"        # "t": Student-t errors
-    refit: bool = False         # refit monthly on a trailing window as long as the estimation period
-    dcc: bool = False           # DCC(1,1) correlations instead of constant ones
-    shrink: bool = False        # scale each mean forecast by t^2 / (1 + t^2) of its fitted mean
-    partial: float = 1.0        # how far towards the new weights a rebalance moves (1 = all the way)
+    dist: str = "t"             # Student-t errors ("normal" for normal ones)
+    refit: bool = True          # refit monthly on a trailing window as long as the estimation period
+    dcc: bool = True            # DCC(1,1) correlations instead of constant ones
+    shrink: bool = True         # scale each mean forecast by t^2 / (1 + t^2) of its fitted mean
 
 
 def _bars(close: pd.Series, bar_hours: int) -> pd.Series:
@@ -140,8 +139,8 @@ def dcc_path(z: np.ndarray, qbar: np.ndarray, a: float, b: float) -> np.ndarray:
     return out
 
 
-def fit_book(frames: dict, est_range, bar_hours: float = 1, dist: str = "normal", refit: bool = False,
-             dcc: bool = False, sim_range=None) -> dict:
+def fit_book(frames: dict, est_range, bar_hours: float = 1, dist: str = "t", refit: bool = True,
+             dcc: bool = True, sim_range=None) -> dict:
     """Step 1: each pair fitted on the estimation period and run forward over all the data, and the correlation of
     the standardized residuals over the estimation period. With refit, the models are fitted again at the start of
     every month of sim_range on the trailing window (as long as the estimation period), each run forward to the next
@@ -210,7 +209,7 @@ def run_garch_book(market, frames: dict, rates: dict, est_range, sim_range, *, c
     comm, trail = commission_pct / 100, trail_pct / 100
     cash = cash_rate(rates, len(index))
     carry = np.array([per_bar(rates[currencies(pr)[0]] - rates[currencies(pr)[1]], len(index)) / 100 for pr in pairs])
-    day = (index - pd.Timedelta(hours=settings.check_hour)).normalize()
+    day = (index - pd.Timedelta(hours=CHECK_HOUR)).normalize()
 
     units, mark, best = np.zeros(k), np.zeros(k), np.zeros(k)
     equity = float(capital)
@@ -274,8 +273,6 @@ def run_garch_book(market, frames: dict, rates: dict, est_range, sim_range, *, c
                            **{f"vol_{pr}": sd[j] for j, pr in enumerate(pairs)}})
             if trade:
                 target = w * equity / (px * q_now)
-                if i != s0:
-                    target = units + settings.partial * (target - units)
                 for j in range(k):
                     d = target[j] - units[j]
                     if abs(d * px[j] * q_now[j]) < 1e-6 * equity:

@@ -9,7 +9,6 @@ import pandas as pd
 
 from ..engine import run_backtest
 from ..history import daily_closes
-from ..improve import adjust
 from ..rates import per_bar
 from .base import ENGINE_OPTIONS, SignalStrategy, Strategy, carry_diff, register
 
@@ -69,7 +68,6 @@ class CrossSection(Strategy):
     def backtest(self, market, frames, pair, params, rates, i0, i1, **options):
         pos = self.positions(frames, params, rates)
         sig = on_hours(pos[pair], frames[pair].index).astype(np.int8) if pair in pos else np.zeros(len(frames[pair]), np.int8)
-        sig = adjust(sig, frames[pair], self.key, options.get("tweaks"))
         engine_kw = {k: options[k] for k in ENGINE_OPTIONS if k in options}
         return run_backtest(market, pair, sig, i0, i1, carry_diff_pct=carry_diff(pair, rates), **engine_kw)
 
@@ -95,7 +93,7 @@ register(CrossSection(
     key="value", name="Value (long-run reversal)", short="Value",
     description=("Each month, ranks the pairs on how far they fell over the past years; long the two that fell "
                  "most, short the two that rose most. The nominal change stands in for the real exchange rate "
-                 "against PPP: the project has no CPI data."),
+                 "against PPP."),
     param_names=("years",), grid=((3,), (5,)), default=(5,), pairs=PAIRS,
     no_trade_hint="its pair ranked in the middle every month",
     notes=NOTE, order=42, history=True, score="value"))

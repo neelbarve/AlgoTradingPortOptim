@@ -37,8 +37,6 @@ def layout(run, s):
     objective = OBJECTIVES[s["objective"]]
     measure = MEASURES[s["measure"]][0]
     stop = f"{s['trail_pct']:g}% trailing stop on every trade" if s["trail_pct"] > 0 else "no stop-loss"
-    if any("trail_pct" in o for o in s["by_strategy"].values()):
-        stop += " (some strategies set their own)"
     ctx = F.context(s)
     quotes = sorted({currencies(p)[1] for p in s["pairs"]} - {"USD"})  # profits earned in these convert to USD
 
@@ -50,7 +48,7 @@ def layout(run, s):
     settings_rows = [
         ("Market", f"{pairs} (the pairs with data)"),
         ("Signals", ", ".join(names) or "none selected"),
-        ("Sizing", f"{objective}; checks every {T.hours(s['rebalance_hours'])}; "
+        ("Sizing", f"{objective}; checks every {T.hours(s['rebalance_hours'])} and after each US CPI release; "
                    f"{'new signals can enter between checks' if s['enter_between'] else 'every entry waits for a check'}; "
                    f"leverage capped at {s['leverage_cap']:g}×"),
         ("Risk control", f"{stop}; net exposure per currency capped at {s['expo_cap']:g}× equity"),
@@ -93,7 +91,7 @@ def layout(run, s):
                             "and reward-floor objectives also charge the cost of resizing held positions. If an objective can't "
                             "be met, positions are kept and the rebalance is flagged."]]),
         ("Rebalancing", [f"A check runs every {T.hours(s['rebalance_hours'])} of clock time from midnight UTC, at the first bar at or "
-                         "after each time.",
+                         "after each time, and one more on the first bar after each US CPI release (8:30 New York).",
                          f"It does nothing unless, since the previous check, a signal opened or closed or leverage drifted more than {s['min_trade_pct']:g}% of equity above "
                          "the cap, and then re-optimizes every open signal.",
                          f"Limits: total notional ≤ {s['leverage_cap']:g}× equity; each non-USD currency ≤ {s['expo_cap']:g}×. Resizes "

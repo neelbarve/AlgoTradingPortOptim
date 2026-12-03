@@ -12,9 +12,8 @@ from fxsim.optimizer import OBJECTIVES
 NUMBERS = [  # (field, label, step, help)
     ("commission_pct", "Transaction cost per fill (%)", 0.005, "Charged on the traded notional of every fill, tuning included."),
     ("slip_vol_mult", "Slippage (× hourly volatility)", 0.01, "This multiple × the pair's volatility expected for that hour."),
-    ("trail_pct", "Trailing stop-loss (% behind best price, 0 = off)", 0.25,
-     "For every strategy that doesn't set its own below."),
-    ("target_pct", "Take-profit (% from entry, 0 = off)", 0.25, "For every strategy that doesn't set its own below."),
+    ("trail_pct", "Trailing stop-loss (% behind best price, 0 = off)", 0.25, "For every strategy."),
+    ("target_pct", "Take-profit (% from entry, 0 = off)", 0.25, "For every strategy."),
     ("train_months", "Walk-forward: training window (months)", 1,
      "The frozen parameters are the best set over this many months at the end of the tuning period."),
     ("test_months", "Walk-forward: test block (months)", 1, ""),
@@ -29,20 +28,17 @@ NUMBERS = [  # (field, label, step, help)
 ]
 GROUPS = {"Execution and costs": NUMBERS[0:4], "Tuning": NUMBERS[4:8], "Portfolio": NUMBERS[8:]}
 DATES = [("tune", "Tuning"), ("est", "Estimation"), ("sim", "Simulation")]
-SAME = ""  # a strategy's dropdown choice that means "the general setting" (or, for parameters, tuning's pick)
 
 
-def _num(field, label, step, help_, value, placeholder=None):
+def _num(field, label, step, help_, value):
     """A number box that takes any typed value (step="any"). The − and + beside it, and the arrow keys in it,
-    move it by the field's own step (assets/number-box.js); Dash's built-in buttons would move it by 1. A placeholder
-    shows the value a blank box stands for."""
+    move it by the field's own step (assets/number-box.js); Dash's built-in buttons would move it by 1."""
     box = f"set-{field}"
     return html.Div([
         html.Label(label, htmlFor=box),
         html.Div([
             html.Button("−", className="step-button down", type="button", **{"aria-label": f"Down {step:g}"}),
-            dcc.Input(id=box, type="number", value=value, step="any", debounce=True, className="input",
-                      placeholder=placeholder),
+            dcc.Input(id=box, type="number", value=value, step="any", debounce=True, className="input"),
             html.Button("+", className="step-button up", type="button", **{"aria-label": f"Up {step:g}"}),
         ], className="number-box", **{"data-step": f"{step:g}"}),
         html.Span(help_, className="help") if help_ else None,
@@ -58,13 +54,12 @@ def _objective(dropdown_id: str, key: str, ctx: dict, label: str, dropdown) -> h
 
 def form(s: dict) -> list:
     pairs = compute.available_pairs()
-    strategies = list(compute.STRATEGIES)
     groups = []
     groups.append(html.Fieldset([
         html.Legend("Pairs"),
         dcc.Checklist(id="set-pairs", options=[{"label": T.pair_name(p), "value": p} for p in pairs], value=s["pairs"], className="checks"),
-        html.Span("Every pair with hourly data is listed. A pair left out here is traded by no strategy; each strategy "
-                  "can narrow its own pairs below.", className="help"),
+        html.Span(["Every pair with hourly data is listed. A pair left out here is traded by no strategy. Which "
+                   "strategies run is set on the ", dcc.Link("Strategies page", href="/strategies"), "."], className="help"),
     ], className="card group"))
     groups.append(html.Fieldset([html.Legend("Periods")] + [
         html.Div([html.Span(name, className="sub"),
@@ -103,44 +98,7 @@ def form(s: dict) -> list:
                                             "gap between a pair's two rates, and idle cash earns the USD rate. They are historical "
                                             "data, not a setting; the ", dcc.Link("Data page", href="/data"),
                                             " charts them."], className="help")], className="card group"))
-    return [html.H2("General", className="settings-heading"),
-            html.P("These apply to the whole run: every strategy and the portfolio.", className="note"),
-            html.Div(groups, className="settings-grid"),
-            html.H2("Each strategy", className="settings-heading"),
-            html.P("What one strategy can set for itself. A blank box, or \"same as general\", follows the general "
-                   "setting it shows.", className="note"),
-            html.Div([_strategy(k, s, pairs) for k in strategies], className="settings-grid")]
-
-
-def _strategy(k: str, s: dict, pairs) -> html.Fieldset:
-    """One strategy's card: on or off, its pairs, its own stops, tuning objective and parameter set."""
-    strat = compute.STRATEGIES[k]
-    own = s["by_strategy"].get(k, {})
-    mine = [p for p in pairs if p in strat.pairs]
-    labels = [strat.label(g) for g in strat.grid]
-    return html.Fieldset([
-        html.Legend(strat.name),
-        dcc.Checklist(id=f"set-s-{k}-on", options=[{"label": "Use this strategy", "value": "on"}],
-                      value=["on"] if k in s["strategies"] else [], className="checks"),
-        html.Span("Pairs it trades", className="sub"),
-        dcc.Checklist(id=f"set-s-{k}-pairs", options=[{"label": T.pair_name(p), "value": p} for p in mine],
-                      value=own.get("pairs", mine), className="checks"),
-        _num(f"s-{k}-trail_pct", "Trailing stop-loss (%, 0 = off)", 0.25, "", own.get("trail_pct"),
-             placeholder=f"{s['trail_pct']:g} (general)"),
-        _num(f"s-{k}-target_pct", "Take-profit (%, 0 = off)", 0.25, "", own.get("target_pct"),
-             placeholder=f"{s['target_pct']:g} (general)"),
-        html.Label(["Tuning objective", dcc.Dropdown(
-            id=f"set-s-{k}-measure", clearable=False, value=own.get("measure", SAME),
-            options=[{"label": f"Same as general ({MEASURES[s['measure']][0]})", "value": SAME}] +
-                    [{"label": f"{v[0]} ({v[1].lower()})", "value": m} for m, v in MEASURES.items()])], className="field"),
-        html.Label(["Parameter set", dcc.Dropdown(
-            id=f"set-s-{k}-params", clearable=False, value=s["frozen"].get(k) or SAME,
-            options=[{"label": "Picked by tuning (walk-forward's next pick)", "value": SAME}] +
-                    [{"label": lab, "value": lab} for lab in labels]),
-            html.Span(f"{len(labels)} sets in its grid; the Tuning page shows how each scored.", className="help")],
-            className="field"),
-        html.Span(strat.description, className="help"),
-    ], className="card group")
+    return [html.Div(groups, className="settings-grid")]
 
 
 def layout(_run, s):
@@ -156,24 +114,16 @@ def layout(_run, s):
 
 
 def _candidate(fields, values, active: dict) -> dict:
-    """The settings the Run button would start: the form's values over the active run's."""
+    """The settings the Run button would start: the form's values over the active run's (its strategies and frozen
+    parameter sets stay as the Strategies and Tuning pages set them)."""
     vals = dict(zip(fields, values))
     vals["enter_between"] = "on" in (vals.get("enter_between") or [])
-    keys = list(compute.STRATEGIES)
-    on = {k: "on" in (vals.pop(f"s-{k}-on") or []) for k in keys}
-    picks = {k: vals.pop(f"s-{k}-params") for k in keys}
-    own = {k: {f: vals.pop(f"s-{k}-{f}") for f in S.STRATEGY_FIELDS} for k in keys}
-    new = {**active, **{k: v for k, v in vals.items() if v is not None}}
-    new["strategies"] = [k for k in keys if on[k]]
-    new["frozen"] = {k: v for k, v in picks.items() if v}
-    new["by_strategy"] = {k: {f: v for f, v in o.items() if v not in (None, SAME)} for k, o in own.items()}
-    return new
+    return {**active, **{k: v for k, v in vals.items() if v is not None}}
 
 
 def _fields():
-    ids = ["pairs"] + [f"{k}_{e}" for k, _ in DATES for e in ("from", "to")] + [f for f, *_ in NUMBERS] + \
-          ["measure", "objective", "rebalance_hours", "enter_between"]
-    return ids + [f"s-{k}-{f}" for k in compute.STRATEGIES for f in ("on", "params") + S.STRATEGY_FIELDS]
+    return (["pairs"] + [f"{k}_{e}" for k, _ in DATES for e in ("from", "to")] + [f for f, *_ in NUMBERS]
+            + ["measure", "objective", "rebalance_hours", "enter_between"])
 
 
 def register(app):

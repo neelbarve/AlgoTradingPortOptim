@@ -39,7 +39,6 @@ class Execution:
     target_pct: float = 0.0
     commission_pct: float = COMMISSION_PCT
     slip_vol_mult: float = SLIP_VOL_MULT
-    tweaks: tuple = ()   # signal-level improvements the strategies apply (fxsim.improve.SIGNAL_TWEAKS)
 
     def kwargs(self) -> dict:
         return asdict(self)
