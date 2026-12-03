@@ -22,11 +22,11 @@ def layout(run):
     s = run.settings
     return page(
         "Improvements",
-        "The research note's suggestions, each one switchable. New strategies are listed apart from the improvements "
+        "The research note's suggestions and the newer requests, each one switchable. New strategies are listed apart from the improvements "
         "to how the books trade, and both are separate from Settings: tick what to try and run everything again with "
         "the same settings. The run is compared below with the same settings without the note's suggestions.",
         grid(
-            html.Fieldset([html.Legend("Strategies from the research"),
+            html.Fieldset([html.Legend("New strategies"),
                            dcc.Checklist(id="imp-strats", className="checks", value=[k for k in compute.RESEARCH if k in s["strategies"]],
                                          options=[{"label": _option(compute.STRATEGIES[k].name, compute.STRATEGIES[k].description),
                                                    "value": k} for k in compute.RESEARCH]),

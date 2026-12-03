@@ -17,6 +17,7 @@ import fxsim.strategies.sma_macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
 import fxsim.strategies.sharp_moves  # noqa: F401
 import fxsim.strategies.research  # noqa: F401
+import fxsim.strategies.day_open  # noqa: F401
 from fxsim.data import align, build_market, currencies, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
@@ -27,6 +28,9 @@ from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
 from fxsim import history as H
+from fxsim import macro as M
+from fxsim import research_data as RD
+from fxsim.improve import MODEL_TWEAKS
 from fxsim.garch import GarchSettings, fit_book, run_garch_book
 from fxsim.stress import run_stressed
 
@@ -78,7 +82,7 @@ def history() -> dict:
     md = market()
     with _HISTORY_LOCK:
         if _HISTORY is None:
-            key = repr([(f.name, f.stat().st_size) for f in H.files(data_dir()).values()])
+            key = "v2" + repr([(f.name, f.stat().st_size) for f in H.files(data_dir()).values()])
             _HISTORY = cache.load("history", key)
             if _HISTORY is None:
                 ix = md["market"].index
@@ -88,6 +92,68 @@ def history() -> dict:
             if pr in _HISTORY["daily"]:
                 f.attrs["daily"] = _HISTORY["daily"][pr]
     return _HISTORY
+
+
+_RESEARCH = {"value": None, "status": "idle", "message": "", "error": None}
+_RESEARCH_LOCK = threading.Lock()
+
+
+def _research_key() -> str:
+    """Today's date and the data files behind the feature store: it is rebuilt once a day or when a file changes."""
+    d = data_dir()
+    files = [*H.files(d).values(), *sorted((d / "extra").glob("*.csv")), *sorted((d / "macro").glob("*.csv")), rates_file()]
+    return f"{pd.Timestamp.now():%Y-%m-%d}" + repr([(f.name, f.stat().st_size) for f in files if f.exists()])
+
+
+def research(wait: bool = True) -> dict | None:
+    """The feature store, the integrated model and their parts (fxsim.research_data), built on first use (about two
+    minutes, then kept on disk for the day), and each model pair's daily bias and volume-implied-volatility rank
+    attached to its hourly frame (frame.attrs) for the strategies and overlays that read them. With wait=False it
+    starts the build in the background and returns None until it is ready."""
+    with _RESEARCH_LOCK:
+        if _RESEARCH["value"] is None and _RESEARCH["status"] != "running":
+            _RESEARCH["status"] = "running"
+            threading.Thread(target=_build_research, daemon=True).start()
+    if wait:
+        while _RESEARCH["status"] == "running":
+            time.sleep(0.5)
+        if _RESEARCH["error"]:
+            raise RuntimeError(_RESEARCH["error"])
+    return _RESEARCH["value"]
+
+
+def research_state() -> dict:
+    return {k: _RESEARCH[k] for k in ("status", "message", "error")}
+
+
+def _build_research() -> None:
+    try:
+        key = _research_key()
+        value = cache.load("research", key)
+        if value is None:
+            from fxnews import engine as news
+            md = market()
+            _RESEARCH["message"] = "Loading the 5-minute history"
+            value = RD.build(history(), data_dir(), md["rate_changes"], news.features(),
+                             progress=lambda m: _RESEARCH.__setitem__("message", m))
+            cache.save("research", key, value)
+        frames = market()["frames"]
+        P, panel = value["model"]["predictions"], value["panel"]
+        for pr, f in frames.items():
+            if pr in set(P["pair"]):
+                f.attrs["bias"] = RD.SM.bias_series(P, pr)
+                v = panel[panel["pair"] == pr].set_index("day")["viv_pct"]
+                v.index = pd.DatetimeIndex(v.index).tz_localize("UTC")
+                f.attrs["viv_pct"] = v
+        _RESEARCH.update(value=value, status="done", message="", error=None)
+    except Exception as exc:  # shown on the pages that need it
+        traceback.print_exc()
+        _RESEARCH.update(status="error", error=_general(f"{type(exc).__name__}: {exc}"))
+
+
+def us_cpi_times() -> pd.DatetimeIndex:
+    """When each US CPI was published (UTC), for the CPI rebalance check; empty if the macro files aren't there."""
+    return pd.DatetimeIndex(M.load(data_dir() / "macro")["us_releases"]["time_utc"])
 
 
 def available_pairs() -> list[str]:
@@ -181,6 +247,9 @@ def _compute(s: dict, progress) -> dict:
     if any(STRATEGIES[k].history for k in keys):
         progress("Loading the long price history")
         history()
+    if "day_open" in keys or set(MODEL_TWEAKS) & set(s["improve"]):
+        progress("Building the feature store and the integrated model")
+        research()
     rates = md["rates"]
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
     ex_of = {k: S.execution(s, k) for k in keys}  # each strategy's own stops; costs are the same for all
@@ -202,12 +271,14 @@ def _compute(s: dict, progress) -> dict:
                             ranges["sim"], ex_of[k], ps.leverage_cap) for k in keys]
     assets = [a for part, _ in parts for a in part]
     est = pd.concat([e for _, e in parts], ignore_index=True)
+    # with the CPI improvement, the clock's checks plus one right after each US CPI release
+    sched = M.with_events(clock_schedule, us_cpi_times()) if "cpi_check" in s["improve"] else clock_schedule
     progress("Simulating the portfolio")
-    sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps)
+    sim = portfolio_stage(mk, assets, ranges["sim"], rates, ex, ps, schedule=sched)
     progress("Comparing check intervals")
-    sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps)
+    sweep = rebalance_sweep(mk, assets, ranges["sim"], rates, ex, ps, schedule=sched)
     progress("Following the same signals blindly")
-    steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, portfolio=sim)
+    steps = optimizer_steps(mk, assets, ranges["sim"], rates, ex, ps, schedule=sched, portfolio=sim)
     return {"pairs": pairs, "keys": keys, "pairs_of": {k: pairs_of[k] for k in keys}, "rates": rates, "cash": cash,
             "ex": ex, "ex_of": ex_of, "ps": ps, "ranges": ranges,
             "tuned": tuned, "frozen": frozen, "assets": assets, "est": est, "sim": sim, "sweep": sweep, "steps": steps}

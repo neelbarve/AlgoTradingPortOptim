@@ -5,8 +5,8 @@ from . import charts, compute, prefs
 from . import settings as S
 from . import theme as T
 from .components import MENUS, PAGES, error, flow_nav, header, period_warning, progress
-from .pages import (about, data, estimation, garch, home, improvements, optimizer, portfolio, rebalancing, settings_page, strategy, stress,
-                    studies, trades, tuning)
+from .pages import (about, architecture, data, estimation, garch, home, improvements, news, optimizer, pairs, portfolio, rebalancing,
+                    settings_page, signals, strategy, stress, studies, trades, tuning)
 from .paths import assets_dir
 
 # Pages that show a finished run, and pages that only need the settings.
@@ -14,6 +14,8 @@ RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer"
              "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress, "/garch": garch,
              "/improvements": improvements}
 SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/about": about}
+# Pages that don't wait for the run: they build or read their own data.
+OWN_PAGES = {"/signals": signals, "/pairs": pairs, "/news": news, "/architecture": architecture}
 # Pages a chart click can open on the trades it picked (?signals=...).
 QUERY_PAGES = {"/trades", "/optimizer"}
 TITLES = dict(PAGES + MENUS)
@@ -42,6 +44,8 @@ def render(path: str, active: dict | None, query: str = ""):
     run = compute.ensure(active)
     if path == "/studies":
         return studies.layout(), False
+    if path in OWN_PAGES:
+        return OWN_PAGES[path].layout(run), False
     if path in SETTINGS_PAGES:
         return SETTINGS_PAGES[path].layout(run, run.settings), path == "/about" and not run.done and run.status != "error"
     if run.status == "error":
@@ -72,6 +76,8 @@ def layout():
 
 def create_app() -> Dash:
     compute.market()  # load the candle files once, before the first page
+    from fxnews import engine as news_engine
+    news_engine.engine()  # the news engine polls in the background from now on
     app = FXDash(__name__, title="FX Strategy Portfolio", update_title=None, assets_folder=str(assets_dir()),
                  suppress_callback_exceptions=True)
     app.layout = layout
@@ -121,7 +127,7 @@ def create_app() -> Dash:
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
     for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home, rebalancing, stress, garch,
-                   improvements):
+                   improvements, signals, pairs, news):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app

@@ -89,6 +89,26 @@ shows how many hours were dropped. Across a gap, the next bar's return runs
 from the last close, carry and cash interest accrue for the clock time that
 passed, and a stop that the price gaps past fills at the open.
 
+### Research data and the news engine
+
+Like the candles, everything below is written into `currencydata_raw/` and stays off GitHub.
+These tools need a few extra packages: `pip install histdata yfinance`.
+
+- `python tools/fetch_histdata.py`: 5-minute candles from HistData into `currencydata_raw/5m`
+  (EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY, from 2000).
+- `python tools/fetch_extra.py`: VIX, EVZ, USD/CNY and the CME futures volumes into `currencydata_raw/extra`.
+- `python tools/fetch_macro.py`: CPI for the ten currencies and the date of every US CPI release
+  into `currencydata_raw/macro`. Its first run takes a few hours, since it finds the old release
+  dates one request at a time.
+
+The app reads these into one feature store (`fxsim/research_data.py`, on the Signals page), built
+once a day and kept on disk. The news engine (`fxnews/`) starts with the app and logs eight news
+feeds and GDELT into a small database in your user folder; `python -m fxnews` reads the feeds once and prints the top words (`--watch` keeps it running).
+
+`python tools/make_architecture.py` draws the Architecture page's picture, and
+`python tools/make_project_report.py` builds `docs/FX_Project_Report.pdf` (both need matplotlib;
+the report also needs reportlab).
+
 ## Pipeline
 
 ```
