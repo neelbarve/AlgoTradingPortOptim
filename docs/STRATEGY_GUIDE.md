@@ -121,7 +121,7 @@ import numpy as np
 import pandas as pd
 
 from ..engine import run_backtest
-from .base import Strategy, carry_diff, register
+from .base import PAIRS, Strategy, carry_diff, register
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ register(Breakout(
     key="brk", name="Range breakout", short="Brk",
     description="Long on a close above the last N bars' high, short below their low.",
     param_names=("lookback", "stop %"), grid=((48, 1.0), (48, 2.0), (120, 1.0), (120, 2.0)),
-    default=(120, 2.0), pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
+    default=(120, 2.0), pairs=PAIRS,
 ))
 ```
 
@@ -297,9 +297,10 @@ res.hourly   # one row per bar
 - **Grid size.** Each set is one full backtest per pair, and every app run tunes every selected
   strategy, so a large grid slows every run.
 - **Names.** `key` and `short` must be unique; `register` refuses a duplicate key.
-- **Pairs.** Pairs without a data file are skipped silently. The data folder holds EUR/USD,
-  GBP/USD, AUD/USD, USD/CAD and USD/JPY. A new pair needs its `<PAIR>_1h_*.csv` file in
-  `currencydata_raw/`; its currencies are read from its name.
+- **Pairs.** Pairs without a data file are skipped silently. The data holds nine pairs (EUR/USD,
+  GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY), hourly from the 5-minute
+  files; `pairs=PAIRS` (from `.base`) trades all of them. A new pair needs its 5-minute file in
+  `currencydata_raw/5m`; its currencies are read from its name.
 
 ## Where things are
 

@@ -1,4 +1,5 @@
-"""Load the hourly candle files and put the pairs on one shared time grid."""
+"""Load the hourly candles (built from the 5-minute files when the folder has them) and put the pairs on one shared
+time grid."""
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from .config import DATA_DIR, HOUR_VOL_DAYS, SECONDS_PER_YEAR, VOL_WINDOW
+from .history import files as five_minute_files
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 FILE_NAME = re.compile(r"^([A-Z]{6})_1h_.*\.csv$")  # e.g. EURUSD_1h_2020-07-01_to_2025-06-30_UTC.csv
@@ -18,12 +20,30 @@ def currencies(pair: str) -> tuple[str, str]:
 
 
 def find_pairs(data_dir: Path = DATA_DIR) -> list[str]:
-    """Every pair with a 1-hour candle file in the folder, in name order. There is no fixed list: a new file adds a pair."""
-    return sorted({m.group(1) for f in Path(data_dir).glob("*_1h_*.csv") if (m := FILE_NAME.match(f.name))})
+    """Every pair with a 5-minute file (in 5m/) or a 1-hour file, in name order. There is no fixed list: a new file
+    adds a pair."""
+    hourly = {m.group(1) for f in Path(data_dir).glob("*_1h_*.csv") if (m := FILE_NAME.match(f.name))}
+    return sorted(hourly | set(five_minute_files(data_dir)))
+
+
+def from_five_minutes(path: Path) -> pd.DataFrame:
+    """Hourly candles from a 5-minute file: first open, highest high, lowest low, last close, summed volume, stamped
+    by the hour's open (UTC). Non-positive prices (bad ticks) are dropped; hours with no trade are left out."""
+    d = pd.read_csv(path, usecols=["timestamp", *COLUMNS])
+    # the files write every stamp the same way, so a fixed format parses about five times faster than inference
+    d.index = pd.to_datetime(d.pop("timestamp").str[:19], format="%Y-%m-%d %H:%M:%S").dt.tz_localize("UTC")
+    d = d.sort_index()
+    d = d[~d.index.duplicated(keep="first") & (d[["open", "high", "low", "close"]] > 0).all(axis=1)]
+    h = d.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+    return h.dropna(subset=["close"]).astype(float)
 
 
 def load_pair(pair: str, data_dir: Path = DATA_DIR) -> pd.DataFrame | None:
-    """Read one pair's 1-hour candles. Returns None when the file is missing."""
+    """One pair's hourly candles: from its 5-minute file when there is one (2015 on), else its 1-hour file. Returns
+    None when it has neither."""
+    five = five_minute_files(data_dir)
+    if pair in five:
+        return from_five_minutes(five[pair])
     files = sorted(Path(data_dir).glob(f"{pair}_1h_*.csv"))
     if not files:
         return None

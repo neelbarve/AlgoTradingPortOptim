@@ -17,7 +17,7 @@ OUT = Path(__file__).resolve().parent.parent / "fxapp" / "assets" / "architectur
 # bottom to top: (name, one-line role, color, components)
 LAYERS = [
     ("Data", "everything is read once, by UTC time", "#2a78d6",
-     ["Hourly candles\n5 pairs", "5-minute candles\n9 pairs, 2015 on", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
+     ["Hourly candles\nbuilt from 5-min","5-minute candles\n9 pairs, 2015 on", "Policy rates\nBIS, ECB", "CPI, 10 economies\n+ US release times",
       "VIX, EVZ", "CME futures\nvolume", "USD/CNY, CNH", "Live news\n8 feeds + GDELT"]),
     ("Feature store", "one daily row per pair, known before the day", "#1baf7a",
      ["Momentum\n1d to 1y", "Reversal", "Carry", "Inflation gap", "CPI surprise", "VIX level\nand change",
@@ -27,7 +27,7 @@ LAYERS = [
       "Engle-Granger\ncointegration"]),
     ("Strategies", "each tuned, then frozen", "#eda100",
      ["SMA", "MACD", "Carry", "SMA × MACD", "Time-series\nmomentum", "Carry +\nmomentum", "Value\n(long-run)",
-      "Day-open\nbands", "Pairs trading\n(research)"]),
+      "Day-open\nbands", "Pairs\ntrading", "Sharp\nmoves"]),
     ("Portfolio and risk", "how much of each signal to hold", "#eb6834",
      ["Estimation", "Optimizer\nsizing", "Rebalancing\nclock + US CPI", "GARCH book\nt, refit, DCC", "Carry crash\nfilter",
       "Stress tests\n38 scenarios"]),
@@ -37,9 +37,9 @@ LAYERS = [
      ["Dash app\n10-step flow", "Equity and P&L\nby pair, month", "Every trade\nand order", "Validation\nreport", "Reports\n(PDF)"]),
 ]
 FINDINGS = [
-    "All ten strategies: -15.4% on unseen Jan 2024 to Jun 2025; the original four: +28.8%, Sharpe 0.83",
+    "All eleven strategies on all nine pairs: -17.6% on unseen Jan 2024 to Jun 2025, Sharpe -1.76",
     "GARCH book sizes the strategies' side: t errors, monthly refit, DCC, shrunk means",
-    "Pairs trading: cointegration weak, no significant edge (t 1.0); kept as a feature",
+    "Pairs trading is now a strategy: each quarter's cointegrated spreads, netted per pair",
     "Signal model: 50.8% right on days with a view (2017 on), no edge after costs yet",
     "Volume adds to volatility forecasts on 3 of 4 pairs; tracks EVZ (0.66)",
     "News engine: live keywords now, a model feature once history builds",
@@ -101,7 +101,7 @@ def main():
     # title and findings
     x_title, y_title = P(0, 0, top_z + GAP + 0.9)
     ax.text(x_title, y_title + 0.6, "FX Strategy Portfolio: the project at a glance", fontsize=26, fontweight="bold", color="#0b0b0b")
-    ax.text(x_title, y_title - 0.25, "Ten currencies against the dollar · simulated trading with realistic costs · "
+    ax.text(x_title, y_title - 0.25, "Nine pairs, hourly from 2015 · simulated trading with realistic costs · "
             "every model fitted walk-forward", fontsize=13, color="#52514e")
     fx, fy = P(W + 6.2, 0, top_z + T)
     ax.text(fx, fy + 0.2, "Headline findings", fontsize=14, fontweight="bold", color="#0b0b0b")

@@ -39,8 +39,8 @@ TEXT_KEYS = ("hovertext", "text", "hovertemplate", "customdata")
 
 # Display order and colours of the pairs we know. Any other pair with a candle file comes after them, in name order,
 # and takes one of the colours these leave free (pair_color).
-PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"]
-CCY_ORDER = ["USD", "EUR", "GBP", "AUD", "CAD", "JPY"]
+PAIR_ORDER = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "USDCHF", "USDHKD", "USDSGD", "EURJPY"]
+CCY_ORDER = ["USD", "EUR", "GBP", "AUD", "CAD", "JPY", "CHF", "HKD", "SGD"]
 STRATEGY_COLOR = {"sma": SERIES[0], "macd": SERIES[1], "carry": SERIES[2]}
 FONT = '"Segoe UI", system-ui, -apple-system, sans-serif'
 GRAPH_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d"],
@@ -61,8 +61,8 @@ def mode() -> str:
 
 
 def pair_color(p: str) -> str:
-    if p in PAIR_ORDER:
-        return SERIES[PAIR_ORDER.index(p) % len(SERIES)]
+    if p in PAIR_ORDER:   # the palette has eight colours; the ninth pair takes the secondary ink
+        return SERIES[PAIR_ORDER.index(p)] if PAIR_ORDER.index(p) < len(SERIES) else INK2
     free = SERIES[len(PAIR_ORDER):] or SERIES
     return free[sum(map(ord, p)) % len(free)]  # a new pair keeps the same colour from run to run
 
@@ -83,7 +83,8 @@ def strategy_color(key: str) -> str:
 
 
 def ccy_color(c: str) -> str:
-    return SERIES[CCY_ORDER.index(c) % len(SERIES)] if c in CCY_ORDER else MUTED
+    i = CCY_ORDER.index(c) if c in CCY_ORDER else len(SERIES) + 1
+    return SERIES[i] if i < len(SERIES) else INK2 if i == len(SERIES) else MUTED
 
 
 def css_color(color: str) -> str:

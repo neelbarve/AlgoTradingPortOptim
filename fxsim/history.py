@@ -1,6 +1,6 @@
 """Longer and finer price history, from the 5-minute candle files (currencydata_raw/5m).
 
-The hourly files start in July 2020. The 5-minute files go back to 2015, so they give the daily closes the slow
+The hourly candles are built from these same files (fxsim.data). Read here, they give the daily closes the slow
 strategies need (12-month momentum, 5-year value) and the 15- and 30-minute bars the GARCH book can be fitted on.
 """
 import re

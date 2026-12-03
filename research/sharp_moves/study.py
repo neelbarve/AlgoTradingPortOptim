@@ -14,6 +14,8 @@ Pick: per pair, the bar length with the best median Sharpe over its thresholds (
 the best thresholds and stop at that length. Settings with under 30 trades in 2003-2012 are skipped.
 
 Run:  python research/sharp_moves/study.py      (writes research/sharp_moves/results/)
+      python research/sharp_moves/study.py FOLDER PAIR ...   (only these pairs, from full-length 5-minute files in
+      FOLDER; their rows replace theirs in grid.csv and the picks are made again over every pair)
 """
 import sys
 import time
@@ -31,10 +33,12 @@ from fxsim.rates import policy_rates  # noqa: E402
 from fxsim.strategies.base import carry_diff  # noqa: E402
 from fxsim.strategies.sharp_moves import signal  # noqa: E402
 
-FIVE_MIN = ROOT / "currencydata_raw" / "5m"
-CACHE = ROOT / "currencydata_raw" / "1h_from_5m.pkl"   # data stays in the git-ignored data folder
+FIVE_MIN = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "currencydata_raw" / "5m"
 OUT = Path(__file__).resolve().parent / "results"
-PAIRS = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "EURJPY"]
+# each group on its own clock, so a pair with a shorter history (HKD, SGD from 2008) does not shorten the others'
+GROUPS = (("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "EURJPY"), ("USDCHF",), ("USDHKD",), ("USDSGD",))
+PAIRS = [p for g in GROUPS for p in g]
+RUN = sys.argv[2:] or PAIRS
 HOURS = (1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72, 96)
 REV = (0.5, 1.0, 1.5, 2.0, 3.0)
 SHARP = (1.0, 1.5, 2.0, 3.0, 4.0, 6.0)   # down to 1%: milder moves than the first run (2-8%)
@@ -44,28 +48,34 @@ PERIODS = {"pick": ("2003-01-01", "2012-12-31"), "check": ("2013-01-01", "2019-1
 MIN_TRADES = 30
 
 
-def hourly():
-    if CACHE.exists():
-        return pd.read_pickle(CACHE)
+def group_of(pair):
+    return next(g for g in GROUPS if pair in g)
+
+
+def hourly(group):
+    # data stays in the git-ignored data folder
+    cache = ROOT / "currencydata_raw" / ("1h_from_5m.pkl" if len(group) > 1 else f"1h_from_5m_{group[0]}.pkl")
+    if cache.exists():
+        return pd.read_pickle(cache)
     frames = {}
-    for pair in PAIRS:
+    for pair in group:
         df = pd.read_csv(next(FIVE_MIN.glob(f"{pair}_5m_*.csv")), index_col=0, parse_dates=True)
         df.index = df.index.as_unit("ns")
         frames[pair] = df.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last",
                                               "volume": "sum"}).dropna()
     frames = align(frames)
-    pd.to_pickle(frames, CACHE)
+    pd.to_pickle(frames, cache)
     return frames
 
 
 _M = {}
 
 
-def _init():
-    frames = hourly()
+def _init(group):
+    frames = hourly(group)
     market = build_market(frames)
-    _M.update(frames=frames, market=market, rates=policy_rates(market),
-              win={k: market.window(*v) for k, v in PERIODS.items()})
+    _M[group] = dict(frames=frames, market=market, rates=policy_rates(market),
+                     win={k: market.window(*v) for k, v in PERIODS.items()})
 
 
 def score(res, i0, i1, market):
@@ -87,9 +97,10 @@ def score(res, i0, i1, market):
 
 def job(args):
     pair, hours = args
-    if not _M:
-        _init()
-    frames, market, rates = _M["frames"], _M["market"], _M["rates"]
+    group = group_of(pair)
+    if group not in _M:
+        _init(group)
+    frames, market, rates, win = _M[group]["frames"], _M[group]["market"], _M[group]["rates"], _M[group]["win"]
     rows = []
     combos = [(side, rev, sharp) for side in (-1, 1) for rev in REV for sharp in SHARP if sharp > rev]
     for side, rev, sharp in combos:
@@ -97,7 +108,7 @@ def job(args):
         for stop in STOPS:
             row = {"pair": pair, "side": "reversal" if side < 0 else "follow", "hours": hours, "rev_%": rev,
                    "sharp_%": sharp, "stop_%": stop}
-            for name, (i0, i1) in _M["win"].items():
+            for name, (i0, i1) in win.items():
                 res = run_backtest(market, pair, sig, i0, i1, trail_pct=stop, carry_diff_pct=carry_diff(pair, rates))
                 row.update({f"{name}_{k}": v for k, v in score(res, i0, i1, market).items()})
             rows.append(row)
@@ -121,9 +132,10 @@ def pick(grid):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     t = time.time()
-    hourly()   # build the cache once, before the workers read it
+    for g in {group_of(p) for p in RUN}:
+        hourly(g)   # build the caches once, before the workers read them
     print(f"hourly bars ready in {time.time() - t:.0f}s", flush=True)
-    jobs = [(p, h) for p in PAIRS for h in HOURS]
+    jobs = [(p, h) for p in RUN for h in HOURS]
     rows = []
     with ProcessPoolExecutor(max_workers=8) as ex:
         for k, r in enumerate(ex.map(job, jobs), 1):
@@ -131,6 +143,9 @@ def main():
             if k % 12 == 0:
                 print(f"{k}/{len(jobs)} done, {time.time() - t:.0f}s", flush=True)
     grid = pd.DataFrame(rows)
+    if RUN != PAIRS and (OUT / "grid.csv").exists():
+        old = pd.read_csv(OUT / "grid.csv")
+        grid = pd.concat([old[~old.pair.isin(RUN)], grid], ignore_index=True)
     grid.to_csv(OUT / "grid.csv", index=False)
     by_h, chosen = pick(grid)
     by_h.to_csv(OUT / "by_bar_length.csv", index=False)

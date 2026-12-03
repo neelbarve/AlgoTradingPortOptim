@@ -49,10 +49,14 @@ likewise replaces the bundled rates file. Its icon is the app's logo,
 
 The app's ten numbered steps sit on one line: Data, Tuning, Strategy trades, Estimation,
 Optimizer, Portfolio, Rebalancing, GARCH book, Stress test and Trades, after the Overview. Signals,
-Pairs, News, Architecture and Studies are on the line below, and Settings, Strategies and About are
-the menus. Every strategy is on by default: SMA, MACD, SMA x MACD, Carry, the two sharp-move
-strategies (reversal and follow, `fxsim/strategies/sharp_moves.py`, each pair on its own bar length
-from `research/sharp_moves/study.py`), the research strategies and day-open bands. The Strategies
+News, Architecture and Studies are on the line below, and Settings, Strategies and About are
+the menus. Every strategy is on by default and trades all nine pairs: SMA, MACD, SMA x MACD, Carry,
+the two sharp-move strategies (reversal and follow, `fxsim/strategies/sharp_moves.py`, each pair on
+its own bar length from `research/sharp_moves/study.py`), the research strategies, pairs trading
+(`fxsim/strategies/pairs.py`: each quarter's cointegrated spreads, their legs netted into one
+position per pair) and day-open bands. The Tuning page also draws, for SMA, MACD and SMA x MACD, a
+3-D surface of the mean test-fold score over a finer fast × slow grid, with a slider for K (2 to 10
+folds). The Strategies
 menu is the one place to switch them on and off; Settings holds everything else, for every
 strategy alike, and its Run keeps the Strategies pick and the Tuning page's parameter picks. Settings
 apply when you press "Run with these settings". A run takes about a minute (a few the first time
@@ -75,23 +79,28 @@ are drawn from the current settings by `fxapp/diagrams.py`.
 
 ## Data
 
-The data is not in this repository. Put the 1-hour candle files in
-`currencydata_raw/`, named like `EURUSD_1h_2020-07-01_to_2025-06-30_UTC.csv`
-with columns `timestamp, open, high, low, close, volume`.
+The data is not in this repository. The hourly candles are built from the
+5-minute files in `currencydata_raw/5m` (named like
+`EURUSD_5m_2015-01-01_to_2026-11-01_UTC.csv`, columns `timestamp, open, high,
+low, close, volume`): first open, highest high, lowest low and last close of each
+hour (`fxsim.data.from_five_minutes`). A pair with only a 1-hour file
+(`<PAIR>_1h_*.csv` in `currencydata_raw/`) is read from that instead.
 
-There is no list of pairs to edit: every file named `<PAIR>_1h_*.csv` is a pair,
-and the pair's two currencies are read from its six-letter name. A strategy
-trades the pairs its file lists (below), so a new pair is traded once a strategy
-lists it. The data folder now holds EUR/USD, GBP/USD, AUD/USD, USD/CAD and
-USD/JPY, and every strategy lists all five.
+There is no list of pairs to edit: every file is a pair, and the pair's two
+currencies are read from its six-letter name. A strategy trades the pairs its
+file lists (below). The data holds EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY,
+USD/CHF, USD/HKD, USD/SGD and EUR/JPY from 2015 to Nov 2026, and every strategy
+lists all nine (`fxsim.strategies.base.PAIRS`).
 
 Interest rates are each central bank's policy rate, day by day as it was, in
 `ratesdata/policy_rates.csv` (kept in the repository): one row per change, with
 the currency, the date it took effect and the new rate in % a year. A rate holds
 from 00:00 UTC on its date until the next change. Carry accrues at the gap
 between a pair's two rates, and idle cash earns the USD rate. The file covers
-USD, EUR, GBP, JPY, CHF, AUD, NZD, CAD, SEK and NOK from 2000; a currency not in
-it counts as 0%. `python tools/fetch_rates.py` rebuilds it from the BIS central
+USD, EUR, GBP, JPY, CHF, AUD, NZD, CAD, SEK, NOK and HKD (the HKMA base rate)
+from 2000. Singapore has no policy rate and no free SORA series could be fetched,
+so SGD takes the USD rate for now (`fxsim.rates.PROXIES`); any other currency not
+in it counts as 0%. `python tools/fetch_rates.py` rebuilds it from the BIS central
 bank policy rates (the Fed's target-range midpoint, Bank Rate, the RBA cash rate,
 the BoC overnight target, the BoJ policy rate and the others) and the ECB's
 deposit facility rate for EUR. Only that tool goes online; a run reads the file.
@@ -149,7 +158,7 @@ walk-through, with a strategy that has its own stops, is `docs/STRATEGY_GUIDE.md
 ```python
 from dataclasses import dataclass
 import numpy as np
-from .base import SignalStrategy, register
+from .base import PAIRS, SignalStrategy, register
 
 @dataclass(frozen=True)
 class Momentum(SignalStrategy):
@@ -159,7 +168,7 @@ class Momentum(SignalStrategy):
 
 register(Momentum(key="mom", name="Momentum", short="Mom", description="Long after rises, short after falls.",
                   param_names=("lookback",), grid=((24,), (72,), (168,)), default=(72,),
-                  pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY")))
+                  pairs=PAIRS))   # the nine pairs
 ```
 
 Each strategy is tuned once, with its pairs pooled, and the frozen parameters are shared by

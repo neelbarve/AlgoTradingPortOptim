@@ -31,7 +31,7 @@ def sources_table(rd: dict):
     first = lambda s: f"{s.index[0]:%Y-%m}" if s is not None and len(s) else "–"   # noqa: E731
     macro, extra = rd["macro"], rd["extra"]
     rows = [
-        ["Hourly candles (5 pairs)", "the strategies, portfolio, GARCH book", "2020-07 to 2025-06"],
+        ["Hourly candles (9 pairs, built from the 5-minute candles)", "the strategies, portfolio, GARCH book", "2015-01 to 2026-11"],
         ["5-minute candles, " + ", ".join(T.pair_name(p) for p in h["daily"]), "long history, realized volatility, "
          "15/30-minute GARCH bars, cointegration, the model's prices", f"{min(s.index[0] for s in h['daily'].values()):%Y-%m} on"],
         ["Policy rates (BIS, ECB)", "carry, cash interest, the carry feature", "2000 on"],

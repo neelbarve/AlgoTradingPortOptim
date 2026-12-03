@@ -5,7 +5,8 @@
 
 Longer candles hide the small wiggles, so fewer, bigger swings are left to pay the costs. Each pair gets the bar
 length where that trade-off worked best for each strategy (research/sharp_moves/study.py: picked on 2003-2012 data,
-checked on 2013-2019; the app's own periods start in 2020, so none of them was used to choose these).
+checked on 2013-2019; HKD and SGD from 2008-09; the app's own periods start in 2020, so none of them was used to
+choose these).
 
 Rules, on that pair's bars:
 - Swings are found like a trailing stop: an up-swing ends once a bar closes `rev`% below its highest close (the peak is
@@ -31,13 +32,18 @@ from .base import Strategy, carry_diff, register
 
 STOP_SCALES = (0.75, 1.0, 1.5)   # the app tunes this: each pair's stop % times the scale. Edit to try others.
 
-# Per pair: (bar hours, reversal %, sharp-move %, stop %), from research/sharp_moves/results/chosen.csv.
+# Per pair: (bar hours, reversal %, sharp-move %, stop %), from research/sharp_moves/results/chosen.csv. USDHKD
+# had no setting with 30 trades in the study (the peg keeps it inside about 1%), so it takes the mildest the study
+# tried and seldom trades.
 REVERSAL_SETTINGS = {
     "EURUSD": (36, 0.5, 1.5, 1.5),
     "GBPUSD": (16, 1.5, 2, 6),
     "AUDUSD": (36, 3, 4, 3),
     "USDCAD": (48, 1, 2, 2),
     "USDJPY": (72, 0.5, 1.5, 3),
+    "USDCHF": (6, 1, 3, 6),
+    "USDHKD": (24, 0.5, 1, 1.5),
+    "USDSGD": (96, 0.5, 1, 1.5),
     "EURJPY": (8, 1.5, 2, 2),
 }
 FOLLOW_SETTINGS = {
@@ -46,6 +52,9 @@ FOLLOW_SETTINGS = {
     "AUDUSD": (24, 1, 6, 1.5),
     "USDCAD": (12, 0.5, 2, 3),
     "USDJPY": (96, 0.5, 3, 1.5),
+    "USDCHF": (72, 1.5, 6, 3),
+    "USDHKD": (24, 0.5, 1, 1.5),
+    "USDSGD": (2, 0.5, 1.5, 4),
     "EURJPY": (24, 0.5, 4, 1.5),
 }
 BAR_OFFSET = pd.Timedelta(hours=22)   # bars start at 22:00 UTC, near the New York close, so a daily bar is a trading day

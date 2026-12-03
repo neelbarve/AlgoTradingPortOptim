@@ -122,6 +122,9 @@ def trade_spread(a: np.ndarray, b: np.ndarray, beta: float, z: np.ndarray, vol_a
             paid = cost(i)
             ret[i] -= paid
             pnl, peak, start = 0.0, 0.0, i
+    if pos:   # still open when the window ends: recorded without an exit cost, so callers see every holding
+        trades.append({"entry_i": start, "exit_i": n - 1, "side": pos, "pnl": pnl - paid, "cost": paid,
+                       "reason": "period end"})
     return ret, trades
 
 

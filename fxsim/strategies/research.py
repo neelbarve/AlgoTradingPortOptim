@@ -10,9 +10,8 @@ import pandas as pd
 from ..engine import run_backtest
 from ..history import daily_closes
 from ..rates import per_bar
-from .base import ENGINE_OPTIONS, SignalStrategy, Strategy, carry_diff, register
+from .base import PAIRS, ENGINE_OPTIONS, SignalStrategy, Strategy, carry_diff, register
 
-PAIRS = ("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY")
 MONTH = 21   # trading days
 
 
@@ -60,7 +59,7 @@ class CrossSection(Strategy):
 
     def positions(self, frames, params, rates) -> pd.DataFrame:
         s = self.scores(frames, params, rates).dropna(how="all")
-        k = max(1, round(s.shape[1] * 0.4))   # 2 of 5 pairs long, 2 short
+        k = max(1, round(s.shape[1] * 0.4))   # the top 40% of pairs long, the bottom 40% short
         rank = s.rank(axis=1, ascending=False)
         pos = (rank <= k).astype(float) - (rank > s.shape[1] - k).astype(float)
         return monthly(pos.where(s.notna(), 0.0))
@@ -72,7 +71,7 @@ class CrossSection(Strategy):
         return run_backtest(market, pair, sig, i0, i1, carry_diff_pct=carry_diff(pair, rates), **engine_kw)
 
 
-NOTE = (("Research strategies", "Daily closes before July 2020 come from the 5-minute files; decisions are monthly."),)
+NOTE = (("Research strategies", "Daily closes come from the 5-minute files; decisions are monthly."),)
 
 register(TimeSeriesMomentum(
     key="tsmom", name="Time-series momentum", short="TSMOM",

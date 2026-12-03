@@ -32,12 +32,13 @@ def returns_matrix(
     rates: dict,
     i0: int,
     i1: int,
+    grid=None,
     **engine_kwargs,
 ) -> pd.DataFrame:
-    """Hourly pooled returns: one column per parameter set in the strategy's grid."""
+    """Hourly pooled returns: one column per parameter set in `grid` (the strategy's own grid if None)."""
     strat = STRATEGIES[strategy_key]
     out = {}
-    for params in strat.grid:
+    for params in grid or strat.grid:
         pooled = np.zeros(i1 - i0)
         for pair in pairs:
             pooled += backtest_returns(market, frames, strategy_key, pair, params, rates, i0, i1, **engine_kwargs)
@@ -194,3 +195,42 @@ def tune(
     oos_score = _score(oos.to_numpy(), measure, cash_over(cash, R.index.isin(oos.index))) if len(oos) else float("nan")
     return {"labels": list(R.columns), "wf": wf, "oos": oos, "oos_score": oos_score, "folds": folds, "params": params,
             "suggested": pick["label"], "pick": pick, "kfold_suggested": suggest_from_kfold(params, measure)}
+
+
+def fast_slow(key: str) -> tuple[int, int] | None:
+    """Where a strategy's first fast and slow parameters sit in its parameter tuple, or None if it has none."""
+    names = [n.lower() for n in STRATEGIES[key].param_names]
+    f = next((i for i, n in enumerate(names) if "fast" in n), None)
+    s = next((i for i, n in enumerate(names) if "slow" in n), None)
+    return (f, s) if f is not None and s is not None else None
+
+
+def surface(market: Market, frames, key: str, pairs, rates: dict, i0: int, i1: int, at: tuple, *, measure: str,
+            embargo: int, ks=range(2, 11), points: int = 7, **engine_kwargs) -> dict:
+    """Mean test-fold score over a fast x slow grid finer than the tuning grid (each axis from half its smallest
+    tuned value to a quarter past its largest, evenly in log terms), the other parameters held at `at`, for each
+    number of folds in ks. z[k][i][j] is the score at slow[i], fast[j]; None where fast is not below slow."""
+    fi, si = fast_slow(key)
+    tuned = STRATEGIES[key].grid
+
+    def axis(i):
+        lo, hi = min(g[i] for g in tuned), max(g[i] for g in tuned)
+        return sorted({int(round(v)) for v in np.geomspace(max(lo / 2, 2), hi * 1.25, points)})
+
+    fast, slow = axis(fi), axis(si)
+    grid = []
+    for sv in slow:
+        for fv in fast:
+            if fv < sv:
+                g = list(at)
+                g[fi], g[si] = fv, sv
+                grid.append(tuple(g))
+    R = returns_matrix(market, frames, key, list(pairs), dict(rates), i0, i1, grid=grid, **engine_kwargs)
+    cash = (cash_rate(rates, len(market.index))[i0:i1], market.dt_years[i0:i1])
+    label = {(g[fi], g[si]): STRATEGIES[key].label(g) for g in grid}
+    z = {}
+    for k in ks:
+        score = kfold(R, measure, k, embargo, cash)[1].set_index("Parameters")["Mean test-fold score"]
+        z[k] = [[float(score[label[(fv, sv)]]) if (fv, sv) in label else None for fv in fast] for sv in slow]
+    names = STRATEGIES[key].param_names
+    return {"fast": fast, "slow": slow, "names": (names[fi], names[si]), "z": z, "at": (at[fi], at[si])}

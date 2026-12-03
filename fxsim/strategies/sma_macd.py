@@ -10,7 +10,7 @@ from itertools import product
 
 import numpy as np
 
-from .base import SignalStrategy, register
+from .base import PAIRS, SignalStrategy, register
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ SMA_MACD = register(SMAxMACD(
     grid=tuple((f, s, mf, ms, mg) for (f, s), (mf, ms, mg) in product(((20, 120), (40, 200)),
                                                                      ((12, 26, 9), (24, 52, 9), (24, 52, 18)))),
     default=(20, 120, 12, 26, 9),
-    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
+    pairs=PAIRS,
     notes=(("SMA x MACD", "Needs both crossovers to open a trade; either one turning closes it. Uses the shared "
             "trailing stop and costs."),),
     order=17,

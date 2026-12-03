@@ -44,7 +44,7 @@ def _code() -> str:
 
 def _data(kind: str) -> str:
     """The candle files and the rates file, and for study charts the studies' data too (names, sizes, times)."""
-    files = [p for p in data_dir().glob("*") if p.is_file()] + [rates_file()]
+    files = [p for p in [*data_dir().glob("*"), *data_dir().glob("5m/*")] if p.is_file()] + [rates_file()]
     if kind == "chart":
         files += [p for p in studies_dir().rglob("*") if p.is_file()]
     return repr(_stat(files))

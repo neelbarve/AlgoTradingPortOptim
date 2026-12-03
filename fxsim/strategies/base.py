@@ -20,6 +20,9 @@ from ..engine import BacktestResult, run_backtest
 
 REGISTRY: dict[str, "Strategy"] = {}
 
+# The nine pairs with 5-minute data; every strategy trades all of them.
+PAIRS = ("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "USDCHF", "USDHKD", "USDSGD", "EURJPY")
+
 # Options the shared engine understands; anything else passed to a signal strategy is ignored.
 ENGINE_OPTIONS = ("notional", "trail_pct", "target_pct", "commission_pct", "slip_vol_mult")
 

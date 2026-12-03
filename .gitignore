@@ -22,4 +22,4 @@ venv/
 /dist/
 
 # Zipped copy of the dataset, made to share it
-currencydata_raw.zip
+currencydata_raw*.zip

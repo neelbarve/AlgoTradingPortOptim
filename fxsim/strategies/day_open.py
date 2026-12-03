@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from ..engine import run_backtest
-from .base import ENGINE_OPTIONS, Strategy, carry_diff, register
+from .base import PAIRS, ENGINE_OPTIONS, Strategy, carry_diff, register
 
 
 def day_signal(frame: pd.DataFrame) -> np.ndarray:
@@ -46,7 +46,7 @@ register(DayOpenBands(
                  "23:00 UTC either way."),
     param_names=("take-profit %", "stop %"),
     grid=((0.5, 1.5), (0.75, 2.0), (1.0, 2.0), (1.0, 3.0), (1.5, 3.0)), default=(1.0, 3.0),
-    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
+    pairs=PAIRS,
     no_trade_hint="the model had no view on its days",
     notes=(("Day-open bands", "The stop is a trailing stop that starts at the stop band; trades close at 23:00 UTC."),),
     order=50, history=True))

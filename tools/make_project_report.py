@@ -149,6 +149,9 @@ S += [p("3. Timeline", H2), table([
                 "the architecture picture and this report."],
     ["3 Dec (later)", "5-minute files trimmed to 2015 – Nov 2026; the Improvements page and per-strategy settings removed: "
                       "strategies are picked on the Strategies menu and eight improvements are always on; ten steps on one line."],
+    ["3 Dec (latest)", "Hourly candles built from the 5-minute files for all nine pairs (2015 – Nov 2026); every strategy "
+                       "trades all nine; pairs trading became a strategy and the Pairs page went; the Tuning page draws "
+                       "fast × slow × K surfaces."],
 ], [1.1, 5.8])]
 
 # ---------------------------------------------------------------- data
@@ -157,12 +160,12 @@ S += [p("4. Data", H2),
         "log lives in the user's application data folder."),
       table([
           ["Source", "What", "Span", "Used for"],
-          ["Provided hourly candles", "EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY", "Jul 2020 – Jun 2025",
-           "the strategies, portfolio, GARCH book"],
-          ["HistData (free)", "5-minute candles: the five plus USD/CHF, USD/HKD, USD/SGD, EUR/JPY", "Jan 2015 – Nov 2026",
-           "long history, realized volatility, 15/30-minute bars, cointegration, the model"],
+          ["HistData (free)", "5-minute candles: EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, "
+           "EUR/JPY", "Jan 2015 – Nov 2026", "hourly candles for the strategies, portfolio and GARCH book; long history, "
+           "realized volatility, 15/30-minute bars, cointegration, the model"],
           ["FRED, Yahoo", "USD/CNY daily, USD/CNH hourly (no free 5-minute CNY)", "1981 on; 2024 on", "renminbi in the scan"],
-          ["BIS, ECB", "Policy rates for each currency, day by day", "2000 on", "carry, cash interest"],
+          ["BIS, ECB", "Policy rates for each currency, day by day (HKD the HKMA base rate; SGD has no policy rate and "
+           "takes the USD rate until a SORA series is added)", "2000 on", "carry, cash interest"],
           ["IMF, FRED", "CPI index for the 10 economies", "2000 on (HKD 2004, SGD 2005)", "inflation gap, value"],
           ["FRED calendar, ALFRED vintages", "When each US CPI was published (08:30 New York)", "2000 on",
            "CPI surprise timing, the CPI rebalance check"],
@@ -217,13 +220,15 @@ S += [p("7. Results so far", H2), table([
     ["What", "Result"],
     ["Original four (SMA, MACD, SMA × MACD, carry; 5 pairs)", "$100,000 → $128,806.34 (+28.81%), +18.5% a year, Sharpe "
      "0.83, max drawdown 11.25%, 230 trades, 37% won. USD/JPY gave 90% of the gain, interest on idle cash 10%."],
-    ["All ten strategies (the default)", "$100,000 → $84,564.12 (−15.44%), Sharpe −1.35, max drawdown 17.39%, 265 trades: "
-     "the added strategies qualify on 2023 and lose in the simulation."],
+    ["All eleven strategies on all nine pairs (the default)", "$100,000 → $82,412.54 (−17.59%), Sharpe −1.76, max drawdown "
+     "27.24%, 1,189 trades. USD/JPY and USD/CHF made money; EUR/JPY and AUD/USD lost most. (Ten strategies on five pairs "
+     "had been −15.44%.)"],
     ["GARCH book", "On the default run (30% band, 0.6% a day, hourly bars) −1.18%, Sharpe −1.04, as it now takes the "
      "strategy portfolio's side. Before that, as a book of its own, hourly bars did best of 15 min to 4 h (Sharpe 0.64)."],
     ["Pairs trading, walk-forward 2016–2026", "Weak cointegration. Default 1.25σ/2σ: +0.63% a year, Sharpe 0.26, t 1.01, "
      "834 trades over 20 spreads; 17 of 20 flagged for too many trades for their costs (over 4 round trips a month or "
-     "costs over half the gross). Not traded; kept as a feature."],
+     "costs over half the gross). Now also a strategy on the nine pairs' own prices (each quarter's spreads, legs netted "
+     "per pair), tuned on entry and stop z; the currency-level book stays a model feature."],
     ["Integrated signal model, out of sample 2017–2026", "Right 50.8% of the time on the 43% of days it has a view; after a 2 bp "
      "cost the daily return is negative (t −2.22). Weighs short-term reversal, cointegration pressure and momentum."],
     ["Volume-implied volatility", "Futures volume improves next-20-day volatility forecasts on USD/JPY, GBP/USD and AUD/USD "
@@ -231,8 +236,8 @@ S += [p("7. Results so far", H2), table([
     ["CPI rebalance check", "A check on the first bar after each US CPI release, now always on: on the original four "
      "it took $127,895.91 to $130,586.07 by itself (one period, so a hint rather than proof). The model filter and "
      "volume regime cut the USD/JPY positions that made most of the gain and were scrapped."],
-    ["Day-open bands", "Trades on all five pairs (60–225 trades each in the simulation); tuning picked a 0.5% take-profit "
-                       "and a 1.5% stop."],
+    ["Day-open bands", "Trades on every pair; on five pairs it made 60–225 trades each in the simulation, and tuning "
+                       "picked a 0.5% take-profit and a 1.5% stop."],
     ["News engine", "First day: about 460 articles from 8 feeds and GDELT; top words dollar, rate, usd, bank. Mentions and "
                     "tone enter the model once enough days are logged."],
 ], [2.2, 4.7])]
@@ -311,12 +316,13 @@ S += [table([["When", "Idea or request", "Status"]] + [[d, t, status(s)] for d, 
 # ---------------------------------------------------------------- next
 S += [p("10. What is still open", H2)] + bullets([
     "<b>Tune the day-open bands and the pairs thresholds</b> (the request said the 1% / 3% and 1.25σ / 2σ were starting "
-    "numbers). Both are on the app: day-open's grid in its settings, pairs on the Pairs page.",
+    "numbers). Both are tuned on the app's Tuning page now, pairs trading as a strategy.",
     "<b>Nelstein2</b> (2-hour trend reversal with 5-minute entries inside a band, sized by volatility): summarized and "
     "studied, not yet a strategy block.",
     "<b>Co-movement in the optimizer</b>: one daily clock and a covariance matrix across strategy–pairs (open item P4/P6).",
-    "<b>Diversification</b>: the default gain comes from USD/JPY; the new pairs (CHF, HKD, SGD) have long history but no "
-    "hourly strategy runs yet, since the strategies trade the five provided hourly files.",
+    "<b>Diversification</b>: every strategy now trades all nine pairs, but most of the gain still comes from USD/JPY; "
+    "trend strategies lose on the HKD peg, where costs outweigh the moves.",
+    "<b>A SORA series for SGD</b>: no free source could be fetched, so SGD takes the USD rate for now.",
     "<b>News history</b>: the model gets news features only once the engine has logged enough days; a historical news "
     "source would make them usable at once.",
     "<b>Open course decisions</b> D4–D8 and D10–D12 (Austin's log), and the margin-breach report that nothing produces yet.",

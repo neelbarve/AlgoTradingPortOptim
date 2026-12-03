@@ -249,7 +249,7 @@ def tradeoff_bubbles():
 def heatmap_bar_length():
     """Median Sharpe of every setting, by pair and candle length, in the check years; buttons switch the side."""
     b = _csv("by_bar_length.csv")
-    pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(b.pair)]
+    pairs = [p for p in T.PAIR_ORDER if p in set(b.pair)]
     fig = go.Figure()
     for k, side in enumerate(("follow", "reversal")):
         g = b[b.side == side].pivot(index="pair", columns="hours", values="median_check_sharpe").reindex(pairs)
@@ -273,7 +273,7 @@ def stop_lines():
     s = _csv("stop_sensitivity.csv")
     fig, vis = go.Figure(), []
     for side in ("follow", "reversal"):
-        for p in [q for q in T.PAIR_ORDER + ["EURJPY"] if q in set(s.pair)]:
+        for p in [q for q in T.PAIR_ORDER if q in set(s.pair)]:
             g = s[(s.side == side) & (s.pair == p)].sort_values("stop_%")
             chosen = g["chosen"].astype(bool)
             fig.add_scatter(x=g["stop_%"], y=g["pick_sharpe"], mode="lines+markers", name=T.pair_name(p),
@@ -294,7 +294,7 @@ def surface_thresholds():
     """3-D: Sharpe over the reversal size and the sharp-move size (follow), one pair at a time."""
     from scipy.interpolate import griddata
     s = _csv("surface.csv")
-    pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(s.pair)]
+    pairs = [p for p in T.PAIR_ORDER if p in set(s.pair)]
     fig = go.Figure()
     # The tested settings are a coarse, uneven grid (20 points), so the surface is a smooth cubic through them on a
     # fine grid; the tested points themselves are the dots on it.
@@ -559,7 +559,7 @@ def candles_trades():
 def parallel_grid():
     """Every follow setting tried: drag along an axis to filter, e.g. only the settings that made money after 2012."""
     g = _csv("grid_follow.csv")
-    pairs = [p for p in T.PAIR_ORDER + ["EURJPY"] if p in set(g.pair)]
+    pairs = [p for p in T.PAIR_ORDER if p in set(g.pair)]
     fig = go.Figure(go.Parcoords(
         line=dict(color=g.check_sharpe, colorscale=[[0, T.LOSS], [0.5, T.GRID], [1, T.GAIN]], cmid=0,
                   showscale=True, colorbar=dict(title=dict(text="Sharpe<br>2013-19", font=dict(color=T.INK2)),

@@ -7,8 +7,8 @@ repository, so a run never goes online.
 
 On the bar clock, each bar carries the rate in effect when it opens. Carry and cash interest for the
 time between two bars accrue at the earlier bar's rate, so a weekend accrues at Friday's rate. Before
-a currency's first listed date its first rate applies. A currency the file doesn't list counts at 0%
-(the app's Data page says so).
+a currency's first listed date its first rate applies. A currency in PROXIES takes another's rates while the file
+doesn't list it; any other currency the file doesn't list counts at 0% (the app's Data page says so).
 
 Results are in USD, so idle cash earns the USD rate (cash_rate).
 """
@@ -36,7 +36,19 @@ SOURCES = {
     "CAD": ("Bank of Canada", "target for the overnight rate", "BIS"),
     "SEK": ("Sveriges Riksbank", "policy rate", "BIS"),
     "NOK": ("Norges Bank", "policy rate", "BIS"),
+    "HKD": ("Hong Kong Monetary Authority", "base rate (follows the Fed under the peg)", "BIS"),
+    "SGD": ("Monetary Authority of Singapore", "no policy rate (it steers the exchange rate); the USD rate stands in "
+            "until a SORA series is added", "USD rate"),
 }
+# shortcut: no free source for SORA could be fetched; SGD takes the USD rate (carry near zero, where SORA has run about
+# 1 to 2 points under it). Add SGD rows to the rates file and this stops applying.
+PROXIES = {"SGD": "USD"}
+
+
+def changes_of(changes: pd.DataFrame, c: str) -> pd.DataFrame:
+    """A currency's rate changes: its own, else those of the currency standing in for it (PROXIES)."""
+    g = changes[changes["currency"] == c]
+    return changes[changes["currency"] == PROXIES[c]] if g.empty and c in PROXIES else g
 
 
 def load_changes(path: Path = RATES_FILE) -> pd.DataFrame:
@@ -55,7 +67,7 @@ def on_clock(changes: pd.DataFrame, index: pd.DatetimeIndex, currencies) -> dict
     t = index.to_numpy()
     out = {}
     for c in currencies:
-        g = changes[changes["currency"] == c]
+        g = changes_of(changes, c)
         if g.empty:
             out[c] = np.zeros(len(index))
             continue

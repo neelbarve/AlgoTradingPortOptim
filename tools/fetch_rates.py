@@ -24,7 +24,7 @@ from fxsim.rates import RATES_FILE, SOURCES  # noqa: E402
 START = "2000-01-01"       # the file starts here, with the rate in effect that day
 FETCH_FROM = "1999-01-01"  # earlier, so that rate is known even when the first is a holiday
 BIS_AREA = {"USD": "US", "GBP": "GB", "JPY": "JP", "CHF": "CH", "AUD": "AU", "NZD": "NZ", "CAD": "CA", "SEK": "SE",
-            "NOK": "NO"}
+            "NOK": "NO", "HKD": "HK"}
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{areas}/all?startPeriod={start}&detail=dataonly&format=csv"
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?startPeriod={start}&format=csvdata"
 

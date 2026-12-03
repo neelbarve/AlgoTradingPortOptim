@@ -11,7 +11,7 @@ from itertools import product
 
 import numpy as np
 
-from .base import SignalStrategy, register
+from .base import PAIRS, SignalStrategy, register
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ MACD = register(MACDCrossover(
     param_names=("fast", "slow", "signal"),
     grid=tuple((f, s, g) for f, s, g in product((12, 24, 48), (26, 52, 104), (9, 18)) if f < s),
     default=(12, 26, 9),
-    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
+    pairs=PAIRS,
     notes=(("MACD", "Exponential averages computed from closes only (no look-ahead); flat until the "
             "averages have warmed up. Uses the shared trailing stop and costs."),),
     order=15,

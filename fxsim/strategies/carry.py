@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..rates import per_bar
-from .base import SignalStrategy, carry_diff, register
+from .base import PAIRS, SignalStrategy, carry_diff, register
 
 CARRY_MIN_DIFF = 0.5   # smallest rate gap (percentage points) worth trading
 
@@ -37,7 +37,7 @@ CARRY = register(CarryTrade(
     param_names=("trend",),
     grid=((50,), (100,), (200,), (400,)),
     default=(200,),
-    pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
+    pairs=PAIRS,
     no_trade_hint=f"the interest-rate gap stayed under {CARRY_MIN_DIFF} percentage points",
     notes=(("Carry trade", "The trend filter that splits carry into separate trades is a placeholder rule."),),
     order=20,

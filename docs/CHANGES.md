@@ -2347,3 +2347,44 @@ these numbers as they are.
   with "your choice" and kept both; the Strategies page still showed the three ticked. Every page loaded without an
   error; the GARCH book filled in with the improvements on; Signals and Pairs rebuilt on the 2015 files. pyflakes is
   clean apart from the registration import. The exe was rebuilt and run on a test port.
+
+### 43. Nine pairs everywhere, pairs trading as a strategy, fast × slow × K surfaces
+
+- **Why.** Neel: the Pairs tab is a strategy, so move it to Strategy trades; have all nine currency pairs in the
+  Settings list and every strategy trade them, uniformly on every tab; on Tuning, model fast vs slow vs k (k-fold) as
+  a dynamic 3-D surface for each strategy. His choices: a real strategy only (no separate spread page); hourly bars
+  from the 5-minute files for all nine; fetch rate proxies for HKD and SGD; fast × slow → score with a K slider.
+- **Data.** The hourly candles are now built from the 5-minute files (`fxsim.data.from_five_minutes`: first open,
+  highest high, lowest low, last close, summed volume per hour), so all nine pairs share one source from 1 Jan 2015
+  to 1 Nov 2026: about 72,800 hours each, 71,631 after alignment. A pair with only a 1-hour file still loads from it.
+  Checked against the provided hourly files: median difference 0 pips, same timestamps. The disk cache now also keys
+  on the 5-minute files.
+- **Rates.** HKD added (the HKMA base rate, from the BIS; 144 changes). Singapore has no policy rate, and no SORA
+  series could be fetched (FRED has none, the MAS API is retired, the IMF has no SGP series), so SGD takes the USD rate
+  for now (`fxsim.rates.PROXIES`; the Data page shows "USD rate" as its source). With 0% it would have shown USD/SGD
+  carrying the whole USD rate.
+- **Every strategy trades all nine** (`fxsim.strategies.base.PAIRS`). The sharp-move study ran on USD/CHF (picked on
+  2003–2012, checked on 2013–2019) and USD/HKD, USD/SGD (from 2008-09) on their full HistData history, each pair on its
+  own clock (`research/sharp_moves/study.py FOLDER PAIR ...`); the original six picks are unchanged. USD/HKD had no
+  setting with 30 trades (the peg), so it takes the mildest setting tried and seldom trades. The research strategies'
+  ranking now takes the top and bottom 40% of the nine. Pair and currency colours cover nine (the ninth takes the
+  secondary ink).
+- **Pairs trading is a strategy** (`fxsim/strategies/pairs.py`, on the Strategies menu, tuned, estimated and sized
+  like the rest). Each calendar quarter every two of the nine pairs are tested for cointegration on the previous 12
+  months of daily log closes; the qualifying spreads trade for the quarter by `fxsim.pairs_trading.trade_spread`, and
+  each spread's legs (+1/(1+|β|) of A, −β/(1+|β|) of B) are netted per pair: the pair holds the sign, and a leg under
+  0.2 of a unit is not traded. Grid: entry z 1.0, 1.25, 1.5 × stop z 2 or 3. The quarter's scan is cached, so after
+  the first parameter set (about 40 s) each takes about a second. `trade_spread` now records a spread still open at
+  the window's end. The Pairs page is gone; the currency-level book still feeds the model's cointegration pressure.
+- **Tuning surfaces.** Under the strategy cards, one 3-D surface per strategy with a fast and a slow length (SMA,
+  MACD, SMA x MACD): the mean test-fold score over a 7 × 7 grid finer than tuning's (each axis from half the smallest
+  tuned value to 1.25× the largest, log-spaced; fast ≥ slow left out), the other parameters at the frozen set, one
+  frame per K from 2 to 10 folds with play and a slider; the dot is the frozen set (`fxsim.tuning.surface`,
+  `compute.surfaces`, kept on disk; a few minutes the first time). Red is below zero, green above.
+- **Effect on results.** Default run (all eleven strategies, nine pairs): $100,000.00 → $82,412.54 (−17.59%), Sharpe
+  −1.76, max drawdown 27.24%, 1,189 trades (was −15.44%, 265 trades on five pairs). USD/CHF (+$4,490) and USD/JPY
+  (+$2,712) made money; EUR/JPY (−$13,921) and AUD/USD (−$5,035) lost most; USD/HKD was not traded. Trend strategies
+  score far below zero in tuning once USD/HKD is pooled in: on the peg, costs outweigh the moves.
+- **How it was checked.** In the app: the default run on nine pairs; Tuning showed the three surfaces and the K slider
+  moved them (2 → 8 folds); Strategy trades listed Pairs trading with trades on seven of the nine pairs; Settings
+  listed nine pairs; every page loaded without an error, and the nav no longer has Pairs.

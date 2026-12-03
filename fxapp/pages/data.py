@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from dash import html
 
-from fxsim.rates import SOURCES
+from fxsim.rates import SOURCES, changes_of
 
 from .. import compute
 from .. import theme as T
@@ -18,7 +18,7 @@ def rates_card(md, mk):
     for c, path in rates.items():
         daily = pd.Series(path, index=mk.index).resample("1D").last().dropna()
         series.append({"name": c, "x": daily.index, "y": daily.values, "color": T.ccy_color(c), "step": True})
-        g = changes[changes["currency"] == c]
+        g = changes_of(changes, c)
         inside = g[(g["from"] > t0) & (g["from"] <= t1)]
         bank, used, source = SOURCES.get(c, ("", "", ""))
         listed = not g.empty

@@ -13,7 +13,9 @@ The next step is yours: building strategies on top of this. Start with
   - Run it with `python run_fxapp.py`, or build `dist/FXPortfolio/FXPortfolio.exe`.
   - The Streamlit page is gone. So are Nelstein1, its robustness study and the seasonality
     models. All of it is in the git history (last in commit `1d6c8f1`).
-- **The default run** is SMA, MACD, SMA x MACD and Carry on the five pairs, with the real
+- **Latest default run** (entry 43): all eleven strategies on all nine pairs, $100,000.00 →
+  $82,412.54 (−17.59%), Sharpe −1.76, max drawdown 27.24%, 1,189 trades.
+- **The original default run** was SMA, MACD, SMA x MACD and Carry on the five pairs, with the real
   policy rates (entry 34):
   - $127,895.91 (+27.90%), Sharpe 0.77, max drawdown 11.18%;
   - 242 trades, 607 fills, $14,144.17 in costs.
@@ -47,9 +49,10 @@ strategies; the last row is the desktop app's default (three strategies).
 ## Code changes that matter when building strategies
 
 - **Pairs.** There is no list of pairs.
-  - Every `<PAIR>_1h_*.csv` file in `currencydata_raw/` is a pair, and its currencies are read
-    from its six-letter name (`fxsim.data.currencies`).
-  - `config.PAIRS` is gone, and EUR/JPY was dropped.
+  - Every 5-minute file in `currencydata_raw/5m` (or `<PAIR>_1h_*.csv` file) is a pair, and its
+    currencies are read from its six-letter name (`fxsim.data.currencies`). The hourly candles are
+    built from the 5-minute files: nine pairs, 2015 to Nov 2026 (entry 43).
+  - Every strategy trades `fxsim.strategies.base.PAIRS`, all nine.
   - `load_available()` now returns just the frames.
 - **Strategies list their pairs.** `pairs=` is a required field of `register(...)`. The app runs
   a strategy on the pairs it lists that have data and are selected in Settings.
@@ -107,7 +110,7 @@ strategies; the last row is the desktop app's default (three strategies).
   this run's numbers.
 - **Studies** has the Seasonality and What Moves FX write-ups (markdown in `fxapp/studies/`).
 - **Light | Dark** switch in the header.
-- **Data.** The candle files are not in the repo: your five go in `currencydata_raw/` as before.
+- **Data.** The candle files are not in the repo: the nine 5-minute files go in `currencydata_raw/5m`.
   The policy rates are in the repo, in `ratesdata/`.
 
 ## Open items worth knowing

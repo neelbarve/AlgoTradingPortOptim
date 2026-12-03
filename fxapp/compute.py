@@ -18,6 +18,7 @@ import fxsim.strategies.sma  # noqa: F401
 import fxsim.strategies.sharp_moves  # noqa: F401
 import fxsim.strategies.research  # noqa: F401
 import fxsim.strategies.day_open  # noqa: F401
+import fxsim.strategies.pairs  # noqa: F401
 from fxsim.data import align, build_market, currencies, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
@@ -27,6 +28,7 @@ from fxsim.rates import accrued, cash_rate, load_changes, mean_rate, on_clock
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
+from fxsim.tuning import fast_slow, surface
 from fxsim import history as H
 from fxsim import macro as M
 from fxsim import research_data as RD
@@ -630,3 +632,21 @@ def validation(run: Run) -> list[dict]:
                 rows.append({"key": k, "label": strat.label(g), "picked": strat.label(g) == r["frozen"][k][0], "pnl": pnl})
         return rows
     return _cached(run, "validation", make)
+
+
+def surfaces(run: Run) -> dict:
+    """For each strategy of the run with a fast and a slow parameter: the mean test-fold score over a finer fast x
+    slow grid than tuning's, for 2 to 10 folds, the other parameters at the frozen set (fxsim.tuning.surface). About
+    a minute the first time, then kept on disk."""
+    def make():
+        value = cache.load("surface", run.key)
+        if value is None:
+            r, md, s = run.result, market(), run.settings
+            i0, i1 = md["market"].window(*r["ranges"]["tune"])
+            ts = S.tuning(s)
+            value = {k: surface(md["market"], md["frames"], k, r["pairs_of"][k], dict(r["rates"]), i0, i1, r["frozen"][k][1],
+                                measure=ts.measure, embargo=ts.embargo, **r["ex"].kwargs())
+                     for k in r["keys"] if fast_slow(k)}
+            cache.save("surface", run.key, value)
+        return value
+    return _cached(run, "surface", make)
