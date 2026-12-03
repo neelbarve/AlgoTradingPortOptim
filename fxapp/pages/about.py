@@ -4,7 +4,7 @@ Everything is written from the current settings, so the page always describes th
 other pages.
 """
 import numpy as np
-from dash import dcc, html
+from dash import dcc, get_asset_url, html
 
 from .. import compute
 from .. import diagrams as D
@@ -24,6 +24,36 @@ def _section(id_, title, *children):
 def _diagram(svg: str) -> dcc.Markdown:
     """An SVG from diagrams.py, inline so the page's theme colours reach it."""
     return dcc.Markdown(svg, dangerously_allow_html=True, className="diagram")
+
+
+# The project on one picture (drawn by the project's architecture tool), with a line per layer.
+LAYERS = [
+    ["Data", "Hourly candles from 2015 (9 pairs), with the data source's missing hours drawn in; days end at the New "
+             "York close; policy rates, CPI for 10 economies with US release times, VIX, CME futures volume, live news "
+             "(8 feeds and GDELT)"],
+    ["Feature store", "Momentum, reversal, carry, inflation gap, CPI surprise, VIX, volume-implied volatility, "
+                      "cointegration pressure, news mentions and tone: one daily row per pair, known before the day"],
+    ["Models", "Walk-forward signal model (daily bias), GARCH per pair (volatility, correlations), HAR volume-implied "
+               "volatility, Engle-Granger cointegration"],
+    ["Strategies", "SMA, MACD, carry, SMA × MACD, sharp moves, time-series momentum, carry-momentum ranking, value, "
+                   "day-open bands, pairs trading"],
+    ["Portfolio and risk", "Tuning then freezing, estimation, the optimizer's sizing, rebalancing checks (clock and "
+                           "each US CPI), the GARCH book, stress tests"],
+    ["Execution", "Spread and slippage costs, commission, trailing stops and take-profits, rollover interest, "
+                  "margin and leverage limits"],
+    ["Outputs", "The Dash app"],
+]
+REBALANCE_MATH = "**When.** A check falls every $h$ hours of clock time (now <<h>>). It acts only if, since the previous check, a signal opened or closed or leverage drifted above the cap; otherwise nothing trades. Exits, stops and take-profits never wait for a check.\n\n**What it weighs.** The open signals $i$ of strategy–pairs whose estimate is above zero, each with\n\n- $\\mu_i$: expected return per trade, after costs and the cash its margin gives up; $\\sigma_i$: standard deviation per trade; $d_i$: downside deviation per trade\n- $E_{c,i}$: its exposure to each non-USD currency $c$: $+1$ long, $-1$ short, $0$ otherwise\n\nOn one pair only the side with the higher $\\mu$ may be held. Weights are notional ÷ equity, $w_i \\ge 0$, and trades are treated as independent:\n\n$$R(w) = \\sum_i w_i \\mu_i, \\qquad S(w) = \\sqrt{\\sum_i w_i^2 \\sigma_i^2}$$\n\nwith the limits $\\sum_i w_i \\le L$ and $\\left|\\sum_i E_{c,i}\\, w_i\\right| \\le X$ for every currency (now $L$ = <<L>>, $X$ = <<X>>).\n\n**The objective** (now: <<objective>>).\n\n- Best Sharpe, $\\max R/S$: with independent trades the best mix is $x_i = \\mu_i / \\sigma_i^2$, scaled as far as the limits allow: $w = k\\,x$, $\\; k = \\min\\!\\left(L \\big/ \\sum_i x_i,\\; X \\big/ \\max_c \\left|\\sum_i E_{c,i}\\, x_i\\right|\\right)$.\n- Best Sortino: the same with $x_i = \\mu_i / d_i^2$.\n- Highest expected return: $\\max_w R(w)$ within the limits, a linear program: the cap goes to the best signals, as far as the currency limit lets each go.\n- Most reward under a risk cap: $\\max_w R(w) - \\sum_i s_i \\left|w_i - w_i^0\\right|$ subject to $S(w) \\le \\rho$ and the limits, where $w^0$ is what is held and $s_i$ the slippage per unit resized (a new position's entry cost is already in $\\mu_i$).\n- Least risk above a reward floor: $\\min_w S(w)$ subject to $R(w) - \\text{cost} \\ge r_{\\min}$ and the limits; if nothing reaches the floor, the positions are kept and the check is flagged.\n\n**Trading the weights.** With equity $V$, signal $i$'s target notional is $w_i V$. A held position is left alone when $\\left|w_i V - n_i\\right| < m\\,V$, $n_i$ being its notional now (now $m$ = <<m>>% of equity). The changes on one pair net into a single order, whose commission and slippage are shared among the signals that changed.\n\n**Between checks.** <<between>>"
+
+
+def _rebalance_math(s, objective) -> dcc.Markdown:
+    between = ("Capital freed by exits buys new signals at the next bar's open, shared in proportion to "
+               r"$\mu_i / \sigma_i^2$ within the same limits; the next check re-optimizes everything."
+               if s["enter_between"] else "Every new signal waits for the next check.")
+    body = (REBALANCE_MATH.replace("<<h>>", T.hours(s["rebalance_hours"])).replace("<<L>>", f"{s['leverage_cap']:g}")
+            .replace("<<X>>", f"{s['expo_cap']:g}").replace("<<m>>", f"{s['min_trade_pct']:g}")
+            .replace("<<objective>>", objective[0].lower() + objective[1:]).replace("<<between>>", between))
+    return dcc.Markdown(body, mathjax=True, className="markdown")
 
 
 def layout(run, s):
@@ -130,7 +160,8 @@ def layout(run, s):
              "at its own fill, with the leverage cap split equally among the signals open and reset whenever one opens or "
              "closes ", formula("blind_book", ctx), "."]]),
     ]
-    toc = [("what", "What this is"), ("settings", "Your current settings"), ("how", "How it works"), ("rules", "The rules")]
+    toc = [("what", "What this is"), ("glance", "The project at a glance"), ("settings", "Your current settings"),
+           ("how", "How it works"), ("rebalancing", "Rebalancing, in symbols"), ("rules", "The rules")]
     return html.Div(className="page about", children=[
         html.Nav([html.Span("On this page", className="toc-head")] + [html.A(t, href=f"#{i}") for i, t in toc],
                  className="toc", **{"aria-label": "On this page"}),
@@ -140,6 +171,12 @@ def layout(run, s):
                             "the 1-hour timeframe. Every open trade is treated as a portfolio asset, and a leveraged margin account "
                             "decides how much of each to hold.", className="lead"),
                      html.Div(founders, className="founders"), html.P(AFFILIATION, className="note")),
+            _section("glance", "The project at a glance",
+                     html.P("Data at the bottom, every layer reading the one below, the app at the top.", className="note"),
+                     html.Img(src=get_asset_url("architecture.png"), alt="Layered diagram of the project, from data to the app",
+                              style={"width": "100%", "height": "auto"}),
+                     html.Table([html.Tbody([html.Tr([html.Th(a, scope="row"), html.Td(b)]) for a, b in LAYERS])],
+                                className="table layers")),
             _section("settings", "Your current settings",
                      html.Dl([x for k, v in settings_rows for x in (html.Dt(k), html.Dd(v))], className="facts"),
                      dcc.Link("Change in Settings", href="/settings")),
@@ -150,6 +187,10 @@ def layout(run, s):
                      _diagram(D.loop(s)),
                      html.P("Diamonds are questions; follow yes or no. Exits and stop-losses never wait for a rebalance check.",
                             className="note")),
+            _section("rebalancing", "Rebalancing, in symbols",
+                     html.P("How a check turns the open signals into positions. The symbols stand for your current "
+                            "settings, shown beside them.", className="note"),
+                     _rebalance_math(s, objective)),
             _section("rules", "The rules, in the order a trade lives",
                      html.P("Each rule is stated once. Numbers follow your current settings.", className="note"),
                      *[html.Div([html.H3(t), html.Ul([html.Li(x) for x in items])], className="rule-group") for t, items in rules]),

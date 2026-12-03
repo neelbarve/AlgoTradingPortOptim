@@ -36,13 +36,14 @@ LAYERS = [
     ("Outputs", "what you look at", "#52514e",
      ["Dash app"]),
 ]
+# How the system works, not what one run made: results change with the settings, so they live in the app.
 FINDINGS = [
-    "All eleven strategies on all nine pairs: -21.1% on unseen Jan 2024 to Jun 2025, Sharpe -1.88",
-    "GARCH book sizes the strategies' side: t errors, monthly refit, DCC, shrunk means",
-    "Pairs trading is now a strategy: each quarter's cointegrated spreads, netted per pair",
-    "Signal model: 50.8% right on days with a view (2017 on), no edge after costs yet",
-    "Volume adds to volatility forecasts on 3 of 4 pairs; tracks EVZ (0.66)",
-    "News engine: live keywords now, a model feature once history builds",
+    "Three periods that never overlap: tune, then estimate, then trade on data neither has seen",
+    "Every model is fitted on the past only; nothing after its own period is used",
+    "Only strategy-pairs whose estimate is above zero send signals to the portfolio",
+    "The optimizer sizes open signals within the leverage and currency caps, at each check",
+    "Every fill pays commission and slippage; positions earn carry, idle cash the USD rate",
+    "Stress tests replay past crises and hypothetical shocks on the same portfolio",
 ]
 
 W, D, T, GAP = 15.0, 4.6, 0.62, 2.55       # slab width, depth, thickness, step between slabs
@@ -104,7 +105,7 @@ def main():
     ax.text(x_title, y_title - 0.25, "Nine pairs, hourly from 2015 · simulated trading with realistic costs · "
             "every model fitted walk-forward", fontsize=13, color="#52514e")
     fx, fy = P(W + 6.2, 0, top_z + T)
-    ax.text(fx, fy + 0.2, "Headline findings", fontsize=14, fontweight="bold", color="#0b0b0b")
+    ax.text(fx, fy + 0.2, "How it works", fontsize=14, fontweight="bold", color="#0b0b0b")
     for k, line in enumerate(FINDINGS):
         ax.text(fx, fy - 0.8 - k * 1.55, "•  " + textwrap.fill(line, 46, subsequent_indent="    "), fontsize=11.5,
                 color="#2c2c2a", va="top", linespacing=1.3)

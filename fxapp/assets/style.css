@@ -306,3 +306,4 @@ details.details[open] > summary { margin-bottom: 10px; }
 /* Further directions */
 .bullets { margin: 4px 0 14px; padding-left: 20px; line-height: 1.55; }
 .bullets li { margin: 4px 0; }
+.table.layers th { white-space: nowrap; text-align: left; vertical-align: top; padding-right: 16px; }

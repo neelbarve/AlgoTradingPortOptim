@@ -2554,3 +2554,24 @@ these numbers as they are.
 - **How it was checked.** On the default run: the Stress test result with no shock and with a scenario, the Further
   directions page directly and through the router, and the cost table (e.g. Value holds about 837 hours a trade: 47.7
   bp at 5% a year; Day-open bands 21 hours: 1.2 bp). The redrawn picture was looked at.
+
+### 49. Rebalancing in symbols on About; the Architecture tab merged into About
+
+- **Why.** Austin: "write in a bit mathematically oriented way about how the rebalancing works and put it in about,
+  then merge the architecture tab into the about tab smartly, keep in mind wording choices and findings should be
+  independent of settings which may change P&L outcomes".
+- **About, "Rebalancing, in symbols".** When a check acts; what it weighs (each open signal's μ, σ, downside deviation
+  and currency exposures); the reward R(w) = Σ wᵢμᵢ, the risk S(w) = √Σ wᵢ²σᵢ² and the limits Σ wᵢ ≤ L,
+  |Σ E_c,i wᵢ| ≤ X; each objective's solution (best Sharpe xᵢ = μᵢ/σᵢ² scaled by k = min(L/Σxᵢ, X/max|Ex|), best
+  Sortino with dᵢ, highest return as a linear program, the risk-capped and reward-floor programs with the resizing cost);
+  the minimum-trade rule |wᵢV − nᵢ| < mV and the net order per pair; and entries between checks. Drawn with MathJax.
+  The symbols stand for the current settings, whose values are shown beside them; nothing quotes a result.
+- **About, "The project at a glance".** The Architecture tab's picture and layer table, as the page's second section;
+  the tab is gone (its old address opens the Overview).
+- **The picture.** Its side panel, "Headline findings", quoted one run's results (return, Sharpe, hit rates) that
+  change with the settings; it is now "How it works": six statements about how the system is built (periods that
+  never overlap, models fitted on the past only, only positive estimates trade, sizing within the caps, costs and
+  carry, stress tests).
+- **Effect on results.** None.
+- **How it was checked.** About renders with the picture and the formulas, the tabs list no Architecture, and the old
+  address falls back to the Overview; the redrawn picture was looked at.
