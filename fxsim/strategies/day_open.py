@@ -50,4 +50,4 @@ register(DayOpenBands(
     pairs=("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY"),
     no_trade_hint="the model had no view on its days",
     notes=(("Day-open bands", "The stop is a trailing stop that starts at the stop band; trades close at 23:00 UTC."),),
-    order=50, on_by_default=False, history=True))
+    order=50, history=True))

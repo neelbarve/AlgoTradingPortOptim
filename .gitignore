@@ -20,3 +20,7 @@ venv/
 # Desktop app build output (python -m PyInstaller --noconfirm FXPortfolio.spec)
 /build/
 /dist/
+.venv-build/
+
+# Zipped copy of the dataset, made to share it
+currencydata_raw.zip

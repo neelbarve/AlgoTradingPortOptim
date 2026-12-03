@@ -2254,3 +2254,43 @@ these numbers as they are.
   - `fxsim.strategies.research` and `fxsim.strategies.day_open` are listed as hidden imports.
 - **Effect on results.** None. The app folder is 1.3 GB, almost all of it the 5-minute files.
 - **How it was checked.** The rebuilt exe started on a test port and served Home and the GARCH book page.
+
+### 39. Every strategy on by default; a Strategies menu; money-making names written upwards on Estimation
+
+- **Why.** Neel: set the default to all the strategies enabled, add a Strategies button next to Settings and About to
+  select and deselect them, and write the names of the strategies that make money vertically on Estimation.
+- **Default.** The `on_by_default` field is gone: `settings.normalize` starts with every registered strategy (SMA, MACD,
+  SMA x MACD, Carry, both sharp-move strategies, time-series momentum, the carry-momentum ranking, value and
+  day-open bands). The strategy guide, README and the sharp-move docstring say so.
+- **Strategies menu** (`fxapp/pages/strategies_page.py`, between Settings and About). One checklist of the strategies
+  with their descriptions, All and None buttons, and "Run with these strategies", which keeps every other setting and
+  opens the Overview. With nothing ticked it does nothing.
+- **Estimation.** The strategy–pairs above zero are named by an upright label above their point instead of text to the
+  right, so names of points close together no longer run into each other; the chart is 520 px tall.
+- **Run time.** The progress and Settings texts now say a run takes a few minutes the first time each day (the long
+  history and the feature store load), then about a minute.
+- **FXPortfolio.spec.** Also excludes torch, torchvision, torchaudio, tensorflow, keras, onnxruntime, h5py, tables, botocore, boto3 and sklearn. On a machine that has them installed, optional imports in pandas and scipy pulled them in, and the build was still analysing after 11 minutes. The app uses none of them.
+- **Effect on results.** The default run is now $100,000.00 → $82,898.80 (−17.10%), Sharpe −1.44, max drawdown 19.15%,
+  273 trades. 13 strategy–pairs get money in the 2023 estimates (was 2), and the new ones lose in the simulation. The
+  earlier default (SMA, MACD, SMA x MACD, Carry) is one click away on the Strategies page and still gives +27.90%.
+- **How it was checked.** In the app: the menu shows Settings, Strategies, About; all 10 strategies start ticked; None
+  and All work; the default run finished with all 10; Estimation shows the 13 names upright. The exe was rebuilt.
+
+### 40. A build script with a clean environment; unused libraries kept out of the exe
+
+- **Why.** Neel: the 1-minute data is removed; get rid of any unused library in the build, and write a build script
+  someone else can run. On a machine with many packages (PyTorch, Jupyter, Qiskit and so on) PyInstaller followed
+  optional imports in pandas, scipy and plotly into them, and a build ran past 15 minutes.
+- **`tools/build_exe.py`.** Makes `.venv-build/` (git-ignored) with only `requirements-build.txt`: the app's packages
+  (numpy, pandas, scipy, plotly, dash, pywebview, arch, statsmodels) and PyInstaller. Then runs
+  `PyInstaller --noconfirm --clean FXPortfolio.spec` from it and prints the exe's path and the folder's size. Later
+  builds reuse the environment; `--fresh` makes it again. It notes missing data folders instead of failing.
+- **FXPortfolio.spec.** The excludes list now covers 72 packages the app never imports, grouped: GUI toolkits and
+  notebooks, plotting and documents, numerical extras (pyarrow, xarray, numexpr, dask and others), machine learning,
+  and cloud and download clients. It guards a build made without the script.
+- **1-minute data.** Nothing the app or the exe reads uses it. `tools/fetch_histdata.py` says it can be deleted once
+  the 5-minute files exist, and that a rerun downloads it again.
+- **Effect on results.** None.
+- **How it was checked.** Not built (left for whoever builds). The app was imported and started with all 72 excluded
+  modules blocked from loading: the data loaded, charts rendered, the GARCH fit and the cointegration test ran, and
+  none of the excluded modules was loaded. The script compiles and the spec parses.

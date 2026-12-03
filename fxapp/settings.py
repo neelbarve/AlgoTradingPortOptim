@@ -39,8 +39,7 @@ def normalize(s: dict | None, available_pairs) -> dict:
             out[k] = v
     pairs = list(available_pairs)
     out["pairs"] = [p for p in (out["pairs"] or pairs) if p in pairs]
-    on = [k for k, v in STRATEGIES.items() if v.on_by_default]
-    out["strategies"] = [k for k in (on if out["strategies"] is None else out["strategies"]) if k in STRATEGIES]
+    out["strategies"] = [k for k in (STRATEGIES if out["strategies"] is None else out["strategies"]) if k in STRATEGIES]
     out["frozen"] = {k: v for k, v in out["frozen"].items() if k in out["strategies"] and v}
     by = {}
     for k, own in (out["by_strategy"] or {}).items():

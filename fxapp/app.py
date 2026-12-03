@@ -6,14 +6,14 @@ from . import settings as S
 from . import theme as T
 from .components import MENUS, PAGES, error, flow_nav, header, period_warning, progress
 from .pages import (about, architecture, data, estimation, garch, home, improvements, news, optimizer, pairs, portfolio, rebalancing,
-                    settings_page, signals, strategy, stress, studies, trades, tuning)
+                    settings_page, signals, strategies_page, strategy, stress, studies, trades, tuning)
 from .paths import assets_dir
 
 # Pages that show a finished run, and pages that only need the settings.
 RUN_PAGES = {"/": home, "/portfolio": portfolio, "/trades": trades, "/optimizer": optimizer, "/rebalancing": rebalancing,
              "/strategy-trades": strategy, "/tuning": tuning, "/estimation": estimation, "/stress": stress, "/garch": garch,
              "/improvements": improvements}
-SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/about": about}
+SETTINGS_PAGES = {"/data": data, "/settings": settings_page, "/strategies": strategies_page, "/about": about}
 # Pages that don't wait for the run: they build or read their own data.
 OWN_PAGES = {"/signals": signals, "/pairs": pairs, "/news": news, "/architecture": architecture}
 # Pages a chart click can open on the trades it picked (?signals=...).
@@ -127,7 +127,7 @@ def create_app() -> Dash:
     app.clientside_callback(APPLY_THEME, Input("theme", "data"))
 
     for module in (strategy, tuning, studies, settings_page, optimizer, charts, trades, home, rebalancing, stress, garch,
-                   improvements, signals, pairs, news):
+                   improvements, signals, pairs, news, strategies_page):
         module.register(app)
     compute.ensure(compute.defaults())  # start the default run straight away
     return app

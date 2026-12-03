@@ -50,7 +50,6 @@ class Strategy:
     no_trade_hint: str = ""           # why a pair can show no trades
     notes: tuple[tuple[str, str], ...] = ()   # (topic, rule) lines for the About page
     order: int = 100                  # position in lists
-    on_by_default: bool = True        # ticked in Settings to start with; False lists it unticked
     history: bool = False             # reads the long daily history (fxsim.history), which the app loads first
 
     def label(self, params: tuple) -> str:

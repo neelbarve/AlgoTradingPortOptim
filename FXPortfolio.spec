@@ -1,5 +1,6 @@
 # PyInstaller build of the FX Strategy Portfolio app.
-#   python -m PyInstaller --noconfirm FXPortfolio.spec
+#   python tools/build_exe.py      # builds in a clean environment with only requirements-build.txt (recommended)
+#   python -m PyInstaller --noconfirm FXPortfolio.spec      # builds with whatever the current Python has installed
 # Output: dist/FXPortfolio/FXPortfolio.exe (keep the folder together; the exe needs _internal/ beside it).
 # A currencydata_raw folder placed next to the exe replaces the bundled candle files, and a ratesdata folder
 # there replaces the bundled policy rates.
@@ -15,7 +16,7 @@ datas = [
     ("ratesdata", "ratesdata"),
 ]
 # Only the data the app reads: the hourly candles (PAIR_1h_*.csv), and the 5-minute, extra and macro folders when
-# present. Left out: 1m_histdata (raw downloads for tools/fetch_histdata.py), unused/, the research cache
+# present. Left out: 1m_histdata if present (raw downloads for tools/fetch_histdata.py), unused/, the research cache
 # 1h_from_5m.pkl and hourly files that aren't pairs (the app never reads them).
 _DATA = Path("currencydata_raw")
 datas += [(str(f), "currencydata_raw") for f in sorted(_DATA.glob("[A-Z][A-Z][A-Z][A-Z][A-Z][A-Z]_1h_*.csv"))]
@@ -31,10 +32,27 @@ a = Analysis(
     hiddenimports=["fxsim.strategies.sma", "fxsim.strategies.macd", "fxsim.strategies.sma_macd", "fxsim.strategies.carry",
                    "fxsim.strategies.sharp_moves", "fxsim.strategies.research", "fxsim.strategies.day_open",
                    "webview.platforms.edgechromium", "webview.platforms.winforms"],
-    # Nothing in the app imports these; excluded so an install that has them doesn't bundle them.
-    # statsmodels is needed: arch (the GARCH book) and the pairs scan's cointegration test import it.
-    excludes=["numba", "llvmlite", "streamlit", "tkinter", "matplotlib", "IPython", "pytest", "PyQt5",
-              "PyQt6", "PySide2", "PySide6"],
+    # The app needs numpy, pandas, scipy, plotly, dash (Flask), pywebview, arch and statsmodels (arch's GARCH and the
+    # pairs scan's cointegration test), and the standard library. Optional imports inside pandas, scipy and plotly
+    # reach for the packages below when they are installed; the app uses none of them, so they are left out. The
+    # clean environment tools/build_exe.py makes doesn't have them anyway; this list guards a build without it.
+    excludes=[
+        # GUI toolkits, notebooks and test tools
+        "tkinter", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython", "ipykernel", "jupyter", "jupyter_client",
+        "jupyter_core", "notebook", "nbformat", "nbconvert", "pytest", "streamlit",
+        # plotting, imaging and documents (the app draws with plotly only)
+        "matplotlib", "seaborn", "PIL", "cv2", "bokeh", "altair", "openpyxl", "xlsxwriter", "xlrd", "docx", "pptx",
+        "reportlab", "fitz", "pypdf", "lxml", "bs4",
+        # numerical and data extras pandas and scipy can use
+        "numba", "llvmlite", "numexpr", "pyarrow", "xarray", "dask", "tables", "h5py", "sympy", "cvxpy", "networkx",
+        "sqlalchemy",
+        # machine learning
+        "torch", "torchvision", "torchaudio", "tensorflow", "keras", "jax", "jaxlib", "onnxruntime", "sklearn",
+        "xgboost", "lightgbm", "catboost", "transformers", "tokenizers", "spacy", "pymc", "pytensor", "shap",
+        # cloud, web and data-download clients (the news engine uses the standard library)
+        "botocore", "boto3", "s3transfer", "requests_toolbelt", "aiohttp", "fastapi", "uvicorn", "openai",
+        "yfinance", "histdata", "qiskit",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

@@ -79,7 +79,7 @@ FLOW = [
 # Beside the flow: the feature store and model, pairs trading, the news engine, the one-picture overview.
 ASIDE = [("/signals", "Signals"), ("/pairs", "Pairs"), ("/news", "News"), ("/architecture", "Architecture"), ("/studies", "Studies")]
 PAGES = [(href, label) for href, label, _ in FLOW] + ASIDE
-MENUS = [("/settings", "Settings"), ("/about", "About")]
+MENUS = [("/settings", "Settings"), ("/strategies", "Strategies"), ("/about", "About")]
 
 
 def flow_nav(path: str):
@@ -254,7 +254,7 @@ def progress(run) -> html.Div:
     elapsed = int(time.time() - run.started)
     return html.Div(className="page", children=[html.Section(className="card progress", children=[
         html.H2("Running the simulation"),
-        html.P(f"{run.message} · {elapsed} s so far. A full run takes about half a minute."),
+        html.P(f"{run.message} · {elapsed} s so far. A run takes a few minutes the first time each day (the long history and the feature store load), then about a minute."),
         html.Div(html.Div(className="bar-fill"), className="bar"),
     ])])
 

@@ -81,7 +81,7 @@ register(TimeSeriesMomentum(
     description=("Long a pair whose return over the past months is positive, short if negative; decided on the "
                  "first trading day of each month and held. The slow trend premium of Moskowitz, Ooi and Pedersen."),
     param_names=("months",), grid=((1,), (3,), (6,), (12,)), default=(12,), pairs=PAIRS,
-    notes=NOTE, order=40, on_by_default=False, history=True))
+    notes=NOTE, order=40, history=True))
 
 register(CrossSection(
     key="xs_carry_mom", name="Carry and momentum ranking", short="XSRank",
@@ -89,7 +89,7 @@ register(CrossSection(
                  "the pairs); long the top two, short the bottom two. Spreads risk over all pairs instead of "
                  "leaning on one."),
     param_names=("momentum months",), grid=((1,), (3,), (6,), (12,)), default=(3,), pairs=PAIRS,
-    notes=NOTE, order=41, on_by_default=False, history=True, score="carry_mom"))
+    notes=NOTE, order=41, history=True, score="carry_mom"))
 
 register(CrossSection(
     key="value", name="Value (long-run reversal)", short="Value",
@@ -98,4 +98,4 @@ register(CrossSection(
                  "against PPP: the project has no CPI data."),
     param_names=("years",), grid=((3,), (5,)), default=(5,), pairs=PAIRS,
     no_trade_hint="its pair ranked in the middle every month",
-    notes=NOTE, order=42, on_by_default=False, history=True, score="value"))
+    notes=NOTE, order=42, history=True, score="value"))

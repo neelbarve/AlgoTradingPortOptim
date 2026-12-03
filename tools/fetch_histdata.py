@@ -6,6 +6,8 @@
 One pair per currency against the US dollar, no crosses (EURJPY is kept from earlier research). Files already
 downloaded are skipped, so a rerun only fetches the months since. HistData has no renminbi (CNY or CNH): that
 comes from tools/fetch_extra.py. Needs the `histdata` package. Only this tool goes online; the app reads the files.
+The 1-minute downloads in currencydata_raw/1m_histdata can be deleted once the 5-minute files are built; the app and
+the exe never read them, but a rerun of this tool downloads them again before it rebuilds the 5-minute files.
 """
 import io
 import sys

@@ -146,7 +146,7 @@ def _strategy(k: str, s: dict, pairs) -> html.Fieldset:
 def layout(_run, s):
     return page(
         "Settings",
-        "Changes apply when you run. A full run (tuning, estimation, the simulation and the interval comparison) takes about half a minute.",
+        "Changes apply when you run. A full run (tuning, estimation, the simulation and the interval comparison) takes a few minutes the first time each day with every strategy on, then about a minute.",
         html.Div([html.Button("Reset to defaults", id="set-reset", className="button"),
                   html.Button("Run with these settings", id="set-run", className="button primary"),
                   html.Span(id="set-dirty", className="dirty-note", role="status", **{"aria-live": "polite"})],

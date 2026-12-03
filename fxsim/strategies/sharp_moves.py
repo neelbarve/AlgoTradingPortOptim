@@ -18,8 +18,8 @@ Rules, on that pair's bars:
   app's parameter is a scale on those stops (Tuning page): 1 keeps each pair's stop, 1.5 widens all by half.
 - A bar counts once its last hour has closed; the hourly engine fills at the next hour's open.
 
-Both are listed in Settings unticked, so the default run is unchanged; ticked, a few of their strategy-pairs pass the
-2023 estimate on a handful of trades and change the result (research/sharp_moves).
+Both are on by default, like every strategy; a few of their strategy-pairs pass the 2023 estimate on a handful of
+trades (research/sharp_moves).
 """
 from dataclasses import dataclass
 
@@ -128,5 +128,4 @@ for _key, _name, _short, _side, _settings, _what, _order in (
                      f"times the tuned stop scale."),
         param_names=("stop scale",), grid=tuple((s,) for s in STOP_SCALES), default=(1.0,),
         pairs=tuple(_settings), no_trade_hint="no swing on its bars was sharp enough",
-        notes=_notes(_settings), order=_order, side=_side, settings=tuple(_settings.items()),
-        on_by_default=False))   # unticked in Settings: they would change the default run (research/sharp_moves)
+        notes=_notes(_settings), order=_order, side=_side, settings=tuple(_settings.items())))

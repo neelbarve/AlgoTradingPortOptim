@@ -39,10 +39,8 @@ def layout(run):
             if d.empty:
                 continue
             fig.add_scatter(
-                x=d["std_ret"] * 1e4, y=d["excess_ret"] * 1e4, mode="markers+text" if flag else "markers",
+                x=d["std_ret"] * 1e4, y=d["excess_ret"] * 1e4, mode="markers",
                 name=f"{name}{'' if flag else ' (doesn’t qualify)'}",
-                text=[T.asset_name(a) for a in d["Asset"]] if flag else None, textposition="top right",
-                textfont=dict(color=T.INK, size=12),
                 marker=dict(symbol=symbol, size=13, color=color, line=dict(color=color if not flag else T.SURFACE, width=2.5 if not flag else 2)),
                 error_y=dict(type="data", array=(2 * d["se"] * 1e4).tolist(), color=color, thickness=1.5, width=0),
                 customdata=np.stack([[T.asset_name(a) for a in d["Asset"]], d["n_trades"], d["se"] * 1e4,
@@ -50,9 +48,14 @@ def layout(run):
                 hovertemplate="%{customdata[0]}<br>after costs and cash: %{customdata[3]}<br>standard error %{customdata[2]:.1f} bp"
                               "<br>std %{x:.0f} bp · %{customdata[1]} trades<extra></extra>",
             )
+            if flag:  # the ones that get money are named, written upwards from the point so close points don't collide
+                for a, x, y in zip(d["Asset"], d["std_ret"] * 1e4, d["excess_ret"] * 1e4):
+                    fig.add_annotation(x=x, y=y, text=T.asset_name(a), textangle=-90, showarrow=False, xanchor="center",
+                                       yanchor="bottom", yshift=12, font=dict(color=T.INK, size=12))
     fig.add_hline(y=0, line=dict(color=T.INK2, width=1.5, dash="dash"),
-                  annotation=dict(text="Gets money above this line", font=dict(size=11, color=T.INK2), xanchor="right", x=1))
-    T.style(fig, height=440, ysuffix=" bp", hover="closest")
+                  annotation=dict(text="Gets money above this line", font=dict(size=11, color=T.INK2), xanchor="right", x=1,
+                                   yanchor="top"))
+    T.style(fig, height=520, ysuffix=" bp", hover="closest")
     fig.update_xaxes(ticksuffix=" bp", title=dict(text="Standard deviation per trade"))
     fig.update_yaxes(title=dict(text="Expected return per trade, after costs and cash"))
     bp = lambda v: signed(T.num(v * 1e4, 1, signed=True), v) if v == v else "—"  # noqa: E731  (a return: gain and loss colors)

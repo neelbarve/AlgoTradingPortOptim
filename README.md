@@ -29,9 +29,15 @@ http://127.0.0.1:8071/ in a browser.
 ### Build the standalone app
 
 ```bash
-pip install -r requirements-build.txt
-python -m PyInstaller --noconfirm FXPortfolio.spec
+python tools/build_exe.py
 ```
+
+The script makes a clean virtual environment in `.venv-build/` with only `requirements-build.txt`
+(the app's packages and PyInstaller), then runs `FXPortfolio.spec` from it, so nothing else installed
+on the machine ends up in the app. The first build takes about 10–15 minutes; later ones reuse the
+environment (`--fresh` makes it again). Put the data in `currencydata_raw/` first: the hourly pair
+files and the `5m`, `extra` and `macro` folders are bundled. `python -m PyInstaller --noconfirm
+FXPortfolio.spec` still works, but builds with whatever your Python has installed.
 
 This makes `dist/FXPortfolio/FXPortfolio.exe`. Keep the folder together, since the exe
 needs the `_internal` folder beside it: an exe moved or copied out of it fails with
@@ -44,10 +50,10 @@ likewise replaces the bundled rates file. Its icon is the app's logo,
 `fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
 The app's pages are Home, Portfolio, Trades, Optimizer, Rebalancing, Strategy
-trades, Tuning, Estimation, Data and Studies, plus the Settings and About menus.
-It runs SMA, MACD, SMA x MACD and Carry. Two sharp-move strategies (reversal and follow,
-`fxsim/strategies/sharp_moves.py`, each pair on its own bar length from `research/sharp_moves/study.py`)
-are listed in Settings unticked. Settings apply when you press "Run with these
+trades, Tuning, Estimation, Data and Studies, plus the Settings, Strategies and About menus.
+Every strategy is on by default: SMA, MACD, SMA x MACD, Carry, the two sharp-move strategies (reversal and follow,
+`fxsim/strategies/sharp_moves.py`, each pair on its own bar length from `research/sharp_moves/study.py`), the
+research strategies and day-open bands; the Strategies menu switches them on and off. Settings apply when you press "Run with these
 settings". A run takes about half a minute and is kept, so switching pages is
 instant. Settings warns when the periods overlap and marks changes not yet run. The
 Trades page's tables filter and download as CSV, and clicking a day with trades on a chart
