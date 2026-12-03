@@ -5,6 +5,8 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html, no_update
 from plotly.subplots import make_subplots
 
+from fxsim.improve import IMPROVEMENTS
+
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, grid, page, pnl, ret, simple_table, tiles
@@ -13,7 +15,9 @@ from .portfolio import returns_vs_costs
 BANDS = [(b, f"{b:.0%} of equity" if b else "none: trade every day") for b in compute.GARCH_BANDS]
 VOLS = [(0.003, "0.3% a day (about 5% a year)"), (0.006, "0.6% a day (about 9.5% a year)"),
         (0.01, "1% a day (about 16% a year)")]
-BARS = [(1, "1 hour"), (2, "2 hours"), (4, "4 hours")]
+BARS = [(0.25, "15 minutes"), (0.5, "30 minutes"), (1, "1 hour"), (2, "2 hours"), (4, "4 hours")]
+BAR_NAME = dict(BARS)
+GARCH_IMPROVEMENTS = ("band", "garch_t", "garch_refit", "garch_dcc", "garch_shrink", "garch_hybrid", "rollover")
 
 
 def _bic_grid(fitted) -> go.Figure:
@@ -77,7 +81,7 @@ def book_view(run, band, target_vol, bar_hours):
     T.style(sweep, height=300, yprefix="$", hover="closest")
     sweep.update_layout(barmode="relative")
     sweep.update_xaxes(title=dict(text="No-trade band (sum of weight changes, × equity)"))
-    sweep.update_yaxes(title=dict(text="Days rebalanced"), secondary_y=True, showgrid=False)
+    sweep.update_yaxes(title=dict(text="Days rebalanced"), secondary_y=True, showgrid=False, tickprefix="")
 
     models = book["models"]
     table = simple_table(
@@ -141,10 +145,46 @@ def layout(run):
                                                                       options=[{"label": l, "value": v} for v, l in BARS])],
                        className="control"),
         ]),
-        html.P("The data is hourly, so 15- and 30-minute bars would need finer candle files. A new bar length is fitted "
-               "the first time it is picked (a few seconds).", className="note"),
+        html.P("15- and 30-minute bars are made from the 5-minute candle files; the account still trades on the hourly "
+               "bars either way. A new bar length is fitted the first time it is picked (up to a minute).", className="note"),
+        *([html.P(["Improvements on (Improvements page): ", ", ".join(IMPROVEMENTS[k][0] for k in mine), "."],
+                  className="note")] if (mine := [k for k in run.settings["improve"] if k in GARCH_IMPROVEMENTS]) else []),
         dcc.Loading(html.Div(id="gb-out"), type="dot", color="var(--accent)"),
+        card("Which bar length works best", html.Div([
+            html.P("Fits and trades the book on every bar length, with the band and target volatility above: about two "
+                   "minutes the first time.", className="note"),
+            html.Button("Test every bar length", id="gb-test", className="button primary"),
+            dcc.Loading(html.Div(id="gb-test-out"), type="dot", color="var(--accent)")])),
     )
+
+
+def timeframe_view(run, band, vol):
+    rows = compute.garch_timeframes(run, band, vol)
+    cap = float(run.settings["capital"])
+    names = [BAR_NAME[r["bars"]] for r in rows]
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_bar(x=names, y=[r["final"] - cap for r in rows], name="Net gain",
+                marker=dict(color=[T.GAIN if r["final"] >= cap else T.LOSS for r in rows]),
+                hovertemplate="%{x}: %{y:$,.0f} net<extra></extra>")
+    fig.add_bar(x=names, y=[-r["costs"] for r in rows], name="Transaction costs", marker=dict(color=T.LOSS, opacity=0.55),
+                hovertemplate="%{x}: %{y:$,.0f} in costs<extra></extra>")
+    fig.add_scatter(x=names, y=[r["sharpe"] for r in rows], name="Sharpe", mode="lines+markers", secondary_y=True,
+                    line=dict(color=T.INK2, width=1.5), hovertemplate="%{x}: Sharpe %{y:.2f}<extra></extra>")
+    T.style(fig, height=300, yprefix="$", hover="closest")
+    fig.update_layout(barmode="relative")
+    fig.update_xaxes(title=dict(text="Bars the models are fitted on"))
+    fig.update_yaxes(title=dict(text="Sharpe"), secondary_y=True, showgrid=False, tickprefix="")
+    best = max(rows, key=lambda r: r["sharpe"])
+    pairs = list(rows[0]["orders"])
+    table = simple_table(
+        ["Bars", "Final equity", "Return", "Sharpe", "Max drawdown", "Costs", "Days rebalanced"] +
+        [f"GARCH order, {T.pair_name(p)}" for p in pairs],
+        [[BAR_NAME[r["bars"]], T.money(r["final"]), ret(r["ret"]), T.num(r["sharpe"], signed=True), T.pct(r["mdd"]),
+          T.money(r["costs"]), str(r["rebalanced"])] + [r["orders"][p] for p in pairs] for r in rows])
+    return html.Div([graph(fig), table,
+                     html.P(f"Best Sharpe on {BAR_NAME[best['bars']]} bars. BIC can't compare models on different bar "
+                            "lengths (they explain different data), so the bar length is judged on the trading result: "
+                            "the same daily check, account and costs for all of them.", className="note")])
 
 
 def register(app):
@@ -155,4 +195,19 @@ def register(app):
         if not run.done or band is None or vol is None or bars is None:
             return no_update
         T.use(mode)
-        return book_view(run, float(band), float(vol), int(bars))
+        try:
+            return book_view(run, float(band), float(vol), float(bars))
+        except ValueError as exc:   # no 5-minute files for bars under an hour
+            return html.P(str(exc), className="note")
+
+    @app.callback(Output("gb-test-out", "children"), Input("gb-test", "n_clicks"), State("gb-band", "value"),
+                  State("gb-vol", "value"), State("active", "data"), State("theme", "data"), prevent_initial_call=True)
+    def test_bars(n, band, vol, active, mode):
+        run = compute.ensure(active)
+        if not n or not run.done:
+            return no_update
+        T.use(mode)
+        try:
+            return timeframe_view(run, float(band), float(vol))
+        except ValueError as exc:   # no 5-minute files
+            return html.P(str(exc), className="note")

@@ -4,6 +4,7 @@ import json
 
 import pandas as pd
 
+from fxsim.improve import IMPROVEMENTS, SIGNAL_TWEAKS
 from fxsim.config import COMMISSION_PCT, REBALANCE_HOURS, SLIP_VOL_MULT, TRAIL_STOP_PCT
 from fxsim.pipeline import Execution, PortfolioSettings, TuningSettings
 from fxsim.strategies import STRATEGIES
@@ -24,6 +25,7 @@ DEFAULTS = {
     "risk_cap_pct": 1.0, "floor_pct": 0.02, "expo_cap": 2.0, "min_trade_pct": 1.0,
     "frozen": {},                  # strategy -> parameter label picked on the Tuning page or in Settings
     "by_strategy": {},             # strategy -> its own pairs, stops or tuning objective (STRATEGY_FIELDS); missing = general
+    "improve": [],                 # the research note's improvements switched on (fxsim.improve), set on the Improvements page
 }
 # What a strategy can set for itself. Anything it leaves unset follows the general setting of the same name.
 STRATEGY_FIELDS = ("pairs", "trail_pct", "target_pct", "measure")
@@ -58,6 +60,7 @@ def normalize(s: dict | None, available_pairs) -> dict:
         if own:
             by[k] = own
     out["by_strategy"] = by
+    out["improve"] = [k for k in IMPROVEMENTS if k in (out["improve"] or [])]
     for k in ("commission_pct", "slip_vol_mult", "trail_pct", "target_pct", "capital", "leverage_cap", "risk_cap_pct",
               "floor_pct", "expo_cap", "min_trade_pct"):
         out[k] = float(out[k])
@@ -111,7 +114,8 @@ def own(s: dict, key: str | None) -> dict:
 def execution(s: dict, key: str | None = None) -> Execution:
     o = own(s, key)
     return Execution(notional=100_000.0, trail_pct=o["trail_pct"], target_pct=o["target_pct"],
-                     commission_pct=s["commission_pct"], slip_vol_mult=s["slip_vol_mult"])
+                     commission_pct=s["commission_pct"], slip_vol_mult=s["slip_vol_mult"],
+                     tweaks=tuple(k for k in s["improve"] if k in SIGNAL_TWEAKS))
 
 
 def tuning(s: dict, key: str | None = None) -> TuningSettings:
@@ -122,6 +126,8 @@ def tuning(s: dict, key: str | None = None) -> TuningSettings:
 def portfolio(s: dict) -> PortfolioSettings:
     return PortfolioSettings(capital=s["capital"], leverage_cap=s["leverage_cap"], expo_cap=s["expo_cap"],
                              objective=s["objective"], risk_cap=s["risk_cap_pct"] / 100.0,
-                             reward_floor=s["floor_pct"] / 100.0, min_trade_frac=s["min_trade_pct"] / 100.0,
+                             reward_floor=s["floor_pct"] / 100.0,
+                             # cost-aware rebalancing: no resize under 10% of equity
+                             min_trade_frac=max(s["min_trade_pct"] / 100.0, 0.10 if "band" in s["improve"] else 0.0),
                              rebalance_hours=s["rebalance_hours"],
                              enter_between_checks=s["enter_between"])

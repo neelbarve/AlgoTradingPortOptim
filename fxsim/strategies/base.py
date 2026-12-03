@@ -8,6 +8,7 @@ Two ways to write a block:
                   The shared engine trades it (next-open fills, trailing stop, costs, carry).
   Strategy        implement backtest() (and optionally returns()) yourself, for strategies that
                   manage their own state or stops. Return a BacktestResult like the engine does.
+The `tweaks` option lists the signal-level improvements to apply (fxsim.improve.adjust).
 Each block lists the pairs it trades (`pairs`); the app runs it on those of them that have a candle file.
 Call register() on an instance in the block's module; the package finds modules on its own.
 """
@@ -17,6 +18,7 @@ import numpy as np
 
 from ..data import currencies
 from ..engine import BacktestResult, run_backtest
+from ..improve import adjust
 
 REGISTRY: dict[str, "Strategy"] = {}
 
@@ -49,6 +51,7 @@ class Strategy:
     notes: tuple[tuple[str, str], ...] = ()   # (topic, rule) lines for the About page
     order: int = 100                  # position in lists
     on_by_default: bool = True        # ticked in Settings to start with; False lists it unticked
+    history: bool = False             # reads the long daily history (fxsim.history), which the app loads first
 
     def label(self, params: tuple) -> str:
         return ", ".join(_fmt(n, v) for n, v in zip(self.param_names, params))
@@ -69,7 +72,7 @@ class SignalStrategy(Strategy):
         raise NotImplementedError
 
     def backtest(self, market, frames, pair, params, rates, i0, i1, **options) -> BacktestResult:
-        sig = self.signal(frames[pair], pair, params, rates)
+        sig = adjust(self.signal(frames[pair], pair, params, rates), frames[pair], self.key, options.get("tweaks"))
         engine_kw = {k: options[k] for k in ENGINE_OPTIONS if k in options}
         return run_backtest(market, pair, sig, i0, i1, carry_diff_pct=carry_diff(pair, rates), **engine_kw)
 

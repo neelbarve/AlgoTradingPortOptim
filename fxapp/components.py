@@ -73,6 +73,7 @@ FLOW = [
     ("/rebalancing", "Rebalancing", "the same portfolio checked at other intervals, and replayed over time"),
     ("/garch", "GARCH book", "a second book from time-series models: GARCH forecasts, mean-variance weights, daily checks"),
     ("/stress", "Stress test", "the portfolio through jumps, crashes, wild markets and past crises, set by you"),
+    ("/improvements", "Improvements", "the research note's new strategies and improvements, switched on and compared"),
     ("/trades", "Trades", "every trade, and every order sent to market"),
 ]
 PAGES = [(href, label) for href, label, _ in FLOW] + [("/studies", "Studies")]

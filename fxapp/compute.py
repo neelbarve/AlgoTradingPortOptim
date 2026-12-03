@@ -16,6 +16,7 @@ import fxsim.strategies.macd  # noqa: F401
 import fxsim.strategies.sma_macd  # noqa: F401
 import fxsim.strategies.sma  # noqa: F401
 import fxsim.strategies.sharp_moves  # noqa: F401
+import fxsim.strategies.research  # noqa: F401
 from fxsim.data import align, build_market, currencies, load_available, quality_table
 from fxsim.measures import compute_measures, longest_underwater, trade_stats
 from fxsim.pipeline import (estimate_stage, optimizer_steps, portfolio_stage, rebalance_sweep, strategy_pairs,
@@ -25,6 +26,7 @@ from fxsim.rates import accrued, cash_rate, load_changes, mean_rate, on_clock
 from fxsim.runner import backtest
 from fxsim.strategies import STRATEGIES
 from fxsim.strategies.base import REGISTRY
+from fxsim import history as H
 from fxsim.garch import GarchSettings, fit_book, run_garch_book
 from fxsim.stress import run_stressed
 
@@ -62,6 +64,30 @@ def market() -> dict:
             if raw:
                 cache.save("market", "all", _MARKET)
     return _MARKET
+
+
+_HISTORY = None
+_HISTORY_LOCK = threading.Lock()
+
+
+def history() -> dict:
+    """The 5-minute files' daily closes (all years) and 15-minute closes (over the hourly data's span), loaded on first
+    use (about half a minute, then kept on disk), and the daily closes attached to each hourly frame
+    (frame.attrs["daily"]) for the strategies that look back further than the hourly data."""
+    global _HISTORY
+    md = market()
+    with _HISTORY_LOCK:
+        if _HISTORY is None:
+            key = repr([(f.name, f.stat().st_size) for f in H.files(data_dir()).values()])
+            _HISTORY = cache.load("history", key)
+            if _HISTORY is None:
+                ix = md["market"].index
+                _HISTORY = H.load(data_dir(), list(md["frames"]), ix[0], ix[-1] + pd.Timedelta(hours=1))
+                cache.save("history", key, _HISTORY)
+        for pr, f in md["frames"].items():
+            if pr in _HISTORY["daily"]:
+                f.attrs["daily"] = _HISTORY["daily"][pr]
+    return _HISTORY
 
 
 def available_pairs() -> list[str]:
@@ -152,6 +178,9 @@ def _compute(s: dict, progress) -> dict:
     pairs = tuple(p for p in chosen if any(p in pairs_of[k] for k in keys))
     if not keys:
         raise ValueError("Select at least one strategy and one of the pairs it trades in Settings.")
+    if any(STRATEGIES[k].history for k in keys):
+        progress("Loading the long price history")
+        history()
     rates = md["rates"]
     ex, ts, ps = S.execution(s), S.tuning(s), S.portfolio(s)
     ex_of = {k: S.execution(s, k) for k in keys}  # each strategy's own stops; costs are the same for all
@@ -462,23 +491,60 @@ def scenario_results(run: Run, at: str) -> dict:
 GARCH_BANDS = (0.0, 0.1, 0.2, 0.3, 0.5, 1.0)
 
 
-def garch_book(run: Run, band: float, target_vol: float, bar_hours: int) -> dict:
-    """The GARCH book for these settings on the run's periods, account and costs. The fit (a few seconds) is kept per
-    bar length and each run (under two seconds) per setting."""
+GARCH_BARS = (0.25, 0.5, 1, 2, 4)   # hours; under an hour comes from the 5-minute files
+
+
+def garch_settings(s: dict, band: float, target_vol: float, bar_hours: float) -> GarchSettings:
+    """The book's settings, with the run's improvements (fxsim.improve) applied."""
+    on = set(s["improve"])
+    return GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours, dist="t" if "garch_t" in on else "normal",
+                         refit="garch_refit" in on, dcc="garch_dcc" in on, shrink="garch_shrink" in on,
+                         partial=0.5 if "band" in on else 1.0, check_hour=17 if "rollover" in on else 21)
+
+
+def garch_frames(bar_hours: float) -> dict:
+    """What the models are fitted on: the hourly frames, or the 15- or 30-minute closes from the 5-minute files."""
+    frames = market()["frames"]
+    if bar_hours >= 1:
+        return frames
+    m15 = history()["m15"]
+    missing = [p for p in frames if p not in m15]
+    if missing:
+        raise ValueError(f"No 5-minute file for {', '.join(missing)}, so bars under an hour can't be made.")
+    return {p: pd.DataFrame({"close": H.bars(m15[p], round(bar_hours * 60))}) for p in frames}
+
+
+def garch_book(run: Run, band: float, target_vol: float, bar_hours: float) -> dict:
+    """The GARCH book for these settings on the run's periods, account and costs. The fit (seconds; up to a minute
+    for 15-minute bars or the monthly refit) is kept per bar length and each run (seconds) per setting."""
     r, s, md = run.result, run.settings, market()
+    gs = garch_settings(s, band, target_vol, bar_hours)
     with _STRESS_LOCK:
         fits = run.cache.setdefault("garch_fit", {})
-    if bar_hours not in fits:
-        fits[bar_hours] = fit_book(md["frames"], r["ranges"]["est"], bar_hours)
+        lock = run.cache.setdefault("garch_lock", threading.Lock())
+    with lock:   # two callbacks asking for the same new fit fit it once
+        if bar_hours not in fits:
+            fits[bar_hours] = fit_book(garch_frames(bar_hours), r["ranges"]["est"], bar_hours, gs.dist, gs.refit,
+                                       gs.dcc, r["ranges"]["sim"])
     memo = run.cache.setdefault("garch", {})
     key = (band, target_vol, bar_hours)
     if key not in memo:
         memo[key] = run_garch_book(md["market"], md["frames"], r["rates"], r["ranges"]["est"], r["ranges"]["sim"],
                                    capital=float(s["capital"]), leverage_cap=r["ps"].leverage_cap,
                                    commission_pct=r["ex"].commission_pct, slip_vol_mult=r["ex"].slip_vol_mult,
-                                   trail_pct=r["ex"].trail_pct, fitted=fits[bar_hours],
-                                   settings=GarchSettings(band=band, target_vol=target_vol, bar_hours=bar_hours))
+                                   trail_pct=r["ex"].trail_pct, fitted=fits[bar_hours], settings=gs,
+                                   direction=r["sim"]["positions"] if "garch_hybrid" in s["improve"] else None)
     return memo[key]
+
+
+def garch_timeframes(run: Run, band: float, target_vol: float) -> list[dict]:
+    """The book once per bar length, everything else the same."""
+    out = []
+    for b in GARCH_BARS:
+        book = garch_book(run, band, target_vol, b)
+        out.append({"bars": b, **book_measures(run, book), "rebalanced": int(book["checks"]["traded"].sum()),
+                    "orders": {p: f"({m['p']},{m['q']})" for p, m in book["models"].items()}})
+    return out
 
 
 def book_measures(run: Run, sim: dict) -> dict:
@@ -488,3 +554,36 @@ def book_measures(run: Run, sim: dict) -> dict:
     return {"final": float(h["equity"].iloc[-1]), "ret": m["total_return"] * 100, "annual": m["annual_return"] * 100,
             "mdd": m["max_drawdown"] * 100, "sharpe": m["sharpe"], "fills": len(f),
             "costs": float((f["slippage"] + f["commission"]).sum()) if len(f) else 0.0}
+
+
+# ---- The research note's strategies and improvements (Improvements page) ------------------------------------------
+RESEARCH = tuple(k for k, v in STRATEGIES.items() if v.history)   # the strategies it adds
+
+
+def variants(s: dict) -> list[tuple[str, dict]]:
+    """The runs the Improvements page compares: without anything from the note, with its strategies only, and with
+    its strategies and improvements (the active run). Steps that would repeat the one before are left out."""
+    base = {**s, "improve": [], "strategies": [k for k in s["strategies"] if k not in RESEARCH]}
+    out = [("Without the research", base)]
+    if base["strategies"] != s["strategies"]:
+        out.append(("With its strategies", {**s, "improve": []}))
+    if s["improve"]:
+        out.append(("With its strategies and improvements" if len(out) > 1 else "With its improvements", s))
+    return out
+
+
+def validation(run: Run) -> list[dict]:
+    """Every parameter set of every strategy traded over the simulation period on each of its pairs, alone, with the
+    run's own stops and costs: did tuning's pick hold up on data it never saw, and on every pair?"""
+    def make():
+        r, md = run.result, market()
+        i0, i1 = md["market"].window(*r["ranges"]["sim"])
+        rows = []
+        for k in r["keys"]:
+            strat = STRATEGIES[k]
+            for g in strat.grid:
+                pnl = {p: float(backtest(md["market"], md["frames"], k, p, g, dict(r["rates"]), i0, i1,
+                                         **r["ex_of"][k].kwargs()).trades["net_pnl"].sum()) for p in r["pairs_of"][k]}
+                rows.append({"key": k, "label": strat.label(g), "picked": strat.label(g) == r["frozen"][k][0], "pnl": pnl})
+        return rows
+    return _cached(run, "validation", make)

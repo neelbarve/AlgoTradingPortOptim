@@ -16,7 +16,7 @@ from . import prefs
 from .paths import data_dir, rates_file, studies_dir
 
 DIR = prefs.FILE.parent / "cache"
-KEEP = {"market": 2, "chart": 100}   # entries of each kind; the data is about 25 MB, a study chart well under 1 MB
+KEEP = {"market": 2, "chart": 100, "history": 1}   # entries of each kind; the data is about 25 MB, a study chart well under 1 MB
 ROOT = Path(__file__).resolve().parents[1]
 
 
