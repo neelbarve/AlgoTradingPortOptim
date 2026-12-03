@@ -2411,3 +2411,24 @@ these numbers as they are.
   pairs).
 - **Rebalancing.** "Each interval against your setting" gives each interval its own colour and legend entry
   instead of one faint blue group.
+
+### 45. The missing hours of 2023 rebuilt
+
+- **The gap.** HistData's 2023 files (1-minute, so the 5-minute files built from them too) miss whole hours, mostly
+  10–20 UTC from February to July: about a quarter of each pair's hours, different hours on each pair. HistData's own
+  status report in each zip lists them as gaps. Since the app keeps only the hours every pair has, February to July
+  2023 had 1,449 shared hours against 3,098 in the same months of 2022, and all of 2023 had 4,563 against 6,241. That
+  was the estimation year: the estimates behind the optimizer's sizing stood on about 73% of the hours.
+- **The fix** (`tools/fill_5m_gaps.py`, run by `tools/fetch_histdata.py` after each rebuild). Each missing hour
+  inside the course hourly files' span (July 2020 to June 2025) gets one 5-minute row stamped hh:55 carrying the
+  hour's candle, so the app's hourly candle is the course candle. Six pairs read their own course file (USD/CHF's
+  copied from the course data set into `currencydata_raw/`); where both sources have an hour they agree (median close
+  difference 0 bp). EUR/JPY is built from EUR/USD × USD/JPY: exact open and close; wicks are 0.69 × the root sum of
+  squares of the legs' wicks, fitted on 2021–22 (on 2024 the built range averages 15.5 bp against the real 16.3 bp).
+  USD/HKD and USD/SGD have no second source: their missing hours carry the previous price (a flat candle; near exact
+  for the peg, while USD/SGD's move over a gap lands in the hour after it). 880–918 hours were added per pair, a few
+  dozen of them outside 2023. Only rows were added; no existing row changed.
+- **Result.** February to July 2023 now has 3,096 shared hours, and every year from 2020 to 2025 has 6,216–6,252.
+- **Studies redone on the filled data.** What moves FX now counts 59 payrolls releases (only January 2021 drops
+  out); its tables, Seasonality's and the pair rankings were recomputed and their text updated. The sharp-move study
+  runs on its own full HistData history and was not rerun.

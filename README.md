@@ -119,7 +119,11 @@ These tools need a few extra packages: `pip install histdata yfinance`.
 
 - `python tools/fetch_histdata.py`: 5-minute candles from HistData into `currencydata_raw/5m`
   (EUR/USD, GBP/USD, AUD/USD, USD/CAD, USD/JPY, USD/CHF, USD/HKD, USD/SGD, EUR/JPY). The app's files
-  run from 1 Jan 2015 to 1 Nov 2026 (`PAIR_5m_2015-01-01_to_2026-11-01_UTC.csv`).
+  run from 1 Jan 2015 to 1 Nov 2026 (`PAIR_5m_2015-01-01_to_2026-11-01_UTC.csv`). HistData's 2023
+  files miss whole hours (mostly 10-20 UTC, February to July), so it then runs
+  `tools/fill_5m_gaps.py`: each missing hour inside July 2020 to June 2025 takes the course's hourly
+  candle (EUR/JPY from EUR/USD x USD/JPY), and USD/HKD and USD/SGD, which have no second source, carry
+  the previous price. It needs the course hourly files, `USDCHF_1h_*.csv` included, in `currencydata_raw/`.
 - `python tools/fetch_extra.py`: VIX, EVZ, USD/CNY and the CME futures volumes into `currencydata_raw/extra`.
 - `python tools/fetch_macro.py`: CPI for the ten currencies and the date of every US CPI release
   into `currencydata_raw/macro`. Its first run takes a few hours, since it finds the old release

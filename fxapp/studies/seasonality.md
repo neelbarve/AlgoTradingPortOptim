@@ -12,25 +12,25 @@ Moves are largest in the London and New York sessions and smallest outside them;
 
 | Pair | Best model for returns | Best model for move size | Move size explained out of sample |
 | --- | --- | --- | --- |
-| EUR/USD | No seasonality | Hour of day, day of week and weekly cycle | 6.4% |
-| GBP/USD | No seasonality | Hour of day, day of week and weekly cycle | 6.5% |
-| AUD/USD | No seasonality | Hour of day, day of week and weekly cycle | 5.0% |
-| USD/CAD | No seasonality | Hour of day, day of week and weekly cycle | 4.2% |
+| EUR/USD | No seasonality | Hour of day, day of week and weekly cycle | 6.6% |
+| GBP/USD | No seasonality | Hour of day, day of week and weekly cycle | 7.0% |
+| AUD/USD | No seasonality | Hour of day, day of week and weekly cycle | 5.2% |
+| USD/CAD | No seasonality | Hour of day, day of week and weekly cycle | 4.9% |
 | USD/JPY | No seasonality | Hour of day, day of week and weekly cycle | 4.1% |
-| USD/CHF | No seasonality | Hour of day and weekly cycle | 6.6% |
-| USD/HKD | Hour of day | Hour of day and weekly cycle | 4.0% |
-| USD/SGD | Hour of day and day of week | Hour of day, day of week and weekly cycle | 2.3% |
+| USD/CHF | No seasonality | Hour of day and weekly cycle | 6.7% |
+| USD/HKD | Hour of day | Hour of day and weekly cycle | 4.1% |
+| USD/SGD | Hour of day and day of week | Hour of day, day of week and weekly cycle | 2.4% |
 | EUR/JPY | No seasonality | Hour of day, day of week and weekly cycle | 4.0% |
 
 EUR/USD, 2024–25: the average move in each UTC hour, relative to the day's average (1.00 = average).
 
 | Hour | 00 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Move | 0.96 | 0.82 | 0.64 | 0.62 | 0.57 | 0.67 | 1.02 | 1.43 | 1.27 | 1.11 | 0.97 | 1.12 |
+| Move | 0.94 | 0.83 | 0.64 | 0.62 | 0.58 | 0.68 | 1.02 | 1.44 | 1.28 | 1.11 | 0.97 | 1.13 |
 
 | Hour | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Move | 1.60 | 1.63 | 1.73 | 1.49 | 1.14 | 0.94 | 0.94 | 0.79 | 0.62 | 0.56 | 0.68 | 0.65 |
+| Move | 1.61 | 1.64 | 1.74 | 1.50 | 1.16 | 0.95 | 0.93 | 0.80 | 0.62 | 0.55 | 0.67 | 0.64 |
 
 ## What it means for the project
 

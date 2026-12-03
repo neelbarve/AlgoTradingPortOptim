@@ -18,7 +18,9 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent / "currencydata_raw"
+from fill_5m_gaps import FLAT, fill
+
+ROOT =Path(__file__).resolve().parent.parent / "currencydata_raw"
 RAW, OUT = ROOT / "1m_histdata", ROOT / "5m"
 PAIRS = ["EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD", "USDCAD", "USDHKD", "USDSGD", "EURJPY"]
 NOW = datetime.now()
@@ -71,6 +73,9 @@ def build(pair: str) -> None:
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:] or PAIRS:
+    pairs = sys.argv[1:] or PAIRS
+    for p in pairs:
         fetch(p)
         build(p)
+    for p in sorted(pairs, key=lambda n: n in FLAT):   # USD/HKD and USD/SGD last: they follow the filled grid
+        print(p, fill(p), "missing hours filled (tools/fill_5m_gaps.py)", flush=True)

@@ -9,7 +9,7 @@ What the research says about news, macro releases and related markets, checked a
 - **News drives how much FX moves, not where it goes next.** Only the surprise against consensus moves the price, within minutes. Over days, fundamentals forecast no better than a coin flip.
 - **Most to least:** central bank decisions and statements, US payrolls, then early US activity data (GDP advance, retail sales, durable goods, ISM, consumer confidence), inflation (sign depends on the central bank), trade balance, jobless claims, then foreign data for its own currency.
 - **Direction is consistent but not fixed.** Better US data lifts the dollar and worse data sinks it, and bad news moves it more. In crises the sign can flip: the dollar rose on bad US news in 2008–09.
-- **In our data the payrolls hour moves each pair 2.6–4.7× a normal hour** (1.5× for the pegged USD/HKD), and the dollar follows US Treasury yields closely in that hour (correlation 0.74). There is no follow-through in the hours after.
+- **In our data the payrolls hour moves each pair 2.8–4.8× a normal hour** (1.3× for the pegged USD/HKD), and the dollar follows US Treasury yields closely in that hour (correlation 0.74). There is no follow-through in the hours after.
 - **For hourly-bar strategies, news is a risk filter, not an entry signal.** Use it to avoid entries and price higher costs around releases. Trade related markets instead: yields, risk appetite, oil, commodities.
 
 ## 1. What moves FX, ranked
@@ -58,7 +58,7 @@ For scale: in that sample only 0.7% of 5-minute moves exceeded 0.10%, and the ty
 
 | Signal | Positive case → trade | Negative case → trade | Type | Evidence |
 | --- | --- | --- | --- | --- |
-| US data beats or misses (payrolls, GDP, retail sales, ISM, durable goods, confidence) | Beat: buy USD sell EUR/USD, GBP/USD, AUD/USD; buy USD/CAD, USD/JPY, USD/CHF, USD/SGD | Miss: sell USD the opposite; misses move more (our data, leaving out the pegged USD/HKD: −9 to −32 bp vs +7 to +24 bp on average) | Follow | Andersen et al.our data |
+| US data beats or misses (payrolls, GDP, retail sales, ISM, durable goods, confidence) | Beat: buy USD sell EUR/USD, GBP/USD, AUD/USD; buy USD/CAD, USD/JPY, USD/CHF, USD/SGD | Miss: sell USD the opposite; misses move more (our data, leaving out the pegged USD/HKD: −10 to −32 bp vs +6 to +24 bp on average) | Follow | Andersen et al.our data |
 | US jobless claims | Fewer claims: buy USD | More claims: sell USD | Follow | Andersen et al. |
 | Fed decision or statement | Hawkish surprise: buy USD | Dovish surprise: sell USD | Follow | Rosa 2011 |
 | US CPI | Hot CPI: usually buy USD while the Fed is fighting inflation | Soft CPI: sell USD | Conditional | Andersen et al. (conclusion) |
@@ -91,34 +91,34 @@ Median hourly move, basis points.
 
 | Hour (UTC) | EUR/USD | GBP/USD | AUD/USD | USD/CAD | USD/JPY | USD/CHF | USD/HKD | USD/SGD | EUR/JPY |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 00 | 4.6 | 4.8 | 8.3 | 4.4 | 7.9 | 4.8 | 0.6 | 4.0 | 6.9 |
-| 01 | 4.0 | 4.2 | 9.0 | 3.9 | 5.3 | 3.7 | 0.6 | 4.1 | 5.6 |
-| 02 | 3.2 | 3.6 | 7.0 | 3.3 | 4.2 | 3.2 | 0.4 | 3.4 | 4.3 |
-| 03 | 2.5 | 3.0 | 6.1 | 2.7 | 3.7 | 2.7 | 0.3 | 2.9 | 3.6 |
-| 04 | 2.7 | 3.1 | 5.4 | 2.5 | 3.7 | 2.6 | 0.3 | 2.4 | 4.0 |
-| 05 | 3.2 | 3.5 | 6.3 | 3.2 | 4.1 | 3.0 | 0.3 | 2.7 | 4.1 |
-| 06 | 4.7 | 6.0 | 7.8 | 3.9 | 5.5 | 5.0 | 0.4 | 3.5 | 6.1 |
-| 07 | 7.1 | 8.1 | 9.1 | 5.2 | 6.6 | 7.1 | 0.4 | 4.1 | 7.7 |
-| 08 | 6.9 | 8.0 | 8.4 | 4.9 | 5.9 | 7.4 | 0.4 | 4.0 | 7.5 |
+| 00 | 4.2 | 4.3 | 7.3 | 3.8 | 7.2 | 4.4 | 0.6 | 3.7 | 6.4 |
+| 01 | 4.0 | 4.3 | 9.0 | 3.9 | 5.4 | 3.7 | 0.6 | 4.1 | 5.6 |
+| 02 | 3.2 | 3.6 | 7.0 | 3.3 | 4.3 | 3.2 | 0.4 | 3.4 | 4.3 |
+| 03 | 2.5 | 3.0 | 6.1 | 2.7 | 3.7 | 2.7 | 0.3 | 2.9 | 3.7 |
+| 04 | 2.7 | 3.1 | 5.4 | 2.5 | 3.7 | 2.6 | 0.3 | 2.4 | 3.9 |
+| 05 | 3.2 | 3.5 | 6.3 | 3.2 | 4.1 | 3.0 | 0.3 | 2.7 | 4.0 |
+| 06 | 4.7 | 6.0 | 7.8 | 3.9 | 5.4 | 5.0 | 0.4 | 3.5 | 6.1 |
+| 07 | 7.1 | 8.0 | 9.0 | 5.2 | 6.6 | 7.1 | 0.4 | 4.1 | 7.7 |
+| 08 | 6.9 | 8.0 | 8.4 | 4.9 | 5.9 | 7.4 | 0.4 | 3.9 | 7.5 |
 | 09 | 5.6 | 6.9 | 7.3 | 4.5 | 4.8 | 6.7 | 0.4 | 3.3 | 6.4 |
-| 10 | 5.1 | 6.7 | 6.6 | 4.0 | 4.8 | 5.7 | 0.3 | 3.0 | 5.8 |
-| 11 | 5.5 | 6.7 | 6.8 | 4.7 | 4.7 | 5.9 | 0.3 | 2.9 | 5.9 |
-| 12 | 6.9 | 7.7 | 8.4 | 6.3 | 7.0 | 8.1 | 0.3 | 3.8 | 7.0 |
-| 13 | 7.9 | 8.9 | 10.5 | 7.6 | 7.7 | 8.5 | 0.3 | 4.5 | 8.1 |
-| 14 | 8.3 | 10.3 | 11.3 | 8.6 | 8.1 | 9.0 | 0.4 | 4.9 | 8.8 |
-| 15 | 7.3 | 7.9 | 9.9 | 7.2 | 6.5 | 7.2 | 0.4 | 4.1 | 6.9 |
-| 16 | 5.4 | 6.1 | 6.8 | 5.4 | 4.4 | 5.3 | 0.3 | 2.7 | 4.8 |
-| 17 | 4.4 | 5.0 | 6.0 | 4.7 | 3.9 | 4.7 | 0.2 | 2.7 | 4.0 |
-| 18 | 4.2 | 4.9 | 6.1 | 4.8 | 3.8 | 4.2 | 0.2 | 2.5 | 3.7 |
-| 19 | 3.5 | 3.9 | 5.2 | 4.2 | 3.1 | 3.7 | 0.3 | 2.3 | 3.2 |
-| 20 | 2.8 | 3.1 | 4.2 | 3.3 | 2.9 | 3.7 | 0.4 | 2.4 | 3.1 |
-| 21 | 1.9 | 2.0 | 2.9 | 2.2 | 2.6 | 3.0 | 0.4 | 2.5 | 2.8 |
-| 22 | 1.9 | 2.3 | 3.6 | 2.4 | 3.1 | 3.1 | 0.4 | 2.7 | 3.3 |
-| 23 | 2.5 | 3.0 | 5.3 | 2.6 | 4.4 | 3.1 | 0.5 | 2.8 | 4.0 |
+| 10 | 5.1 | 6.6 | 6.4 | 4.0 | 4.8 | 5.6 | 0.3 | 2.8 | 5.8 |
+| 11 | 5.5 | 6.7 | 6.9 | 4.7 | 4.8 | 5.9 | 0.2 | 2.8 | 6.0 |
+| 12 | 7.0 | 7.7 | 8.5 | 6.3 | 7.3 | 8.2 | 0.3 | 3.7 | 7.2 |
+| 13 | 8.0 | 8.9 | 10.5 | 7.7 | 7.9 | 8.6 | 0.3 | 4.3 | 8.0 |
+| 14 | 8.4 | 10.2 | 11.3 | 8.6 | 8.2 | 9.2 | 0.4 | 4.6 | 8.8 |
+| 15 | 7.0 | 7.8 | 9.6 | 7.2 | 6.5 | 7.1 | 0.4 | 4.0 | 6.9 |
+| 16 | 5.4 | 6.1 | 6.8 | 5.3 | 4.6 | 5.3 | 0.3 | 2.6 | 4.9 |
+| 17 | 4.4 | 4.9 | 6.1 | 4.7 | 4.0 | 4.7 | 0.2 | 2.6 | 4.1 |
+| 18 | 4.1 | 4.9 | 6.1 | 4.6 | 3.9 | 4.2 | 0.2 | 2.4 | 3.7 |
+| 19 | 3.5 | 3.8 | 5.1 | 4.2 | 3.1 | 3.7 | 0.2 | 2.2 | 3.2 |
+| 20 | 2.6 | 3.0 | 4.1 | 3.1 | 2.9 | 3.6 | 0.3 | 2.1 | 3.2 |
+| 21 | 1.8 | 2.0 | 2.9 | 2.1 | 2.6 | 2.9 | 0.4 | 2.4 | 2.8 |
+| 22 | 2.0 | 2.3 | 3.6 | 2.3 | 3.1 | 3.1 | 0.4 | 2.3 | 3.3 |
+| 23 | 2.4 | 2.8 | 5.0 | 2.6 | 4.4 | 3.0 | 0.4 | 2.6 | 4.0 |
 
 ## 4. What our own data shows
 
-54 US payrolls releases, July 2020 – June 2025. Release dates come from the BLS scheduling rule; a few may differ from the official calendar. Six of the 60 months drop out: the rule puts January 2021's release on New Year's Day, and five of the release hours in spring 2023 are missing from the source data. EUR/JPY has no dollar side, so it is left out of the two dollar tables.
+59 US payrolls releases, July 2020 – June 2025. Release dates come from the BLS scheduling rule; a few may differ from the official calendar, and the rule puts January 2021's release on New Year's Day, so that month drops out. EUR/JPY has no dollar side, so it is left out of the two dollar tables.
 
 ### Payrolls hour vs a normal hour
 
@@ -126,15 +126,15 @@ Median size of the hourly move, basis points.
 
 | Pair | Payrolls hour | Same hour, other Fridays | Any hour | Share of all variance in payrolls hours |
 | --- | --- | --- | --- | --- |
-| EUR/USD | 19.3 bp | 7.7 bp | 4.2 bp | 2.0% |
-| GBP/USD | 17.1 bp | 7.1 bp | 4.8 bp | 1.7% |
-| AUD/USD | 19.3 bp | 9.4 bp | 6.6 bp | 1.6% |
-| USD/CAD | 12.3 bp | 7.1 bp | 4.0 bp | 1.4% |
-| USD/JPY | 18.5 bp | 7.6 bp | 4.7 bp | 2.6% |
-| USD/CHF | 21.5 bp | 8.4 bp | 4.6 bp | 2.5% |
-| USD/HKD | 0.6 bp | 0.3 bp | 0.4 bp | 0.3% |
-| USD/SGD | 8.4 bp | 4.5 bp | 3.2 bp | 2.0% |
-| EUR/JPY | 14.8 bp | 7.3 bp | 5.0 bp | 0.7% |
+| EUR/USD | 19.4 bp | 7.8 bp | 4.1 bp | 2.0% |
+| GBP/USD | 17.1 bp | 7.3 bp | 4.7 bp | 1.7% |
+| AUD/USD | 19.1 bp | 9.3 bp | 6.5 bp | 1.7% |
+| USD/CAD | 12.7 bp | 7.3 bp | 4.0 bp | 1.5% |
+| USD/JPY | 22.6 bp | 8.1 bp | 4.7 bp | 2.7% |
+| USD/CHF | 21.7 bp | 8.5 bp | 4.5 bp | 2.6% |
+| USD/HKD | 0.4 bp | 0.3 bp | 0.3 bp | 0.3% |
+| USD/SGD | 8.3 bp | 4.0 bp | 3.0 bp | 2.1% |
+| EUR/JPY | 14.9 bp | 7.7 bp | 4.9 bp | 0.8% |
 
 ### The dollar follows Treasury yields on payrolls day
 
@@ -142,52 +142,52 @@ Correlation of the dollar's move with the move in US yields (from Treasury bond 
 
 | Pair | Payrolls hour | All other hours |
 | --- | --- | --- |
-| EUR/USD | 0.74 | 0.15 |
-| GBP/USD | 0.74 | 0.14 |
-| AUD/USD | 0.74 | 0.15 |
-| USD/CAD | 0.49 | 0.09 |
-| USD/JPY | 0.73 | 0.35 |
-| USD/CHF | 0.74 | 0.25 |
-| USD/HKD | 0.45 | 0.03 |
-| USD/SGD | 0.74 | 0.21 |
+| EUR/USD | 0.74 | 0.17 |
+| GBP/USD | 0.74 | 0.15 |
+| AUD/USD | 0.74 | 0.16 |
+| USD/CAD | 0.48 | 0.09 |
+| USD/JPY | 0.73 | 0.38 |
+| USD/CHF | 0.73 | 0.27 |
+| USD/HKD | 0.44 | 0.04 |
+| USD/SGD | 0.75 | 0.21 |
 
 ### Bad payrolls move the dollar more than good ones
 
-Average dollar move in the payrolls hour, basis points (positive = dollar up). "Good" = yields rose in that hour (39 releases); "bad" = yields fell (15 releases). The yield move stands in for the surprise, since consensus forecasts are paid data.
+Average dollar move in the payrolls hour, basis points (positive = dollar up). "Good" = yields rose in that hour (43 releases); "bad" = yields fell (16 releases). The yield move stands in for the surprise, since consensus forecasts are paid data.
 
 | Pair | Good report (yields up) | Bad report (yields down) | Average size, good | Average size, bad |
 | --- | --- | --- | --- | --- |
-| EUR/USD | +15.5 bp | -18.3 bp | 25.7 bp | 26.7 bp |
-| GBP/USD | +16.9 bp | -19.8 bp | 26.6 bp | 25.4 bp |
-| AUD/USD | +16.4 bp | -27.8 bp | 28.4 bp | 32.1 bp |
-| USD/CAD | +7.2 bp | -8.9 bp | 18.0 bp | 19.4 bp |
-| USD/JPY | +23.5 bp | -32.1 bp | 29.2 bp | 36.8 bp |
-| USD/CHF | +21.6 bp | -23.0 bp | 28.9 bp | 31.0 bp |
-| USD/HKD | +0.3 bp | -0.3 bp | 0.8 bp | 1.0 bp |
-| USD/SGD | +9.1 bp | -14.5 bp | 14.5 bp | 17.7 bp |
+| EUR/USD | +14.8 bp | -18.7 bp | 25.1 bp | 26.7 bp |
+| GBP/USD | +16.2 bp | -19.8 bp | 25.7 bp | 25.0 bp |
+| AUD/USD | +15.6 bp | -27.8 bp | 26.7 bp | 31.9 bp |
+| USD/CAD | +5.5 bp | -10.4 bp | 17.4 bp | 20.2 bp |
+| USD/JPY | +23.9 bp | -32.1 bp | 29.1 bp | 36.5 bp |
+| USD/CHF | +20.5 bp | -22.4 bp | 28.5 bp | 29.9 bp |
+| USD/HKD | +0.3 bp | -0.3 bp | 0.7 bp | 1.0 bp |
+| USD/SGD | +8.7 bp | -14.3 bp | 14.0 bp | 17.3 bp |
 
 ### No follow-through after the release hour
 
 | Pair | Next 1 h corr. | Same direction, next 1 h | Next 3 h corr. | Next 6 h corr. |
 | --- | --- | --- | --- | --- |
-| EUR/USD | -0.17 | 41% | -0.03 | +0.01 |
-| GBP/USD | -0.25 | 44% | -0.11 | -0.06 |
-| AUD/USD | -0.21 | 46% | +0.01 | +0.01 |
-| USD/CAD | -0.05 | 54% | +0.09 | +0.15 |
-| USD/JPY | -0.02 | 54% | +0.24 | +0.19 |
-| USD/CHF | -0.15 | 39% | +0.12 | +0.16 |
-| USD/HKD | -0.12 | 35% | -0.13 | -0.03 |
-| USD/SGD | -0.19 | 46% | -0.02 | -0.01 |
-| EUR/JPY | +0.02 | 46% | -0.00 | -0.10 |
+| EUR/USD | -0.13 | 44% | -0.01 | +0.02 |
+| GBP/USD | -0.20 | 46% | -0.11 | -0.05 |
+| AUD/USD | -0.20 | 47% | -0.01 | -0.01 |
+| USD/CAD | -0.02 | 54% | +0.11 | +0.16 |
+| USD/JPY | +0.05 | 54% | +0.26 | +0.21 |
+| USD/CHF | -0.10 | 42% | +0.13 | +0.16 |
+| USD/HKD | -0.12 | 34% | -0.13 | -0.02 |
+| USD/SGD | -0.19 | 44% | -0.02 | -0.02 |
+| EUR/JPY | +0.02 | 49% | +0.02 | -0.07 |
 
-Correlation between the payrolls-hour move and the move over the following hours. Values near zero and hit rates near 50% mean chasing the move with hourly bars has no edge. The slight next-hour reversal on most pairs (−0.12 to −0.25) is not significant at 5% with 54 events, which needs about ±0.27.
+Correlation between the payrolls-hour move and the move over the following hours. Values near zero and hit rates near 50% mean chasing the move with hourly bars has no edge. The slight next-hour reversal on most pairs (−0.10 to −0.20) is not significant at 5% with 59 events, which needs about ±0.26.
 
 ## 5. Related and proxy signals
 
 | Proxy | Pairs | Relationship | Evidence |
 | --- | --- | --- | --- |
-| **US Treasury yields** (2-year, 10-year, bond futures) | All USD pairs, USD/JPY most | The dollar rises with yields. In the payrolls hour the correlation is 0.74 (0.49 for USD/CAD, 0.45 for the pegged USD/HKD), so yields are a free real-time read of the surprise. Daily correlation with USD/JPY is 0.39. | our data |
-| **Dollar index** | All | One common dollar factor. Daily correlation with our dollar pairs is 0.58–0.89 (0.21 for the pegged USD/HKD), and their dollar legs correlate 0.26–0.79 with each other, so the pairs are partly one bet. | Lustig, Roussanov & Verdelhan 2011our data |
+| **US Treasury yields** (2-year, 10-year, bond futures) | All USD pairs, USD/JPY most | The dollar rises with yields. In the payrolls hour the correlation is 0.74 (0.48 for USD/CAD, 0.44 for the pegged USD/HKD), so yields are a free real-time read of the surprise. Daily correlation with USD/JPY is 0.42. | our data |
+| **Dollar index** | All | One common dollar factor. Daily correlation with our dollar pairs is 0.61–0.94 (0.21 for the pegged USD/HKD), and their dollar legs correlate 0.26–0.79 with each other, so the pairs are partly one bet. | Lustig, Roussanov & Verdelhan 2011our data |
 | **Interest-rate gap (carry)** | High- vs low-yield currencies | High-yielders pay carry but crash when risk appetite and funding dry up (negatively skewed returns). | Brunnermeier, Nagel & Pedersen 2008 |
 | **Stocks and volatility** (S&P 500, VIX) | JPY, CHF vs AUD, NZD, CAD | Yen and franc rise when stocks fall and volatility rises. Our data has no VIX; bitcoin as a crude risk proxy: the dollar weakens on risk-on days (−0.18 to −0.27) and AUD strengthens (+0.27). | Ranaldo & Söderlind 2010our data |
 | **Oil** | USD/CAD | Oil predicts CAD at daily frequency; the effect is short-lived and washes out monthly. | Ferraro, Rogoff & Rossi 2015 |
