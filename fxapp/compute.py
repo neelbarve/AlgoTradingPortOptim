@@ -95,7 +95,7 @@ def history() -> dict:
     return _HISTORY
 
 
-_RESEARCH = {"value": None, "status": "idle", "message": "", "error": None}
+_RESEARCH = {"value": None, "status": "idle", "error": None}
 _RESEARCH_LOCK = threading.Lock()
 
 
@@ -106,25 +106,19 @@ def _research_key() -> str:
     return f"{pd.Timestamp.now():%Y-%m-%d}" + repr([(f.name, f.stat().st_size) for f in files if f.exists()])
 
 
-def research(wait: bool = True) -> dict | None:
+def research() -> dict:
     """The feature store, the integrated model and their parts (fxsim.research_data), built on first use (about two
-    minutes, then kept on disk for the day), and each model pair's daily bias and volume-implied-volatility rank
-    attached to its hourly frame (frame.attrs) for the strategies and overlays that read them. With wait=False it
-    starts the build in the background and returns None until it is ready."""
+    minutes, then kept on disk for the day), and each model pair's daily bias attached to its hourly frame
+    (frame.attrs) for the day-open strategy. One build serves every caller that asks while it runs."""
     with _RESEARCH_LOCK:
         if _RESEARCH["value"] is None and _RESEARCH["status"] != "running":
             _RESEARCH["status"] = "running"
             threading.Thread(target=_build_research, daemon=True).start()
-    if wait:
-        while _RESEARCH["status"] == "running":
-            time.sleep(0.5)
-        if _RESEARCH["error"]:
-            raise RuntimeError(_RESEARCH["error"])
+    while _RESEARCH["status"] == "running":
+        time.sleep(0.5)
+    if _RESEARCH["error"]:
+        raise RuntimeError(_RESEARCH["error"])
     return _RESEARCH["value"]
-
-
-def research_state() -> dict:
-    return {k: _RESEARCH[k] for k in ("status", "message", "error")}
 
 
 def _build_research() -> None:
@@ -133,10 +127,7 @@ def _build_research() -> None:
         value = cache.load("research", key)
         if value is None:
             from fxnews import engine as news
-            md = market()
-            _RESEARCH["message"] = "Loading the 5-minute history"
-            value = RD.build(history(), data_dir(), md["rate_changes"], news.features(),
-                             progress=lambda m: _RESEARCH.__setitem__("message", m))
+            value = RD.build(history(), data_dir(), market()["rate_changes"], news.features())
             cache.save("research", key, value)
         frames = market()["frames"]
         P = value["model"]["predictions"]
@@ -144,7 +135,7 @@ def _build_research() -> None:
             if pr in set(P["pair"]):
                 f.attrs["bias"] = RD.SM.bias_series(P, pr)   # the day-open strategy follows it
         _RESEARCH.update(value=value, status="done", message="", error=None)
-    except Exception as exc:  # shown on the pages that need it
+    except Exception as exc:  # raised to the run that needs it
         traceback.print_exc()
         _RESEARCH.update(status="error", error=_general(f"{type(exc).__name__}: {exc}"))
 

@@ -48,8 +48,8 @@ likewise replaces the bundled rates file. Its icon is the app's logo,
 `fxapp/assets/logo.svg` (the header's) from one set of numbers.
 
 The app's ten numbered steps sit on one line: Data, Tuning, Strategy trades, Estimation,
-Optimizer, Portfolio, Rebalancing, GARCH book, Stress test and Trades, after the Overview. Signals,
-News, Architecture and Studies are on the line below, and Settings, Strategies and About are
+Optimizer, Portfolio, Rebalancing, GARCH book, Stress test and Trades, after the Overview.
+Architecture and Studies are on the line below, and Settings, Strategies and About are
 the menus. Every strategy is on by default and trades all nine pairs: SMA, MACD, SMA x MACD, Carry,
 the two sharp-move strategies (reversal and follow, `fxsim/strategies/sharp_moves.py`, each pair on
 its own bar length from `research/sharp_moves/study.py`), the research strategies, pairs trading
@@ -125,9 +125,10 @@ These tools need a few extra packages: `pip install histdata yfinance`.
   into `currencydata_raw/macro`. Its first run takes a few hours, since it finds the old release
   dates one request at a time.
 
-The app reads these into one feature store (`fxsim/research_data.py`, on the Signals page), built
-once a day and kept on disk. The news engine (`fxnews/`) starts with the app and logs eight news
-feeds and GDELT into a small database in your user folder; `python -m fxnews` reads the feeds once and prints the top words (`--watch` keeps it running).
+The app reads these into one feature store (`fxsim/research_data.py`), built once a day and kept
+on disk; its model's daily bias drives the day-open strategy, and the Data page charts inflation by
+economy. The news engine (`fxnews/`) starts with the app and logs eight news
+feeds and GDELT into a small database in your user folder, shown live in the News study; `python -m fxnews` reads the feeds once and prints the top words (`--watch` keeps it running).
 
 `python tools/make_architecture.py` draws the Architecture page's picture, and
 `python tools/make_project_report.py` builds `docs/FX_Project_Report.pdf` (both need matplotlib;

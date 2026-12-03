@@ -1,4 +1,4 @@
-"""Volatility features: VIX, the euro's implied volatility (EVZ), and a volume-implied volatility for every pair.
+"""Volatility features: VIX and a volume-implied volatility for every pair.
 
 Spot FX reports no traded volume, but the CME currency futures do. Volume and volatility move together (traders
 trade more when prices move), so volume carries information about the volatility to come. The volume-implied
@@ -7,8 +7,7 @@ volatility (VIV) of a pair is a forecast of its realized volatility over the nex
   - its futures volume against the volume's own 60-day median (log, clipped to +-2 and averaged over 5 days, which
     smooths the jumps at each contract roll),
 fitted by least squares on an expanding window and refitted every quarter, so each day's value uses only the past.
-Its out-of-sample fit is compared with the same model without volume, and, for EUR/USD, with EVZ, a true
-option-implied volatility. VIX did not improve the forecasts out of sample, so it is kept as a separate feature.
+VIX did not improve the forecasts out of sample, so it is kept as a separate feature.
 """
 from pathlib import Path
 
@@ -21,7 +20,7 @@ ANN = np.sqrt(260)
 
 
 def load_extra(extra_dir: Path) -> dict:
-    """VIX, EVZ and each pair's futures daily volume, from currencydata_raw/extra (tools/fetch_extra.py)."""
+    """VIX and each pair's futures daily volume, from currencydata_raw/extra (tools/fetch_extra.py)."""
     def series(name, col="close"):
         f = Path(extra_dir) / name
         if not f.exists():
@@ -30,8 +29,7 @@ def load_extra(extra_dir: Path) -> dict:
         s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()
         return s[~s.index.duplicated(keep="last")].astype(float)
     vol = {p: series(f"{p}_futures_{t}_daily_yahoo.csv", "volume") for p, t in FUTURES.items()}
-    return {"vix": series("VIX_daily_FRED.csv"), "evz": series("EVZ_EURUSD_impliedvol_daily_FRED.csv"),
-            "volume": {p: v for p, v in vol.items() if v is not None}}
+    return {"vix": series("VIX_daily_FRED.csv"), "volume": {p: v for p, v in vol.items() if v is not None}}
 
 
 def frame(rv_daily: pd.Series, volume: pd.Series | None, vix: pd.Series | None) -> pd.DataFrame:
@@ -72,28 +70,10 @@ def walk_forward(d: pd.DataFrame, cols: list[str], start="2012-01-01", refit="QS
 
 
 def build(rv: dict[str, pd.Series], extra: dict) -> dict:
-    """{pair: DataFrame of realized vol (rv1, rv22), VIV, the HAR forecast without volume and VIX, and the target};
-    and a table of out-of-sample fits."""
-    out, fit = {}, []
+    """{pair: DataFrame of realized vol (rv1, rv5, rv22), the volume-implied volatility (viv) and the target}."""
+    out = {}
     for pair, s in rv.items():
-        vol = extra["volume"].get(pair)
-        d = frame(s, vol, extra["vix"])
-        base = ["rv1", "rv5", "rv22"]
-        full = base + [c for c in ("vol_ratio",) if c in d]
-        d["har"] = walk_forward(d, base)
-        d["viv"] = walk_forward(d, full)
-        d["realized_next"] = 100 * np.exp(d["target"])
+        d = frame(s, extra["volume"].get(pair), extra["vix"])
+        d["viv"] = walk_forward(d, ["rv1", "rv5", "rv22"] + [c for c in ("vol_ratio",) if c in d])
         out[pair] = d
-        ok = d[["har", "viv", "realized_next"]].dropna()
-        if len(ok) > 100:
-            def r2(f):
-                e = np.log(ok["realized_next"]) - np.log(ok[f])
-                return 1 - (e ** 2).sum() / ((np.log(ok["realized_next"]) - np.log(ok["realized_next"]).mean()) ** 2).sum()
-            fit.append({"pair": pair, "days": len(ok), "uses_volume": vol is not None, "r2_har": r2("har"),
-                        "r2_viv": r2("viv"), "corr_evz": np.nan})
-    if extra.get("evz") is not None and "EURUSD" in out:
-        e = out["EURUSD"][["viv"]].join(extra["evz"].rename("evz"), how="inner").dropna()
-        for f in fit:
-            if f["pair"] == "EURUSD" and len(e) > 50:
-                f["corr_evz"] = float(e["viv"].corr(e["evz"]))
-    return {"pairs": out, "fit": pd.DataFrame(fit)}
+    return {"pairs": out}

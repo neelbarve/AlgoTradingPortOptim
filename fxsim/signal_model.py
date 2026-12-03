@@ -6,7 +6,7 @@ the training rows only, so every prediction is out of sample. A feature with few
 news, until its log is long enough) is left out of that year's fit and joins automatically once it has them.
 
 The bias is +1 (bullish) when the probability of a rise is above 0.5 + margin, -1 (bearish) below 0.5 - margin, and
-0 (no view) in between. The day-open strategy trades it and the Signals page shows how often it was right.
+0 (no view) in between. The day-open strategy trades it.
 """
 import numpy as np
 import pandas as pd
@@ -58,22 +58,6 @@ def walk_forward(panel: pd.DataFrame, first_test_year: int = 2017, margin: float
     P = pd.concat(preds, ignore_index=True) if preds else pd.DataFrame(columns=["day", "pair", "prob_up", "label"])
     P["bias"] = np.where(P["prob_up"] > 0.5 + margin, 1, np.where(P["prob_up"] < 0.5 - margin, -1, 0))
     return {"predictions": P, "coefs": pd.DataFrame(coefs), "margin": margin}
-
-
-def evaluate(P: pd.DataFrame, cost_pct: float = 0.02) -> dict:
-    """How the bias did out of sample: hit rate where it had a view, and the daily return of holding each pair on
-    its bias for the day, less a round trip's cost (cost_pct, % of notional) each day it trades."""
-    v = P[P["bias"] != 0]
-    hit = float((np.sign(v["label"]) == v["bias"]).mean()) if len(v) else np.nan
-    pnl = P["bias"] * P["label"] - (P["bias"] != 0) * cost_pct / 100
-    daily = pnl.groupby(P["day"]).mean()
-    by_year = pd.DataFrame({"hit_rate": v.groupby(v["day"].dt.year).apply(lambda g: (np.sign(g["label"]) == g["bias"]).mean()),
-                            "days_with_view": v.groupby(v["day"].dt.year).size(),
-                            "return_pct": 100 * daily.groupby(daily.index.year).sum()})
-    t = daily.mean() / daily.std() * np.sqrt(len(daily)) if len(daily) > 1 else np.nan
-    return {"hit_rate": hit, "share_with_view": len(v) / max(len(P), 1), "t_stat": float(t),
-            "sharpe": float(daily.mean() / daily.std() * np.sqrt(260)) if daily.std() > 0 else np.nan,
-            "by_year": by_year, "daily": daily}
 
 
 def bias_series(P: pd.DataFrame, pair: str) -> pd.Series:

@@ -128,8 +128,7 @@ def layout(run, s):
              "at its own fill, with the leverage cap split equally among the signals open and reset whenever one opens or "
              "closes ", formula("blind_book", ctx), "."]]),
     ]
-    toc = [("what", "What this is"), ("settings", "Your current settings"), ("how", "How it works"), ("rules", "The rules"),
-           ("notreal", "Not real yet")]
+    toc = [("what", "What this is"), ("settings", "Your current settings"), ("how", "How it works"), ("rules", "The rules")]
     return html.Div(className="page about", children=[
         html.Nav([html.Span("On this page", className="toc-head")] + [html.A(t, href=f"#{i}") for i, t in toc],
                  className="toc", **{"aria-label": "On this page"}),
@@ -152,14 +151,5 @@ def layout(run, s):
             _section("rules", "The rules, in the order a trade lives",
                      html.P("Each rule is stated once. Numbers follow your current settings.", className="note"),
                      *[html.Div([html.H3(t), html.Ul([html.Li(x) for x in items])], className="rule-group") for t, items in rules]),
-            html.Section([html.H2("Not real yet"),
-                          html.P("Placeholders and parts not built. Results that depend on them should be read with that in mind.",
-                                 className="note"),
-                          html.Ul([html.Li([html.Strong("Carry and cash use policy rates."), " A broker's overnight financing "
-                                            "would add its own spread to both, which isn't modelled."]),
-                                   html.Li([html.Strong("The Carry trend filter"), " that splits carry into separate trades is a placeholder rule."]),
-                                   html.Li([html.Strong("The bid/ask spread"), " isn't modelled separately; slippage and the transaction cost stand in for it."]),
-                                   html.Li([html.Strong("1-hour bars only."), " The 4-hour and daily timeframes aren't built."])])],
-                         id="notreal", className="card warn"),
         ]),
     ])

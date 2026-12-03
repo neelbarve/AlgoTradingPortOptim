@@ -2388,3 +2388,26 @@ these numbers as they are.
 - **How it was checked.** In the app: the default run on nine pairs; Tuning showed the three surfaces and the K slider
   moved them (2 → 8 folds); Strategy trades listed Pairs trading with trades on seven of the nine pairs; Settings
   listed nine pairs; every page loaded without an error, and the nav no longer has Pairs.
+
+### 44. Signals folded into Data, News a study, Sharp moves first, every study on nine pairs
+
+- **Signals page removed.** Its inflation-by-economy chart (year-on-year CPI, 2015 on) is now on the Data page,
+  read straight from the macro files so the page does not wait for the feature store. The feature store and the
+  model still build when day-open runs; what only the page showed is gone: the model's hit-rate report
+  (`signal_model.evaluate`), the HAR-without-volume and EVZ comparison in `fxsim.volatility.build`, and the build's
+  progress messages.
+- **About.** The "Not real yet" section is gone.
+- **News is a study.** The live engine (top words, words by site, currency mentions, headlines, redrawn every
+  minute, with its window picker) sits under a short write-up in Studies; the News tab is gone. The nav's second
+  line is Architecture and Studies.
+- **Study order:** Sharp moves, Seasonality, Pair rankings, What moves FX, News (`pages/studies.py` ORDER).
+- **Every study on nine pairs.** Sharp moves: data re-exported, text and table updated (USD/HKD has no qualifying
+  setting). Pair rankings: rerun on all eleven strategies; `rank_pairs.py` now loads the daily history and the
+  model's bias first, as the app does, so day-open trades (it had none). Seasonality and What moves FX: tables
+  recomputed by the new `research/fx_clock.py`. Seasonality now fits 2015–2023 and checks on 2024 on; move size
+  explains 2–7% out of sample; USD/HKD and USD/SGD show an hour-of-day return pattern from the New York close, not a
+  tradable one. What moves FX has 54 payrolls releases: the BLS rule puts January 2021's on New Year's Day, and five
+  2023 release hours are missing from the 5-minute files (spring 2023 Friday afternoons are patchy on all nine
+  pairs).
+- **Rebalancing.** "Each interval against your setting" gives each interval its own colour and legend entry
+  instead of one faint blue group.

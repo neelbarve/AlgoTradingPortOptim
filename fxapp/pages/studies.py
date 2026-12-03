@@ -5,12 +5,17 @@ from .. import study_charts
 from .. import theme as T
 from ..components import page
 from ..paths import studies_dir
+from . import news
+
+# The order of the list; a study not named here comes after these, by file name.
+ORDER = ("sharp-moves", "seasonality", "strategy-pair-rankings", "what-moves-fx", "news")
 
 
 def studies() -> list[dict]:
     """Every studies/*.md file: its title (first heading), a one-line summary (first paragraph) and its text."""
     out = []
-    for f in sorted(studies_dir().glob("*.md")):
+    files = sorted(studies_dir().glob("*.md"), key=lambda f: (ORDER.index(f.stem) if f.stem in ORDER else len(ORDER), f.stem))
+    for f in files:
         text = f.read_text(encoding="utf-8")
         lines = [ln.strip() for ln in text.splitlines()]
         title = next((ln.lstrip("# ") for ln in lines if ln.startswith("# ")), f.stem)
@@ -20,7 +25,9 @@ def studies() -> list[dict]:
 
 
 def content(name: str, text: str):
-    """A study's body: its markdown, or its markdown with charts when it marks any."""
+    """A study's body: its markdown, with charts when it marks any, or with the live news view for the News study."""
+    if name == "news":
+        return [dcc.Markdown(text, className="markdown", link_target="_blank"), news.body()]
     if study_charts.has_charts(text):
         return study_charts.body(name, text)
     return dcc.Markdown(text, className="markdown", link_target="_blank")

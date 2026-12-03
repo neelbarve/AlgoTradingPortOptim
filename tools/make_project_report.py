@@ -260,12 +260,12 @@ S += [p("8. The latest round, step by step", H2), table([
     ["4", "Day-open bands from the bullish/bearish view", "Day-open strategy on the model's daily bias, bands tuned.",
      status("done")],
     ["5", "News engine, top 10 keywords, multi-site distribution, as live as possible",
-     "Separate engine: RSS every 5 min, GDELT every 15; News page redraws each minute with top words, words by site, "
+     "Separate engine: RSS every 5 min, GDELT every 15; the News study redraws each minute with top words, words by site, "
      "currency mentions, headlines. No API key needed.", status("done")],
     ["6", "VIX; volume as implied volatility", "HAR + volume forecast per pair, checked against EVZ; model features "
                                                "(the regime filter was later scrapped); VIX as features.", status("done")],
     ["7", "Integrate everything", "One feature store and walk-forward model; its bias drives day-open; CPI drives the "
-                                  "rebalance check; Signals page.", status("done")],
+                                  "rebalance check; inflation by economy on the Data page.", status("done")],
     ["8", "One-glance architecture picture", "Layered 3D picture; Architecture page.", status("done")],
     ["9", "This report", "You are reading it.", status("done")],
 ], [0.25, 1.9, 3.95, 0.8])]
@@ -345,12 +345,8 @@ S += [p("12. The app's pages", H2), table([
     ["Overview", "Return, drawdown, Sharpe, win rate, equity, each pair's contribution, monthly P&amp;L"],
     ["1 Data … 10 Trades", "The flow, on one line: data, tuning (with the validation report), strategy trades, "
                            "estimation, optimizer, portfolio, rebalancing, GARCH book, stress test, every trade and order"],
-    ["Signals", "The feature store's sources, the model's view today, its weights and hit rate by year, volume-implied "
-                "volatility against EVZ, inflation by economy, the next US CPI"],
-    ["Pairs", "Cointegration scan, the walk-forward pairs book with flags, and thresholds to retune"],
-    ["News", "Live: top 10 words, words by site, currency mentions, latest headlines (redraws every minute)"],
     ["Architecture", "The one-picture overview"],
-    ["Studies", "Sharp moves and pair rankings"],
+    ["Studies", "Sharp moves, seasonality, pair rankings, what moves FX, and the live news engine (top 10 words, words by site, currency mentions, latest headlines, redrawn every minute)"],
     ["Settings, Strategies, About", "Settings for every strategy alike; which strategies run; the project and its founders"],
 ], [1.6, 5.3])]
 

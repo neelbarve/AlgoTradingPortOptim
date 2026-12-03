@@ -1,31 +1,100 @@
 key,strategy,pair,params,trades,max_dd_%,turnover_x,return_%,cost_%,win_%,rank_dd,rank_turnover,score,rank
-sma,SMA crossover,USDJPY,"fast=40, slow=200",97,16.7649,77.781,5.486,3.1759,38.1443,3.0,1.0,2.0,1
-sma,SMA crossover,EURUSD,"fast=40, slow=200",105,14.2328,84.1959,-7.6188,3.0742,36.1905,2.0,3.0,2.5,2
-sma,SMA crossover,USDCAD,"fast=40, slow=200",109,13.6545,87.4034,-10.2037,3.0031,28.4404,1.0,5.0,3.0,3
-sma,SMA crossover,GBPUSD,"fast=40, slow=200",104,17.8701,83.3941,-16.3813,3.1837,32.6923,4.0,2.0,3.0,4
-sma,SMA crossover,AUDUSD,"fast=40, slow=200",105,21.9257,84.1959,-12.7525,3.448,30.4762,5.0,3.0,4.0,5
-macd,MACD crossover,USDJPY,"fast=24, slow=26, signal=18",723,15.1722,579.7492,5.9442,23.1621,36.6528,1.0,1.0,1.0,1
-macd,MACD crossover,EURUSD,"fast=24, slow=26, signal=18",743,29.9983,595.7865,-20.1531,21.9167,34.3203,2.0,4.0,3.0,2
-macd,MACD crossover,AUDUSD,"fast=24, slow=26, signal=18",733,31.1627,587.7678,-20.0053,24.129,35.0614,3.0,3.0,3.0,3
-macd,MACD crossover,GBPUSD,"fast=24, slow=26, signal=18",725,33.1918,581.3529,-23.268,21.851,34.2069,4.0,2.0,3.0,4
-macd,MACD crossover,USDCAD,"fast=24, slow=26, signal=18",777,33.3557,623.0499,-27.8999,21.7277,30.2445,5.0,5.0,5.0,5
-sma_macd,SMA x MACD,USDJPY,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",347,7.8936,278.2475,8.1708,11.0362,36.8876,1.0,2.0,1.5,1
-sma_macd,SMA x MACD,EURUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",345,13.0409,276.6438,-9.3667,10.3823,31.8841,2.0,1.0,1.5,2
-sma_macd,SMA x MACD,USDCAD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",365,19.8794,292.6811,-18.4151,10.2679,29.589,3.0,4.0,3.5,3
-sma_macd,SMA x MACD,AUDUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",356,21.2943,285.4643,-19.629,11.6858,32.5843,4.0,3.0,3.5,4
-sma_macd,SMA x MACD,GBPUSD,"SMA fast=40, SMA slow=200, MACD fast=24, MACD slow=52, MACD signal=18",366,21.3759,293.483,-20.5495,11.1876,29.5082,5.0,5.0,5.0,5
-carry,Carry trade (trend-filtered),USDCAD,trend=400,65,4.6965,52.1213,-1.8816,1.9138,18.4615,1.0,2.0,1.5,1
-carry,Carry trade (trend-filtered),GBPUSD,trend=400,37,6.4633,29.669,-4.1354,1.2325,10.8108,3.0,1.0,2.0,2
-carry,Carry trade (trend-filtered),USDJPY,trend=400,139,5.5578,111.4594,16.5507,4.9107,16.5468,2.0,3.0,2.5,3
-carry,Carry trade (trend-filtered),EURUSD,trend=400,144,9.303,115.4687,-4.2102,4.4024,12.5,4.0,4.0,4.0,4
-carry,Carry trade (trend-filtered),AUDUSD,trend=400,183,24.6571,146.7415,-24.4641,6.0895,7.1038,5.0,5.0,5.0,5
-sharp_rev,Sharp-move reversal,AUDUSD,stop scale=1.5,15,14.1911,12.028,1.3976,0.4833,53.3333,2.0,1.0,1.5,1
-sharp_rev,Sharp-move reversal,GBPUSD,stop scale=1.5,28,6.3863,22.4523,3.1007,0.8725,42.8571,1.0,3.0,2.0,2
-sharp_rev,Sharp-move reversal,USDCAD,stop scale=1.5,18,16.0829,14.4336,-9.7925,0.4473,27.7778,4.0,2.0,3.0,3
-sharp_rev,Sharp-move reversal,USDJPY,stop scale=1.5,49,14.4297,39.2914,11.2137,1.5478,42.8571,3.0,5.0,4.0,4
-sharp_rev,Sharp-move reversal,EURUSD,stop scale=1.5,43,24.0583,34.4802,-21.9657,1.1924,18.6047,5.0,4.0,4.5,5
-sharp_follow,Sharp-move follow,AUDUSD,stop scale=1.5,1,1.1679,0.8019,1.0275,0.0331,100.0,1.0,1.0,1.0,1
-sharp_follow,Sharp-move follow,EURUSD,stop scale=1.5,10,3.302,8.0187,4.9322,0.2584,70.0,3.0,2.0,2.5,2
-sharp_follow,Sharp-move follow,USDCAD,stop scale=1.5,20,2.3268,16.0373,2.3584,0.5147,65.0,2.0,4.0,3.0,3
-sharp_follow,Sharp-move follow,GBPUSD,stop scale=1.5,13,7.762,10.4243,-1.3834,0.4569,61.5385,4.0,3.0,3.5,4
-sharp_follow,Sharp-move follow,USDJPY,stop scale=1.5,23,13.1439,18.4429,-6.7405,0.7066,47.8261,5.0,5.0,5.0,5
+sma,SMA crossover,USDSGD,"fast=40, slow=120",127,6.3181,101.837,-1.0078,3.4004,30.7087,2.0,3.0,2.5,1
+sma,SMA crossover,USDJPY,"fast=40, slow=120",121,13.5501,97.0258,-4.5224,4.0493,35.5372,4.0,1.0,2.5,2
+sma,SMA crossover,USDHKD,"fast=40, slow=120",134,4.2751,107.4501,-2.9788,2.8398,19.403,1.0,5.0,3.0,3
+sma,SMA crossover,USDCAD,"fast=40, slow=120",139,13.4098,111.4594,-10.2039,3.804,29.4964,3.0,6.0,4.5,4
+sma,SMA crossover,GBPUSD,"fast=40, slow=120",131,17.7068,105.0445,-13.3448,3.918,30.5344,6.0,4.0,5.0,5
+sma,SMA crossover,EURJPY,"fast=40, slow=120",126,20.4351,101.0351,-6.6647,4.1431,30.9524,8.0,2.0,5.0,6
+sma,SMA crossover,USDCHF,"fast=40, slow=120",139,16.9202,111.4594,-12.4475,4.1314,31.6547,5.0,6.0,5.5,7
+sma,SMA crossover,EURUSD,"fast=40, slow=120",139,19.0224,111.4594,-15.0704,4.0995,35.2518,7.0,6.0,6.5,8
+sma,SMA crossover,AUDUSD,"fast=40, slow=120",145,32.2023,116.2706,-22.4037,4.7913,33.1034,9.0,9.0,9.0,9
+macd,MACD crossover,USDHKD,"fast=48, slow=52, signal=18",426,10.2136,341.595,-9.8415,8.9955,21.5962,1.0,3.0,2.0,1
+macd,MACD crossover,USDCAD,"fast=48, slow=52, signal=18",431,18.6293,345.6043,-14.3956,12.1145,32.9466,3.0,5.0,4.0,2
+macd,MACD crossover,USDJPY,"fast=48, slow=52, signal=18",427,20.6476,342.3968,-3.3694,13.7055,35.8314,4.0,4.0,4.0,3
+macd,MACD crossover,AUDUSD,"fast=48, slow=52, signal=18",423,32.3474,339.1894,-17.5345,13.9887,32.3877,8.0,1.0,4.5,4
+macd,MACD crossover,USDSGD,"fast=48, slow=52, signal=18",449,17.379,360.0379,-17.2969,11.7671,30.0668,2.0,9.0,5.5,5
+macd,MACD crossover,EURUSD,"fast=48, slow=52, signal=18",443,23.484,355.2267,-14.6866,13.221,31.6027,5.0,6.0,5.5,6
+macd,MACD crossover,EURJPY,"fast=48, slow=52, signal=18",424,35.2763,339.9912,-24.6439,13.4096,35.1415,9.0,2.0,5.5,7
+macd,MACD crossover,GBPUSD,"fast=48, slow=52, signal=18",444,27.1314,356.0285,-21.2657,13.5179,31.7568,6.0,7.0,6.5,8
+macd,MACD crossover,USDCHF,"fast=48, slow=52, signal=18",448,28.939,359.236,-20.5427,13.8882,32.8125,7.0,8.0,7.5,9
+sma_macd,SMA x MACD,USDSGD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",349,9.7549,279.8513,-7.5025,9.2194,30.3725,2.0,2.0,2.0,1
+sma_macd,SMA x MACD,USDJPY,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",342,10.3792,274.2382,4.2141,11.0327,38.5965,3.0,1.0,2.0,2
+sma_macd,SMA x MACD,EURUSD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",354,14.8051,283.8606,-10.9244,10.6402,31.6384,4.0,4.0,4.0,3
+sma_macd,SMA x MACD,USDHKD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",370,7.5619,296.6905,-7.286,7.8121,18.9189,1.0,8.0,4.5,4
+sma_macd,SMA x MACD,EURJPY,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",352,20.1377,282.2569,-15.3706,11.1318,36.0795,6.0,3.0,4.5,5
+sma_macd,SMA x MACD,USDCHF,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",362,19.1794,290.2755,-17.6969,11.059,31.768,5.0,6.0,5.5,6
+sma_macd,SMA x MACD,AUDUSD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",358,25.6203,287.0681,-25.2415,11.9068,31.8436,7.0,5.0,6.0,7
+sma_macd,SMA x MACD,GBPUSD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",369,28.7602,295.8886,-26.6992,11.3236,30.3523,9.0,7.0,8.0,8
+sma_macd,SMA x MACD,USDCAD,"SMA fast=20, SMA slow=120, MACD fast=24, MACD slow=52, MACD signal=18",373,26.0428,299.096,-24.3315,10.5615,28.9544,8.0,9.0,8.5,9
+carry,Carry trade (trend-filtered),USDCAD,trend=400,34,2.0103,27.2634,0.8115,0.9682,32.3529,1.0,2.0,1.5,1
+carry,Carry trade (trend-filtered),GBPUSD,trend=400,7,4.2102,5.6131,-1.8819,0.269,14.2857,3.0,1.0,2.0,2
+carry,Carry trade (trend-filtered),USDJPY,trend=400,89,3.8917,71.3661,18.6919,3.045,23.5955,2.0,3.0,2.5,3
+carry,Carry trade (trend-filtered),EURUSD,trend=400,112,8.314,89.809,-6.617,3.4041,9.8214,5.0,4.0,4.5,4
+carry,Carry trade (trend-filtered),EURJPY,trend=400,158,6.4776,126.6948,2.2484,5.0733,14.557,4.0,6.0,5.0,5
+carry,Carry trade (trend-filtered),USDCHF,trend=400,134,10.1685,107.4501,-6.4592,4.3146,11.9403,6.0,5.0,5.5,6
+carry,Carry trade (trend-filtered),AUDUSD,trend=400,164,22.3764,131.506,-22.1841,5.6064,8.5366,7.0,7.0,7.0,7
+carry,Carry trade (trend-filtered),USDHKD,trend=400,0,0.0,0.0,0.0,0.0,,,,,8
+carry,Carry trade (trend-filtered),USDSGD,trend=400,0,0.0,0.0,0.0,0.0,,,,,9
+sharp_rev,Sharp-move reversal,USDHKD,stop scale=1.5,3,1.0837,2.4056,0.2256,0.0674,33.3333,1.0,1.0,1.0,1
+sharp_rev,Sharp-move reversal,GBPUSD,stop scale=1.5,27,6.5319,21.6504,5.9144,0.8583,44.4444,2.0,6.0,4.0,2
+sharp_rev,Sharp-move reversal,USDSGD,stop scale=1.5,26,8.215,20.8485,-2.0359,0.7391,34.6154,3.0,5.0,4.0,3
+sharp_rev,Sharp-move reversal,USDCHF,stop scale=1.5,19,14.5424,15.2355,-14.3842,0.611,10.5263,5.0,3.0,4.0,4
+sharp_rev,Sharp-move reversal,AUDUSD,stop scale=1.5,14,16.1497,11.2261,-0.5608,0.5293,50.0,7.0,2.0,4.5,5
+sharp_rev,Sharp-move reversal,USDCAD,stop scale=1.5,20,15.2781,16.0373,-8.586,0.564,30.0,6.0,4.0,5.0,6
+sharp_rev,Sharp-move reversal,USDJPY,stop scale=1.5,52,13.8363,41.697,12.573,1.7587,46.1538,4.0,9.0,6.5,7
+sharp_rev,Sharp-move reversal,EURUSD,stop scale=1.5,42,19.4176,33.6784,-17.3247,1.2372,26.1905,8.0,7.0,7.5,8
+sharp_rev,Sharp-move reversal,EURJPY,stop scale=1.5,46,23.1049,36.8858,-6.8784,1.836,34.7826,9.0,8.0,8.5,9
+sharp_follow,Sharp-move follow,USDHKD,stop scale=1.5,3,0.7473,2.4056,-0.3603,0.0674,66.6667,1.0,2.0,1.5,1
+sharp_follow,Sharp-move follow,AUDUSD,stop scale=1.5,2,2.8613,1.6037,-0.929,0.0763,50.0,2.0,1.0,1.5,2
+sharp_follow,Sharp-move follow,EURUSD,stop scale=1.5,10,3.3043,8.0187,3.9996,0.2906,60.0,3.0,5.0,4.0,3
+sharp_follow,Sharp-move follow,USDCHF,stop scale=1.5,5,5.8149,4.0093,-1.3687,0.1358,60.0,6.0,3.0,4.5,4
+sharp_follow,Sharp-move follow,USDCAD,stop scale=1.5,20,3.4047,16.0373,1.3169,0.5684,50.0,4.0,7.0,5.5,5
+sharp_follow,Sharp-move follow,EURJPY,stop scale=1.5,6,7.3902,4.8112,-4.3564,0.2018,16.6667,8.0,4.0,6.0,6
+sharp_follow,Sharp-move follow,GBPUSD,stop scale=1.5,13,7.2785,10.4243,-0.7213,0.4446,61.5385,7.0,6.0,6.5,7
+sharp_follow,Sharp-move follow,USDSGD,stop scale=1.5,30,5.7214,24.056,0.2309,0.8478,63.3333,5.0,9.0,7.0,8
+sharp_follow,Sharp-move follow,USDJPY,stop scale=1.5,24,15.4535,19.2448,-9.543,0.8049,41.6667,9.0,8.0,8.5,9
+tsmom,Time-series momentum,USDJPY,months=3,7,3.8823,5.6131,2.0334,0.297,71.4286,2.0,1.0,1.5,1
+tsmom,Time-series momentum,USDSGD,months=3,9,5.616,7.2168,9.9052,0.2643,66.6667,3.0,3.0,3.0,2
+tsmom,Time-series momentum,EURJPY,months=3,8,5.8095,6.4149,1.2418,0.3095,37.5,4.0,2.0,3.0,3
+tsmom,Time-series momentum,USDCHF,months=3,9,7.251,7.2168,9.6603,0.3063,66.6667,5.0,3.0,4.0,4
+tsmom,Time-series momentum,USDHKD,months=3,12,2.2274,9.6224,-2.162,0.2686,33.3333,1.0,8.0,4.5,5
+tsmom,Time-series momentum,GBPUSD,months=3,9,7.4488,7.2168,1.6921,0.3036,55.5556,6.0,3.0,4.5,6
+tsmom,Time-series momentum,EURUSD,months=3,9,9.5393,7.2168,4.6024,0.2701,44.4444,7.0,3.0,5.0,7
+tsmom,Time-series momentum,AUDUSD,months=3,9,10.3937,7.2168,-5.845,0.3333,33.3333,9.0,3.0,6.0,8
+tsmom,Time-series momentum,USDCAD,months=3,12,9.6046,9.6224,2.4545,0.3625,41.6667,8.0,8.0,8.0,9
+xs_carry_mom,Carry and momentum ranking,USDHKD,momentum months=6,2,1.2665,1.6037,0.2463,0.0438,100.0,1.0,2.0,1.5,1
+xs_carry_mom,Carry and momentum ranking,USDJPY,momentum months=6,1,2.4668,0.8019,0.5003,0.0392,100.0,2.0,1.0,1.5,2
+xs_carry_mom,Carry and momentum ranking,USDSGD,momentum months=6,7,4.7748,5.6131,0.8789,0.1916,42.8571,3.0,5.0,4.0,3
+xs_carry_mom,Carry and momentum ranking,EURUSD,momentum months=6,6,7.1121,4.8112,-0.9418,0.1875,33.3333,5.0,4.0,4.5,4
+xs_carry_mom,Carry and momentum ranking,EURJPY,momentum months=6,4,7.3651,3.2075,-5.4118,0.1437,0.0,6.0,3.0,4.5,5
+xs_carry_mom,Carry and momentum ranking,USDCHF,momentum months=6,8,5.6189,6.4149,6.3208,0.2512,62.5,4.0,7.0,5.5,6
+xs_carry_mom,Carry and momentum ranking,AUDUSD,momentum months=6,7,11.3663,5.6131,-9.6318,0.2796,0.0,8.0,5.0,6.5,7
+xs_carry_mom,Carry and momentum ranking,GBPUSD,momentum months=6,9,10.1053,7.2168,-3.1399,0.2971,33.3333,7.0,8.0,7.5,8
+xs_carry_mom,Carry and momentum ranking,USDCAD,momentum months=6,9,14.9263,7.2168,-8.0312,0.2785,22.2222,9.0,8.0,8.5,9
+value,Value (long-run reversal),EURJPY,years=3,1,2.3521,0.8019,-0.6234,0.0366,0.0,3.0,1.0,2.0,1
+value,Value (long-run reversal),USDCAD,years=3,1,2.4071,0.8019,-0.5265,0.0249,0.0,4.0,1.0,2.5,2
+value,Value (long-run reversal),USDCHF,years=3,4,2.3054,3.2075,7.2461,0.1281,100.0,2.0,6.0,4.0,3
+value,Value (long-run reversal),GBPUSD,years=3,2,2.6631,1.6037,4.0537,0.0656,100.0,5.0,3.0,4.0,4
+value,Value (long-run reversal),USDHKD,years=3,8,1.6505,6.4149,0.0159,0.1844,50.0,1.0,9.0,5.0,5
+value,Value (long-run reversal),USDJPY,years=3,3,4.8779,2.4056,-4.0003,0.1122,0.0,7.0,4.0,5.5,6
+value,Value (long-run reversal),AUDUSD,years=3,3,5.1806,2.4056,-1.8685,0.1107,33.3333,8.0,4.0,6.0,7
+value,Value (long-run reversal),USDSGD,years=3,5,2.7679,4.0093,5.2055,0.1451,80.0,6.0,8.0,7.0,8
+value,Value (long-run reversal),EURUSD,years=3,4,6.6769,3.2075,-3.805,0.123,25.0,9.0,6.0,7.5,9
+pairs,Pairs trading,EURJPY,"entry z=1.5, stop z=3",4,3.0873,3.2075,-0.5718,0.1323,50.0,2.0,1.0,1.5,1
+pairs,Pairs trading,USDHKD,"entry z=1.5, stop z=3",17,0.7466,13.6317,-0.49,0.3638,35.2941,1.0,4.0,2.5,2
+pairs,Pairs trading,USDSGD,"entry z=1.5, stop z=3",16,4.6325,12.8299,-3.5824,0.4539,37.5,4.0,3.0,3.5,3
+pairs,Pairs trading,EURUSD,"entry z=1.5, stop z=3",7,4.7069,5.6131,-2.4694,0.2024,57.1429,5.0,2.0,3.5,4
+pairs,Pairs trading,AUDUSD,"entry z=1.5, stop z=3",22,4.2517,17.6411,6.1156,0.8194,59.0909,3.0,7.0,5.0,5
+pairs,Pairs trading,USDCHF,"entry z=1.5, stop z=3",20,5.2487,16.0373,4.9641,0.6521,70.0,7.0,6.0,6.5,6
+pairs,Pairs trading,USDCAD,"entry z=1.5, stop z=3",19,6.3398,15.2355,-4.3449,0.5516,47.3684,9.0,5.0,7.0,7
+pairs,Pairs trading,GBPUSD,"entry z=1.5, stop z=3",30,4.71,24.056,2.5292,1.0618,53.3333,6.0,9.0,7.5,8
+pairs,Pairs trading,USDJPY,"entry z=1.5, stop z=3",23,6.1367,18.4429,6.7362,0.8188,52.1739,8.0,8.0,8.0,9
+day_open,Day-open bands,USDCAD,"take-profit %=1.5, stop %=3",70,3.0653,56.1306,-0.729,1.8704,51.4286,1.0,1.0,1.0,1
+day_open,Day-open bands,GBPUSD,"take-profit %=1.5, stop %=3",117,9.2569,93.8183,3.4691,3.255,45.2991,2.0,4.0,3.0,2
+day_open,Day-open bands,EURUSD,"take-profit %=1.5, stop %=3",87,10.4956,69.7623,-0.5769,2.5863,48.2759,3.0,3.0,3.0,3
+day_open,Day-open bands,AUDUSD,"take-profit %=1.5, stop %=3",86,11.9219,68.9605,0.1479,2.898,54.6512,4.0,2.0,3.0,4
+day_open,Day-open bands,USDJPY,"take-profit %=1.5, stop %=3",223,12.8866,178.8161,-3.1762,8.1345,51.1211,5.0,5.0,5.0,5
+day_open,Day-open bands,USDCHF,"take-profit %=1.5, stop %=3",360,23.9906,288.6718,-21.9639,10.2395,48.6111,6.0,6.0,6.0,6
+day_open,Day-open bands,USDHKD,"take-profit %=1.5, stop %=3",0,0.0,0.0,0.0,0.0,,,,,7
+day_open,Day-open bands,USDSGD,"take-profit %=1.5, stop %=3",0,0.0,0.0,0.0,0.0,,,,,8
+day_open,Day-open bands,EURJPY,"take-profit %=1.5, stop %=3",0,0.0,0.0,0.0,0.0,,,,,9

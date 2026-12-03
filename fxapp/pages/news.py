@@ -1,12 +1,12 @@
-"""News: the news engine's live log (fxnews), redrawn every minute: the top 10 words, how they spread across the
-sites, which currencies are in the news, and the latest headlines."""
+"""The News study's live part (studies/news.md): the news engine's log (fxnews), redrawn every minute: the top 10
+words, how they spread across the sites, which currencies are in the news, and the latest headlines."""
 import plotly.graph_objects as go
 from dash import Input, Output, State, dcc, html
 
 from fxnews import engine as news
 
 from .. import theme as T
-from ..components import card, graph, grid, page, simple_table, tiles
+from ..components import card, graph, grid, simple_table, tiles
 
 WINDOWS = [(1, "Last hour"), (6, "Last 6 hours"), (24, "Last day"), (168, "Last week")]
 
@@ -58,19 +58,15 @@ def view(hours: float):
     ])
 
 
-def layout(run):
-    return page(
-        "News",
-        "A separate engine reads eight news feeds (FXStreet, Investing.com, MarketWatch, Google News, BBC, the Fed, the "
-        "ECB and the Bank of England) every 5 minutes and GDELT's worldwide index every 15, and keeps every article. "
-        "This page redraws each minute. Daily currency mentions and GDELT's tone feed the signal model once enough "
-        "days have been logged.",
+def body():
+    """The window picker and the live view, placed under the study's text."""
+    return html.Div([
         html.Div(className="controls", children=[
             html.Label(["Window", dcc.Dropdown(id="news-hours", clearable=False, value=24,
                                                options=[{"label": l, "value": v} for v, l in WINDOWS])], className="control")]),
         dcc.Interval(id="news-poll", interval=60_000),
         html.Div(id="news-out"),
-    )
+    ])
 
 
 def register(app):

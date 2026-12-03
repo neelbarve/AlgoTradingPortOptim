@@ -143,20 +143,18 @@ def layout(run):
         name = f"{title} by check interval"
         panels.append(card(metric(name, key, ctx) if key else name, graph(fig)))
     # Each other interval's equity minus your setting's, day by day: your setting is the zero line (Home has its curve).
-    # The intervals are one faint blue group, as in the bar charts; nine shades of one blue are too close to tell apart
-    # (was P9), so hover names each line and one legend entry stands for the group.
+    # Each interval has its own color and legend entry, so the lines can be told apart; orange is kept for your setting.
     base = r["sim"]["hourly"]["equity"]
+    palette = [c for c in T.SERIES if c != T.ORANGE] + [T.INK2]
     others = []
     for hrs, rr in r["sweep"].items():
         if hrs == s["rebalance_hours"]:
             continue
         gap = (rr["hourly"]["equity"] - base).resample("1D").last().dropna()
-        others.append({"name": f"Every {T.hours(hrs)}", "x": gap.index, "y": gap.values, "color": T.BLUE, "width": 1.2,
-                       "opacity": 0.55, "legend": False, "group": "others", "signed": True})
+        others.append({"name": f"Every {T.hours(hrs)}", "x": gap.index, "y": gap.values,
+                       "color": palette[len(others) % len(palette)], "width": 1.4, "signed": True})
     eq_fig = T.lines(None, others, height=360, yprefix="$", legend=True)
     eq_fig.add_hline(y=0.0, line=dict(color=T.ORANGE, width=2.5))
-    eq_fig.add_scatter(x=[None], y=[None], mode="lines", name="Other intervals", legendgroup="others", hoverinfo="skip",
-                       line=dict(color=T.BLUE, width=1.2), opacity=0.55)  # the group's legend entry; clicking it hides or shows all
     eq_fig.add_scatter(x=[None], y=[None], mode="lines", name=f"Your setting, every {T.hours(s['rebalance_hours'])}",
                        hoverinfo="skip", line=dict(color=T.ORANGE, width=2.5))  # the zero line's legend entry
     table = simple_table(

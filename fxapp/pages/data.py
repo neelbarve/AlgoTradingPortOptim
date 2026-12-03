@@ -1,13 +1,16 @@
-"""Data: the hourly candle files, the interest rates, what a fill costs on each pair, and the file checks."""
+"""Data: the hourly candles, the interest rates, inflation by economy, what a fill costs on each pair, and the file
+checks."""
 import numpy as np
 import pandas as pd
 from dash import html
 
+from fxsim import macro as M
 from fxsim.rates import SOURCES, changes_of
 
 from .. import compute
 from .. import theme as T
 from ..components import card, graph, page, simple_table
+from ..paths import data_dir
 
 
 def rates_card(md, mk):
@@ -41,6 +44,20 @@ def rates_card(md, mk):
                      "idle cash earns the USD rate.")
 
 
+def inflation_card():
+    """Year-on-year inflation of each economy with CPI data, from 2015 (None if the CPI file isn't there)."""
+    cpi = M.load(data_dir() / "macro")["cpi"]
+    if cpi.empty:
+        return None
+    yoy = (100 * (cpi / cpi.shift(12) - 1)).loc["2015":]
+    fig = T.lines(None, [{"name": c, "x": yoy.index, "y": yoy[c].values, "color": T.ccy_color(c) if c in T.CCY_ORDER else
+                          T.SERIES[(i + 3) % len(T.SERIES)], "width": 2.2 if c == "USD" else 1.3}
+                         for i, c in enumerate(yoy.columns)], height=320, ysuffix="%", dec=1, legend=True)
+    return card("Inflation by economy (year on year)", graph(fig),
+                note="Each month's number enters the features only from its release: exact for the US (8:30 New York), "
+                     "a typical lag for the others.")
+
+
 def layout(run, settings):
     md = compute.market()
     frames, mk, q = md["frames"], md["market"], md["quality"]
@@ -69,6 +86,7 @@ def layout(run, settings):
         f"The pairs share {len(mk.index):,} hourly bars after alignment, about {len(mk.index) / years:,.0f} a year.",
         card("Close, indexed to 100 at the first bar", graph(fig), extra="Daily closes"),
         rates_card(md, mk),
+        inflation_card(),
         card("What one fill costs on each pair",
              simple_table(["Pair", "Hourly volatility, average", "Slippage, average", "Slippage, busiest 5% of hours",
                            "Transaction cost", "Round trip, average"], cost),

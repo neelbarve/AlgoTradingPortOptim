@@ -33,6 +33,8 @@ def results():
     """(table, drawdowns): one row per strategy-pair with its measures and ranks; each pair's daily drawdown (%)."""
     d = compute.market()
     mk, frames, rates = d["market"], d["frames"], d["rates"]
+    compute.history()    # the daily closes the long-lookback strategies read, as in the app
+    compute.research()   # the model's daily bias, which day-open follows
     i0, i1 = mk.window(*TEST)
     years = (mk.index[i1 - 1] - mk.index[i0]).days / 365.25
     ex = Execution()

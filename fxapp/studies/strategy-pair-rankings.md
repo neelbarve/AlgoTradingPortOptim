@@ -14,10 +14,11 @@ Pick a strategy from the menu.
 
 <!-- chart: rank_heatmap -->
 
-- **USD/JPY ranks first for SMA, MACD and SMA x MACD:** the smallest drawdown under MACD and SMA x MACD, and the lowest turnover under SMA. It is the only pair that made money under all three.
-- **Carry is the calmest strategy:** drawdowns of 5–9% on four pairs, though AUD/USD fell 25%.
-- **Within a strategy, turnover barely differs between pairs** for SMA and MACD (78–87× and 580–623× a year), so drawdown decides their ranks. MACD trades about seven times as much as SMA.
-- **Sharp-move follow's AUD/USD is first only because it traded once.** Read a rank from a handful of trades as luck, not as a finding.
+- **The quiet pairs rank first for the trend strategies.** USD/HKD (pegged) and USD/SGD barely move, so their drawdowns are the smallest: 4.3% and 6.3% under SMA, against 32% for AUD/USD. Every pair lost money under SMA and MACD; USD/JPY is the only pair that made money under SMA x MACD (+4.2%).
+- **Carry is the calmest strategy:** drawdowns of 2–10% on six pairs, though AUD/USD fell 22%. USD/JPY made 18.7%. USD/HKD and USD/SGD never traded.
+- **Within a strategy, turnover barely differs between pairs** for SMA, MACD and SMA x MACD (97–116×, 339–360× and 274–299× a year), so drawdown decides their ranks. MACD trades about three and a half times as much as SMA.
+- **Day-open bands trades only the six pairs the model covers.** USD/CAD ranks first (3.1% drawdown); USD/CHF traded most (289× a year) and lost 22%.
+- **Sharp-move follow's USD/HKD is first only because it traded three times.** Read a rank from a handful of trades as luck, not as a finding.
 
 ## Drawdown against turnover
 
